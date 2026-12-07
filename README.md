@@ -27,7 +27,7 @@ All design documents are in [`docs/system-spec`](docs/system-spec/README.md):
 | Layer | Technology |
 |---|---|
 | Backend | ASP.NET Core 10 Web API, Clean Architecture (Core / Data / Services / Api) |
-| Database | PostgreSQL (Supabase), EF Core Code-First migrations |
+| Database | PostgreSQL (Neon), EF Core Code-First migrations |
 | Frontend | React + TypeScript (strict) + Vite, Tailwind, mobile-first, Hebrew RTL |
 | Auth | JWT access token + rotating refresh token (HttpOnly cookie), Argon2id |
 | AI | Claude API (tool use) for natural-language booking and message drafting |

@@ -1,6 +1,6 @@
-name: Keep demo alive
+name: Demo uptime check
 
-# Supabase pauses free projects after ~1 week idle; a weekly call to the readiness check (which queries the DB) prevents that.
+# Twice-weekly smoke check of the live demo: wakes Render and runs the readiness check, which queries the Neon database.
 on:
   schedule:
     - cron: "0 6 * * 1,4" # Monday and Thursday 06:00 UTC

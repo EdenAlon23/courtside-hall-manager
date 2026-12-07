@@ -10,6 +10,7 @@ services:
     healthCheckPath: /api/v1/health
     autoDeploy: true
     envVars:
+      # Neon pooled connection string, e.g. Host=ep-xxx-pooler.eu-central-1.aws.neon.tech;Database=courtside;Username=...;Password=...;SSL Mode=Require
       - key: ConnectionStrings__Default
         sync: false
       - key: Cors__AllowedOrigins__0
