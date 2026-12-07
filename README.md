@@ -4,7 +4,11 @@
 
 A basketball hall management system: court rentals, team & player management, calendar with RSVP, player messaging, and a Hebrew natural-language AI booking assistant. Final project for an LLM course (HIT).
 
-> **Status:** 📐 Specification phase. Development has not started yet.
+[![CI](https://github.com/EdenAlon23/courtside-hall-manager/actions/workflows/ci.yml/badge.svg)](https://github.com/EdenAlon23/courtside-hall-manager/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/EdenAlon23/courtside-hall-manager/actions/workflows/codeql.yml/badge.svg)](https://github.com/EdenAlon23/courtside-hall-manager/actions/workflows/codeql.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-orange.svg)](LICENSE)
+
+> **Status:** 🏗️ Sprint S0 (infrastructure). Feature screens arrive in the next sprints.
 
 ## System specification
 
@@ -29,6 +33,31 @@ All design documents are in [`docs/system-spec`](docs/system-spec/README.md):
 | AI | Claude API (tool use) for natural-language booking and message drafting |
 | Hosting | Vercel (frontend) + Render (API, Docker) |
 | Security | CodeQL, Dependabot, secret scanning, dependency review, Trivy, OWASP ZAP |
+
+## Run locally
+
+**Option A — Docker (one command):**
+
+```bash
+docker compose up --build
+# Web: http://localhost:5173   API: http://localhost:5230/swagger
+```
+
+**Option B — without Docker** (needs .NET 10 SDK, Node 22, and a local PostgreSQL matching `backend/src/Courtside.Api/appsettings.Development.json`):
+
+```bash
+cd backend && dotnet run --project src/Courtside.Api     # http://localhost:5230
+cd frontend && npm install && npm run dev                 # http://localhost:5173
+```
+
+## Repository layout
+
+```
+backend/    ASP.NET Core 10 — Courtside.Core · .Data · .Services · .Api (+ tests)
+frontend/   React + TypeScript (Vite) — components · pages · services · hooks · models · utils
+docs/       System specification
+.github/    CI, CodeQL, Dependency Review, Dependabot, keep-alive
+```
 
 ## Live demo
 

@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+/* Design tokens: one palette for the whole app (see docs/system-spec/04-prd.md §5). */
+@theme {
+  --font-sans: "Heebo", system-ui, sans-serif;
+  --color-brand-50: #fff7ed;
+  --color-brand-100: #ffedd5;
+  --color-brand-500: #f97316;
+  --color-brand-600: #ea580c;
+  --color-brand-700: #c2410c;
+  --color-ink: #0f172a;
+  --color-surface: #f1f5f9;
+}
+
+html {
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+}

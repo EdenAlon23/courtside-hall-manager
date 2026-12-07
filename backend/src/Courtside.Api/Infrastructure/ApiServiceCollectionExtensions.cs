@@ -1,5 +1,7 @@
 using System.Threading.RateLimiting;
+
 using Courtside.Data.Persistence;
+
 using Microsoft.AspNetCore.HttpOverrides;
 
 namespace Courtside.Api.Infrastructure;

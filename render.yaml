@@ -1,0 +1,18 @@
+# Render Blueprint: New → Blueprint → pick this repo. Secrets marked sync:false are entered in the dashboard.
+services:
+  - type: web
+    name: courtside-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: ConnectionStrings__Default
+        sync: false
+      - key: Cors__AllowedOrigins__0
+        value: https://courtside-hall-manager.vercel.app
+      - key: Swagger__Enabled
+        value: "true"

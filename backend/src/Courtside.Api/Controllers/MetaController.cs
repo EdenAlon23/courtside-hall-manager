@@ -1,5 +1,7 @@
 using System.Reflection;
+
 using Courtside.Core.Abstractions;
+
 using Microsoft.AspNetCore.Mvc;
 
 namespace Courtside.Api.Controllers;

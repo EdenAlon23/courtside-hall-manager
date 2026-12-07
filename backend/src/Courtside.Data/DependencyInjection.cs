@@ -1,4 +1,5 @@
 using Courtside.Data.Persistence;
+
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
