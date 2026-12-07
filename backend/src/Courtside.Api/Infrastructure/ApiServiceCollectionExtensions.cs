@@ -1,0 +1,66 @@
+using System.Threading.RateLimiting;
+using Courtside.Data.Persistence;
+using Microsoft.AspNetCore.HttpOverrides;
+
+namespace Courtside.Api.Infrastructure;
+
+internal static class ApiServiceCollectionExtensions
+{
+    public const string CorsPolicyName = "Frontend";
+
+    public static IServiceCollection AddCourtsideApi(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddControllers();
+        services.AddProblemDetails();
+        services.AddExceptionHandler<GlobalExceptionHandler>();
+
+        services.AddEndpointsApiExplorer();
+        services.AddSwaggerGen(options =>
+        {
+            options.SwaggerDoc("v1", new() { Title = "Courtside API", Version = "v1" });
+            var xml = Path.Combine(AppContext.BaseDirectory, "Courtside.Api.xml");
+            if (File.Exists(xml))
+            {
+                options.IncludeXmlComments(xml);
+            }
+        });
+
+        // Liveness = process is up. Readiness = database reachable (also keeps the free Supabase project active).
+        services.AddHealthChecks()
+            .AddDbContextCheck<CourtsideDbContext>("database", tags: ["ready"]);
+
+        // Strict CORS: an explicit allow-list from configuration, never AllowAnyOrigin.
+        var allowedOrigins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+        services.AddCors(options => options.AddPolicy(CorsPolicyName, policy => policy
+            .WithOrigins(allowedOrigins)
+            .AllowAnyHeader()
+            .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
+            .AllowCredentials()));
+
+        // Baseline per-IP limit; stricter named policies (auth, AI) are added with those features.
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = 100, Window = TimeSpan.FromMinutes(1) }));
+        });
+
+        // Render terminates TLS at its proxy; trust X-Forwarded-* so HTTPS redirection and client IPs are correct.
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+        });
+
+        services.AddHsts(options =>
+        {
+            options.MaxAge = TimeSpan.FromDays(365);
+            options.IncludeSubDomains = true;
+        });
+
+        return services;
+    }
+}
