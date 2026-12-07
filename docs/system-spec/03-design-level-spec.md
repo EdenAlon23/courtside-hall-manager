@@ -26,7 +26,7 @@
                                                    └──────┬──────────────┼─────────┘
                                                           │              │ TLS (Npgsql)
               ┌───────────────┬───────────────┬──────────┘     ┌────────▼─────────┐
-              ▼               ▼               ▼                │ Supabase         │
+              ▼               ▼               ▼                │ Neon             │
         Anthropic API     Resend (email)  Twilio / WhatsApp    │ PostgreSQL 15+   │
         (Claude)                          Cloud API            └──────────────────┘
 ```
@@ -82,7 +82,7 @@ frontend/src/
 | **GitHub** | קוד, Issues, Actions, Dependabot, CodeQL, Secret Scanning | Free (ריפו ציבורי) | — | כל הסריקות חינמיות בריפו ציבורי |
 | **Vercel** | אירוח Frontend + rewrite ל-API, Preview לכל PR | Hobby | Netlify, Cloudflare Pages | |
 | **Render** | אירוח ה-API כ-Docker | Free web service | Azure App Service F1, Fly.io | נרדם אחרי ~15 דקות ללא תעבורה, התעוררות של עד כדקה |
-| **Supabase** | PostgreSQL מנוהל | Free (500MB) | Neon | **משמש רק כ-Postgres**. Auth ו-API של Supabase לא בשימוש, האימות שלנו ב-.NET. מושהה אחרי שבוע ללא פעילות |
+| **Neon** | PostgreSQL מנוהל (Serverless) | Free (0.5GB) | Supabase, Render Postgres | Postgres נקי, האימות שלנו ב-.NET. Scale-to-zero אחרי כמה דקות, התעוררות בתוך שניות. Branching למסדי Preview. Render Postgres החינמי פג אחרי 30 יום, לכן לא נבחר |
 | **Anthropic Claude API** | הזמנה בשפה טבעית, ניסוח הודעות | Pay-as-you-go | — | מודל קטן וזול (Haiku) לפענוח כוונה; תקרת הוצאה בחשבון |
 | **Resend** | שליחת מיילים (אימות, איפוס סיסמה, הודעות קבוצה) | Free tier | SendGrid, Brevo | |
 | **Twilio SMS** | SMS לשחקנים | Trial (שליחה רק למספרים מאומתים) | 019/Inforu (ספקים ישראלים) | בדמו: ספק מדומה |
@@ -105,9 +105,9 @@ public interface INotificationSender
 ## 3. מסד הנתונים
 
 ### 3.1 בחירה
-**PostgreSQL** (מנוהל ב-Supabase), דרך **EF Core 10 + Npgsql**, בגישת **Code-First** עם Migrations בלבד (אין שינויי סכמה ידניים).
+**PostgreSQL** (מנוהל ב-Neon), דרך **EF Core 10 + Npgsql**, בגישת **Code-First** עם Migrations בלבד (אין שינויי סכמה ידניים).
 
-**למה Postgres ולא SQL Server?** (1) שכבה חינמית אמיתית ב-Supabase/Neon. (2) תמיכה ב-`tstzrange` וב-**Exclusion Constraint**, שמאפשרים לאכוף "אין הזמנות חופפות" ברמת ה-DB. בדיקה רק בקוד (`if (!overlaps) insert`) פגיעה ל-Race Condition כששתי בקשות מגיעות במקביל; ה-Constraint מבטיח את BR-01 גם במקרה הזה.
+**למה Postgres ולא SQL Server?** (1) שכבה חינמית אמיתית ב-Neon/Supabase. (2) תמיכה ב-`tstzrange` וב-**Exclusion Constraint**, שמאפשרים לאכוף "אין הזמנות חופפות" ברמת ה-DB. בדיקה רק בקוד (`if (!overlaps) insert`) פגיעה ל-Race Condition כששתי בקשות מגיעות במקביל; ה-Constraint מבטיח את BR-01 גם במקרה הזה.
 
 ### 3.2 דיאגרמת ישויות (ERD)
 
@@ -209,7 +209,7 @@ CREATE INDEX "IX_Bookings_Team_Start"  ON "Bookings" ("TeamId","StartUtc");
 |---|---|---|---|
 | סיסמאות | קריטי | Argon2id hash בלבד, אף פעם לא טקסט גלוי, אף פעם לא בלוג | כל עוד החשבון קיים |
 | Refresh Tokens | קריטי | SHA-256 hash; הטוקן עצמו רק בעוגייה HttpOnly | 7 ימים, רוטציה בכל שימוש |
-| שם, טלפון, מייל של שחקנים | אישי (PII) | טקסט ב-DB, הצפנת דיסק ותעבורה של Supabase (at rest + TLS); נגיש רק ל-Admin ולמאמן של הקבוצה | עד מחיקה; מחיקה = Hard delete + אנונימיזציה ב-MessageRecipients |
+| שם, טלפון, מייל של שחקנים | אישי (PII) | טקסט ב-DB, הצפנת דיסק ותעבורה של Neon (at rest + TLS); נגיש רק ל-Admin ולמאמן של הקבוצה | עד מחיקה; מחיקה = Hard delete + אנונימיזציה ב-MessageRecipients |
 | פרטי קטינים / הורים | אישי רגיש | כמו PII, שדות אופציונליים בלבד | כנ"ל |
 | הזמנות ותשלומים | עסקי | טבלאות רגילות | 7 שנים (חובת שמירת רשומות חשבונאיות) |
 | תוכן הודעות | אישי | טקסט | 12 חודשים, אחר כך מחיקה אוטומטית ע"י Job |
@@ -217,7 +217,7 @@ CREATE INDEX "IX_Bookings_Team_Start"  ON "Bookings" ("TeamId","StartUtc");
 | Audit Log | אבטחה | Append-only | 12 חודשים |
 | סודות (מפתחות API, JWT key, Connection string) | קריטי | **רק** במשתני סביבה של Render/Vercel ו-GitHub Secrets; `appsettings.json` בריפו בלי סודות | — |
 
-גיבויים: Supabase Free לא כולל PITR, לכן GitHub Action שבועי מריץ `pg_dump` מוצפן ל-Artifact פרטי (בפרויקט האקדמי מספיק; בייצור עוברים לתכנית עם PITR).
+גיבויים: ל-Neon Free יש היסטוריית שחזור קצרה בלבד, לכן GitHub Action שבועי מריץ `pg_dump` מוצפן ל-Artifact פרטי (בפרויקט האקדמי מספיק; בייצור עוברים לתכנית עם PITR).
 
 ---
 
@@ -339,7 +339,7 @@ Authorization: Bearer <access>
 | Prompt Injection | ה-LLM מחזיר רק Tool call מובנה, השרת מאמת כל שדה, ואין למודל כלים עם יכולת כתיבה |
 | Secrets leakage | משתני סביבה, GitHub Secret Scanning + Push Protection, `.gitignore` ל-`appsettings.*.local.json` ו-`.env` |
 | Webhook spoofing | אימות חתימה (Twilio `X-Twilio-Signature`, Meta `X-Hub-Signature-256`) |
-| גישה ישירה ל-Supabase | ה-Data API של Supabase מנוטרל או **RLS מופעל ללא Policies** על כל הטבלאות, כך שרק ה-Backend (משתמש DB ייעודי) ניגש לנתונים. משתמש ה-DB של האפליקציה ללא הרשאות Superuser |
+| גישה ישירה ל-DB | ה-DB נגיש רק דרך Connection string עם TLS שנמצא במשתני הסביבה של Render. משתמש DB ייעודי לאפליקציה בלי הרשאות Owner/Superuser; משתמש נפרד להרצת Migrations |
 
 ### 5.3 רשת ותשתית
 - HTTPS בכל מקום: Vercel ו-Render מספקים TLS; `UseHttpsRedirection` + `UseHsts` (max-age שנה). חיבור DB עם `SSL Mode=Require`.
@@ -361,7 +361,7 @@ Authorization: Bearer <access>
 | **`dotnet list package --vulnerable`** + **`npm audit --audit-level=high`** | תלויות | בכל ריצת CI | נכשל ב-High |
 | **Trivy** | תמונת Docker של ה-API | בכל Build של התמונה + שבועי | נכשל ב-Critical |
 | **OWASP ZAP Baseline** | סריקה דינמית (DAST) של אתר הדמו החי | שבועי (ראשון 04:00) + ידני לפני הגשה | Issue אוטומטי בריפו |
-| **Supabase Security Advisor** | RLS חסר, הרשאות, הגדרות DB | חודשי + אחרי כל Migration | תיקון ב-Migration הבא |
+| **בדיקת הרשאות DB** | הרשאות משתמשי Neon, Roles, חיבורים לא מוצפנים | חודשי + אחרי כל Migration | תיקון ב-Migration הבא |
 | **OpenSSF Scorecard** | היגיינת ריפו (Branch protection, Pinned actions) | שבועי | שיפור הדרגתי |
 | **סקירה ידנית** | בדיקת הרשאות ו-IDOR מול רשימת ה-endpoints | לפני כל Milestone ולפני הגשה | |
 
@@ -374,14 +374,14 @@ Authorization: Bearer <access>
 | סביבה | Frontend | API | DB |
 |---|---|---|---|
 | Local | `npm run dev` (Vite, 5173) | `dotnet run` או `docker compose up` | Postgres בקונטיינר |
-| Preview | Vercel Preview לכל PR | API של הדמו | Supabase (דמו) |
-| Demo/Prod | Vercel Production | Render (Docker, Deploy מ-`main`) | Supabase |
+| Preview | Vercel Preview לכל PR | API של הדמו | Neon (branch לדמו) |
+| Demo/Prod | Vercel Production | Render (Docker, Deploy מ-`main`) | Neon |
 
 CI/CD (GitHub Actions):
 1. `ci.yml`: Build + Test לשרת (`dotnet test`) ולקוח (`tsc --noEmit`, `eslint`, `vitest`), בדיקות אינטגרציה מול Postgres בקונטיינר (Testcontainers).
 2. `codeql.yml`, `dependency-review.yml`, `zap-baseline.yml`, `trivy.yml`.
 3. Deploy: Vercel ו-Render מחוברים ל-GitHub ומפרסמים אוטומטית מ-`main`. Migrations רצות בעליית ה-API (`Database.MigrateAsync()` בדמו) או כ-step נפרד ב-CI (עדיף בייצור).
-4. `keepalive.yml`: cron שבועי שקורא ל-`/api/v1/health` כדי ש-Supabase לא יושהה.
+4. `keepalive.yml`: cron שבועי שקורא ל-`/api/v1/health` כדי לוודא שה-API וה-DB זמינים.
 5. `demo-reset.yml`: cron לילי שמאפס את נתוני הדמו ל-Seed (דרך endpoint מוגן ב-secret או פקודת CLI), כך שבודקים תמיד מקבלים מצב נקי.
 
 ## 7. ביצועים וזמינות (NFR טכניים)

@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Core: domain models and contracts only. No package or project dependencies by design. -->
+</Project>

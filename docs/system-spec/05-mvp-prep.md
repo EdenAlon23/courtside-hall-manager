@@ -56,7 +56,7 @@ courtside-hall-manager/
 |---|---|---|---|
 | 1 | חיבור GitHub ל-Claude ויצירת ריפו ציבורי `courtside-hall-manager` | Eden מאשר | ☐ |
 | 2 | הפעלת Dependabot alerts, Secret scanning, Push protection, Branch protection על `main` | Claude (בהרשאת Eden) | ☐ |
-| 3 | פרויקט Supabase חדש (Region: Frankfurt, הקרוב לישראל), משתמש DB ייעודי לאפליקציה | Claude דרך ה-connector / Eden | ☐ |
+| 3 | פרויקט Neon חדש (Region: Frankfurt, הקרוב לישראל), משתמש DB ייעודי לאפליקציה | Eden | ☐ |
 | 4 | פרויקט Vercel מחובר לריפו, Root: `frontend` | Claude דרך ה-connector | ☐ |
 | 5 | Web Service ב-Render מסוג Docker, Root: `backend` | Eden (אין connector) | ☐ |
 | 6 | מפתח Anthropic API + תקרת הוצאה חודשית (למשל 10$) | Eden | ☐ |
@@ -67,7 +67,7 @@ courtside-hall-manager/
 
 | משתנה | איפה | דוגמה / הערה |
 |---|---|---|
-| `ConnectionStrings__Default` | Render | Connection string של Supabase (Session pooler, `SSL Mode=Require`) |
+| `ConnectionStrings__Default` | Render | Connection string של Neon (Pooled endpoint, `SSL Mode=Require`) |
 | `Jwt__SigningKey` | Render | 32+ בתים אקראיים (`openssl rand -base64 48`) |
 | `Jwt__Issuer` / `Jwt__Audience` | Render | `courtside-api` / `courtside-web` |
 | `Cors__AllowedOrigins__0` | Render | `https://courtside-hall-manager.vercel.app` |
@@ -100,7 +100,7 @@ courtside-hall-manager/
 
 | ספרינט | תוצרים | הגדרת סיום |
 |---|---|---|
-| **S0 · תשתית** | Solution + 4 פרויקטים, Vite app, docker-compose, CI ירוק, CodeQL + Dependabot, פריסה ריקה (Hello) ל-Vercel ו-Render, Supabase מחובר, `/health` | קישור חי מחזיר `200` |
+| **S0 · תשתית** | Solution + 4 פרויקטים, Vite app, docker-compose, CI ירוק, CodeQL + Dependabot, פריסה ריקה (Hello) ל-Vercel ו-Render, Neon מחובר, `/health` | קישור חי מחזיר `200` |
 | **S1 · Auth + מגרשים** | ישויות User/RefreshToken/Court/HallSettings, Migration ראשון, Register/Login/Refresh/Logout, הרשאות לפי תפקיד, ניהול מגרשים, מסכי כניסה והגדרות | בדיקות אינטגרציה ל-Auth עוברות |
 | **S2 · הזמנות + יומן** | Booking + Exclusion Constraint, Availability, יצירה/ביטול/סדרה, יומן אולם בנייד ובדסקטופ, תשלומים | בדיקת מקביליות: 2 הזמנות חופפות במקביל, אחת נכשלת ב-409 |
 | **S3 · קבוצות + תקשורת** | Teams/Players/TeamMembers, סגל, `tel:` ו-`wa.me`, Messages + Outbox Worker, Inbox, TeamEvents + RSVP | הודעה לקבוצה מופיעה ב-Inbox של השחקן ובמסך הסטטוסים |
