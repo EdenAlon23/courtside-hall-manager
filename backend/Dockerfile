@@ -15,7 +15,7 @@ RUN dotnet publish src/Courtside.Api/Courtside.Api.csproj -c Release -o /app --n
 
 # ---- runtime ----
 # Full aspnet image (not chiseled/extra) because the hall time zone needs tzdata and ICU for he-IL formatting.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 ENV ASPNETCORE_ENVIRONMENT=Production \
     DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false \
