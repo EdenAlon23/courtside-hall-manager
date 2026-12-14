@@ -10,4 +10,4 @@
 | 04 | [PRD](04-prd.md) | פרסונות, User Stories וקריטריוני קבלה, NFR, מסכים, מדדים |
 | 05 | [הכנה ל-MVP](05-mvp-prep.md) | היקף MVP, מבנה ריפו, חשבונות ומשתני סביבה, Seed ומשתמשי דמו, ספרינטים, צ'קליסט הגשה |
 
-**Stack בקצרה:** ASP.NET Core 10 (Clean Architecture) · EF Core Code-First · PostgreSQL (Supabase) · React + TypeScript strict (Vite) · JWT + Argon2id · Claude API · Vercel + Render · GitHub Actions, CodeQL, Dependabot.
+**Stack בקצרה:** ASP.NET Core 10 (Clean Architecture) · EF Core Code-First · PostgreSQL (Neon) · React + TypeScript strict (Vite) · JWT + Argon2id · Claude API · Vercel + Render · GitHub Actions, CodeQL, Dependabot.

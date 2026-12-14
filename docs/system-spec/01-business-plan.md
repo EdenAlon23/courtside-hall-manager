@@ -64,13 +64,13 @@
 |---|---|---|
 | Frontend hosting | Vercel (Hobby) | ₪0 |
 | Backend hosting (.NET בקונטיינר Docker) | Render (Free web service) | ₪0, עם "הירדמות" אחרי חוסר פעילות |
-| מסד נתונים PostgreSQL | Supabase (Free) | ₪0, עד 500MB |
+| מסד נתונים PostgreSQL | Neon (Free) | ₪0, עד 0.5GB לפרויקט |
 | מייל | Resend (Free tier) | ₪0 |
 | SMS / WhatsApp | Twilio trial / WhatsApp Cloud API | ₪0 במצב דמו (ספק מדומה), תשלום לפי הודעה בייצור |
 | LLM | Anthropic Claude API | כמה דולרים לכל הפרויקט, עם תקרת שימוש |
 | CI וסריקות אבטחה | GitHub Actions, CodeQL, Dependabot | ₪0 בריפו ציבורי |
 
-בייצור אמיתי: מעבר ל-Render/Supabase בתשלום (בערך 25$–50$ לחודש בסך הכול) כדי לבטל הירדמות ולקבל גיבויים.
+בייצור אמיתי: מעבר ל-Render ו-Neon בתשלום (בערך 25$–50$ לחודש בסך הכול) כדי לבטל הירדמות ולקבל גיבויים.
 
 ## 8. ניתוח SWOT
 

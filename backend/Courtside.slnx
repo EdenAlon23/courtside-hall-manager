@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Courtside.Api/Courtside.Api.csproj" />
+    <Project Path="src/Courtside.Core/Courtside.Core.csproj" />
+    <Project Path="src/Courtside.Data/Courtside.Data.csproj" />
+    <Project Path="src/Courtside.Services/Courtside.Services.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Courtside.Api.IntegrationTests/Courtside.Api.IntegrationTests.csproj" />
+    <Project Path="tests/Courtside.Services.Tests/Courtside.Services.Tests.csproj" />
+  </Folder>
+</Solution>
