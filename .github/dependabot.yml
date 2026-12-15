@@ -4,6 +4,16 @@ updates:
   - package-ecosystem: nuget
     directory: /backend
     schedule: { interval: weekly, day: monday, time: "06:00", timezone: Asia/Jerusalem }
+    # The app targets .NET 10 (LTS). Framework-coupled packages must stay on 10.x until we retarget on purpose.
+    ignore:
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql.EntityFrameworkCore.PostgreSQL"
+        update-types: ["version-update:semver-major"]
     groups:
       microsoft:
         patterns: ["Microsoft.*", "System.*"]
@@ -18,6 +28,14 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday, time: "06:00", timezone: Asia/Jerusalem }
+    # codeql-action/init and /analyze must move together, otherwise CodeQL fails on a version mismatch.
+    groups:
+      codeql:
+        patterns: ["github/codeql-action*"]
   - package-ecosystem: docker
     directory: /backend
     schedule: { interval: weekly, day: monday, time: "06:00", timezone: Asia/Jerusalem }
+    # Keep the SDK/runtime images on .NET 10; only patch digests/tags within 10.0.
+    ignore:
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
