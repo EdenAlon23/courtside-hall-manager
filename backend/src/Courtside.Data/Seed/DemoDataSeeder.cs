@@ -28,6 +28,23 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
         ("מגרש 3", "חצי מגרש, מתאים לאימוני נוער", 100m, 130m, 3),
     ];
 
+    private static readonly (string Name, string AgeGroup, string Color)[] DemoTeams =
+    [
+        ("הפועל נוער (דמו)", "U16", "#F97316"),
+        ("מכבי בוגרים (דמו)", "בוגרים", "#2563EB"),
+    ];
+
+    // (day offset from today, local start hour, hours, court index, team index or -1 for a private admin booking, paid amount)
+    private static readonly (int DayOffset, int StartHour, int Hours, int Court, int Team, decimal Paid)[] DemoBookings =
+    [
+        (-1, 18, 2, 0, 0, 0m),
+        (1, 18, 2, 0, 0, 0m),
+        (1, 20, 1, 1, 1, 220m),
+        (2, 19, 2, 1, 0, 200m),
+        (3, 8, 2, 2, -1, 0m),
+        (5, 20, 2, 0, 1, 0m),
+    ];
+
     public async Task SeedAsync(CancellationToken ct)
     {
         var now = clock.UtcNow;
@@ -64,6 +81,77 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
                     SortOrder = order,
                     CreatedAt = now,
                     UpdatedAt = now,
+                });
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+        await SeedTeamsAndBookingsAsync(now, ct);
+    }
+
+    /// <summary>A few teams and bookings around "today" so the calendar and the debt report are not empty on first visit.</summary>
+    private async Task SeedTeamsAndBookingsAsync(DateTimeOffset now, CancellationToken ct)
+    {
+        var coach = await db.Users.SingleAsync(u => u.Email == "coach@courtside.demo", ct);
+        var admin = await db.Users.SingleAsync(u => u.Email == "admin@courtside.demo", ct);
+
+        if (!await db.Teams.AnyAsync(ct))
+        {
+            foreach (var (name, ageGroup, color) in DemoTeams)
+            {
+                db.Teams.Add(new Team { Id = Guid.CreateVersion7(), Name = name, AgeGroup = ageGroup, Color = color, CoachUserId = coach.Id, CreatedAt = now });
+            }
+            await db.SaveChangesAsync(ct);
+        }
+
+        if (await db.Bookings.AnyAsync(ct))
+        {
+            return;
+        }
+
+        // Match the seeded demo courts by name, so courts an admin added later never receive demo bookings.
+        var demoCourtNames = DemoCourts.Select(c => c.Name).ToArray();
+        var courts = await db.Courts.Where(c => demoCourtNames.Contains(c.Name)).OrderBy(c => c.SortOrder).ToListAsync(ct);
+        var teams = await db.Teams.OrderBy(t => t.CreatedAt).ThenBy(t => t.Name).ToListAsync(ct);
+        var settings = await db.HallSettings.SingleAsync(ct);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, clock.HallTimeZone).DateTime);
+
+        foreach (var (dayOffset, startHour, hours, courtIndex, teamIndex, paid) in DemoBookings)
+        {
+            if (courtIndex >= courts.Count || teamIndex >= teams.Count)
+            {
+                continue;
+            }
+            var court = courts[courtIndex];
+            var team = teamIndex >= 0 ? teams[teamIndex] : null;
+            var startLocal = today.AddDays(dayOffset).ToDateTime(new TimeOnly(startHour, 0));
+            var startUtc = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(startLocal, clock.HallTimeZone), TimeSpan.Zero);
+            var isPeak = settings.PeakStart is { } peak && startHour >= peak.Hour;
+            var booking = new Booking
+            {
+                Id = Guid.CreateVersion7(),
+                CourtId = court.Id,
+                TeamId = team?.Id,
+                BookedByUserId = team is null ? admin.Id : coach.Id,
+                StartUtc = startUtc,
+                EndUtc = startUtc.AddHours(hours),
+                Status = BookingStatus.Confirmed,
+                Price = hours * (isPeak ? court.PeakHourlyRate ?? court.HourlyRate : court.HourlyRate),
+                Notes = team is null ? "אירוע פרטי (דמו)" : "אימון קבוצתי",
+                CreatedAt = now,
+                UpdatedAt = now,
+            };
+            db.Bookings.Add(booking);
+            if (paid > 0)
+            {
+                db.Payments.Add(new Payment
+                {
+                    Id = Guid.CreateVersion7(),
+                    BookingId = booking.Id,
+                    Amount = paid,
+                    Method = PaymentMethod.Bit,
+                    PaidAt = now,
+                    RecordedByUserId = admin.Id,
                 });
             }
         }

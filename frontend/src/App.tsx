@@ -2,11 +2,14 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { AppShell } from './components/AppShell'
 import { RequireAuth } from './components/RequireAuth'
 import { AuthProvider } from './context/AuthContext'
+import { BookingsPage } from './pages/BookingsPage'
+import { CalendarPage } from './pages/CalendarPage'
 import { CourtsPage } from './pages/CourtsPage'
 import { HallSettingsPage } from './pages/HallSettingsPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { PaymentsPage } from './pages/PaymentsPage'
 import { RegisterPage } from './pages/RegisterPage'
 
 export function App() {
@@ -18,6 +21,23 @@ export function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/calendar" element={<CalendarPage />} />
+            <Route
+              path="/bookings"
+              element={
+                <RequireAuth roles={['Admin', 'Coach']}>
+                  <BookingsPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/admin/payments"
+              element={
+                <RequireAuth roles={['Admin']}>
+                  <PaymentsPage />
+                </RequireAuth>
+              }
+            />
             <Route path="/courts" element={<CourtsPage />} />
             <Route
               path="/admin/settings"

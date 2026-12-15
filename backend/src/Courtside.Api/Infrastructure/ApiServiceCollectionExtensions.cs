@@ -57,6 +57,7 @@ internal static class ApiServiceCollectionExtensions
             .AllowCredentials()));
 
         // Baseline per-IP limit; stricter named policies (auth, AI) are added with those features.
+        var globalPermitPerMinute = configuration.GetValue("RateLimiting:GlobalPermitPerMinute", 100);
         var authPermitPerMinute = configuration.GetValue("RateLimiting:AuthPermitPerMinute", 10);
         services.AddRateLimiter(options =>
         {
@@ -64,7 +65,7 @@ internal static class ApiServiceCollectionExtensions
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions { PermitLimit = 100, Window = TimeSpan.FromMinutes(1) }));
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = globalPermitPerMinute, Window = TimeSpan.FromMinutes(1) }));
 
             // Login/register/refresh: tight per-IP window to slow down credential stuffing.
             options.AddPolicy(AuthRateLimitPolicy, context =>

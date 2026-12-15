@@ -1,8 +1,13 @@
 using Courtside.Core.Abstractions.Repositories;
+using Courtside.Core.Dtos;
 using Courtside.Core.Entities;
+using Courtside.Core.Enums;
+using Courtside.Core.Exceptions;
 using Courtside.Data.Persistence;
 
 using Microsoft.EntityFrameworkCore;
+
+using Npgsql;
 
 namespace Courtside.Data.Repositories;
 
@@ -76,7 +81,106 @@ internal sealed class HallSettingsRepository(CourtsideDbContext db) : IHallSetti
         db.HallSettings.SingleAsync(s => s.Id == HallSettings.SingletonId, ct);
 }
 
+internal sealed class TeamRepository(CourtsideDbContext db) : ITeamRepository
+{
+    public Task<Team?> GetByIdAsync(Guid id, CancellationToken ct) =>
+        db.Teams.Include(t => t.Coach).FirstOrDefaultAsync(t => t.Id == id, ct);
+
+    public async Task<IReadOnlyList<Team>> ListActiveAsync(Guid? coachUserId, CancellationToken ct) =>
+        await db.Teams.AsNoTracking().Include(t => t.Coach)
+            .Where(t => t.IsActive && (coachUserId == null || t.CoachUserId == coachUserId))
+            .OrderBy(t => t.Name)
+            .ToListAsync(ct);
+}
+
+internal sealed class BookingRepository(CourtsideDbContext db) : IBookingRepository
+{
+    public Task<Booking?> GetByIdAsync(Guid id, CancellationToken ct) =>
+        db.Bookings
+            .Include(b => b.Court).Include(b => b.Team).Include(b => b.BookedBy).Include(b => b.Payments)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(b => b.Id == id, ct);
+
+    public async Task<IReadOnlyList<Booking>> ListAsync(BookingQuery query, CancellationToken ct)
+    {
+        var bookings = WithDetails(db.Bookings.AsNoTracking())
+            .Where(b => b.StartUtc < query.ToUtc && b.EndUtc > query.FromUtc);
+
+        if (query.CourtId is { } courtId)
+        {
+            bookings = bookings.Where(b => b.CourtId == courtId);
+        }
+        if (query.TeamId is { } teamId)
+        {
+            bookings = bookings.Where(b => b.TeamId == teamId);
+        }
+        if (query.VisibleToCoachId is { } coachId)
+        {
+            // BR-05: a coach sees bookings they made plus bookings of the teams they coach.
+            bookings = bookings.Where(b => b.BookedByUserId == coachId || (b.Team != null && b.Team.CoachUserId == coachId));
+        }
+
+        return await bookings.OrderBy(b => b.StartUtc).ThenBy(b => b.Court!.SortOrder).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<BusyRangeDto>> GetBusyRangesAsync(
+        IReadOnlyCollection<Guid> courtIds, DateTimeOffset fromUtc, DateTimeOffset toUtc, Guid? excludeBookingId, CancellationToken ct) =>
+        await db.Bookings.AsNoTracking()
+            .Where(b => courtIds.Contains(b.CourtId)
+                && b.Status != BookingStatus.Cancelled
+                && b.StartUtc < toUtc && b.EndUtc > fromUtc
+                && (excludeBookingId == null || b.Id != excludeBookingId))
+            .OrderBy(b => b.StartUtc)
+            .Select(b => new BusyRangeDto(b.CourtId, b.StartUtc, b.EndUtc))
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Booking>> ListWithOutstandingBalanceAsync(CancellationToken ct) =>
+        await WithDetails(db.Bookings.AsNoTracking())
+            .Where(b => b.Status == BookingStatus.Confirmed
+                || b.Status == BookingStatus.Completed
+                || (b.Status == BookingStatus.Cancelled && b.IsLateCancellation))
+            .Where(b => b.Price > b.Payments.Sum(p => p.Amount))
+            .OrderBy(b => b.StartUtc)
+            .ToListAsync(ct);
+
+    public Task<bool> AnyForCourtAsync(Guid courtId, CancellationToken ct) =>
+        db.Bookings.AnyAsync(b => b.CourtId == courtId, ct);
+
+    public void Add(Booking booking) => db.Bookings.Add(booking);
+
+    public void AddSeries(RecurringSeries series) => db.RecurringSeries.Add(series);
+
+    public void AddPayment(Payment payment) => db.Payments.Add(payment);
+
+    private static IQueryable<Booking> WithDetails(IQueryable<Booking> query) =>
+        query.Include(b => b.Court).Include(b => b.Team).Include(b => b.BookedBy).Include(b => b.Payments).AsSplitQuery();
+}
+
 internal sealed class UnitOfWork(CourtsideDbContext db) : IUnitOfWork
 {
-    public Task SaveChangesAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
+    public async Task SaveChangesAsync(CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConcurrencyConflictException();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ExclusionViolation })
+        {
+            // A concurrent request won the race for the same slot: the exclusion constraint is the final arbiter of BR-01.
+            DetachFailedEntries(ex);
+            throw new BookingConflictException([], []);
+        }
+    }
+
+    private static void DetachFailedEntries(DbUpdateException ex)
+    {
+        foreach (var entry in ex.Entries)
+        {
+            entry.State = EntityState.Detached;
+        }
+    }
 }

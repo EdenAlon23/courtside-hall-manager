@@ -1,0 +1,52 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { CreateBookingRequest, CreateSeriesRequest, IsoDate, RecordPaymentRequest } from '../models/booking'
+import { bookingService } from '../services/bookingService'
+
+// One prefix for everything that changes when a booking changes, so a single invalidation refreshes calendar, lists and reports.
+const BOOKINGS_ROOT = ['bookings'] as const
+
+export function useAvailability(date: IsoDate) {
+  return useQuery({ queryKey: [...BOOKINGS_ROOT, 'availability', date], queryFn: () => bookingService.availability(date) })
+}
+
+export function useBookingsInRange(fromUtc: string, toUtc: string, enabled = true) {
+  return useQuery({
+    queryKey: [...BOOKINGS_ROOT, 'list', fromUtc, toUtc],
+    queryFn: () => bookingService.list(fromUtc, toUtc),
+    enabled,
+  })
+}
+
+export function useTeams(enabled = true) {
+  return useQuery({ queryKey: ['teams'], queryFn: bookingService.teams, enabled, staleTime: 5 * 60_000 })
+}
+
+export function useOutstandingReport() {
+  return useQuery({ queryKey: [...BOOKINGS_ROOT, 'outstanding'], queryFn: bookingService.outstanding })
+}
+
+function useInvalidatingMutation<TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: BOOKINGS_ROOT }),
+  })
+}
+
+export const useCreateBooking = () => useInvalidatingMutation((request: CreateBookingRequest) => bookingService.create(request))
+
+export const useCreateSeries = () =>
+  useInvalidatingMutation(({ request, dryRun }: { request: CreateSeriesRequest; dryRun: boolean }) =>
+    bookingService.createSeries(request, dryRun),
+  )
+
+export const useCancelBooking = () =>
+  useInvalidatingMutation(({ id, reason }: { id: string; reason: string | null }) => bookingService.cancel(id, reason))
+
+export const useApproveBooking = () => useInvalidatingMutation((id: string) => bookingService.approve(id))
+
+export const useRejectBooking = () =>
+  useInvalidatingMutation(({ id, reason }: { id: string; reason: string | null }) => bookingService.reject(id, reason))
+
+export const useRecordPayment = () =>
+  useInvalidatingMutation(({ id, request }: { id: string; request: RecordPaymentRequest }) => bookingService.recordPayment(id, request))

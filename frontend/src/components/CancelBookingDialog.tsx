@@ -1,0 +1,53 @@
+import { useState } from 'react'
+import type { Booking } from '../models/booking'
+import { formatDayHeading, dateOf, timeOf } from '../utils/hallTime'
+import { Button } from './Button'
+import { FormAlert } from './FormAlert'
+import { FormField } from './FormField'
+import { Modal } from './Modal'
+
+interface CancelBookingDialogProps {
+  booking: Booking
+  cancellationHours: number
+  title?: string
+  confirmLabel?: string
+  isSaving: boolean
+  error: unknown
+  onConfirm: (reason: string | null) => void
+  onClose: () => void
+}
+
+/** In-app confirmation (not window.confirm) so it is styled, accessible and explains the late-cancellation rule (BR-07). */
+export function CancelBookingDialog(props: CancelBookingDialogProps) {
+  const { booking, cancellationHours, title = 'ביטול הזמנה', confirmLabel = 'ביטול ההזמנה', isSaving, error, onConfirm, onClose } = props
+  const [reason, setReason] = useState('')
+  // Evaluated once when the dialog opens (Date.now is impure, so it must not run on every render).
+  const [isLate] = useState(
+    () => booking.status === 'Confirmed' && (new Date(booking.startUtc).getTime() - Date.now()) / 3_600_000 < cancellationHours,
+  )
+
+  return (
+    <Modal title={title} onClose={onClose}>
+      <div className="space-y-4">
+        <p>
+          {booking.courtName} · {formatDayHeading(dateOf(booking.startLocal))} · {timeOf(booking.startLocal)}–{timeOf(booking.endLocal)}
+        </p>
+        {isLate ? (
+          <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950 ring-1 ring-amber-200">
+            נשארו פחות מ-{cancellationHours} שעות עד תחילת ההזמנה, ולכן הביטול יסומן כביטול מאוחר והתשלום עדיין יידרש.
+          </p>
+        ) : null}
+        <FormAlert error={error} />
+        <FormField label="סיבה (לא חובה)" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            חזרה
+          </Button>
+          <Button variant="danger" isLoading={isSaving} onClick={() => onConfirm(reason.trim() || null)}>
+            {confirmLabel}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  )
+}

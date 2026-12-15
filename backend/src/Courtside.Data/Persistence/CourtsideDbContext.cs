@@ -10,9 +10,16 @@ public sealed class CourtsideDbContext(DbContextOptions<CourtsideDbContext> opti
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Court> Courts => Set<Court>();
     public DbSet<HallSettings> HallSettings => Set<HallSettings>();
+    public DbSet<Team> Teams => Set<Team>();
+    public DbSet<RecurringSeries> RecurringSeries => Set<RecurringSeries>();
+    public DbSet<Booking> Bookings => Set<Booking>();
+    public DbSet<Payment> Payments => Set<Payment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // btree_gist lets a GiST index combine "=" on CourtId with "&&" on the time range (EX_Bookings_NoOverlap).
+        modelBuilder.HasPostgresExtension("btree_gist");
+
         // Entity configurations live in IEntityTypeConfiguration<T> classes in this assembly (one per entity).
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CourtsideDbContext).Assembly);
         base.OnModelCreating(modelBuilder);

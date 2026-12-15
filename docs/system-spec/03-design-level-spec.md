@@ -191,6 +191,15 @@ CREATE INDEX "IX_Bookings_Team_Start"  ON "Bookings" ("TeamId","StartUtc");
 
 **Payments**: `Id, BookingId FK, Amount numeric(10,2), Method (Cash/Transfer/Bit/Card), PaidAt, RecordedByUserId, Reference varchar(100) null`.
 
+> **הערות מימוש (S2):**
+> - טבלת `Teams` נוצרה כבר ב-S2 (בלי סגל), כי הזמנה שייכת לקבוצה ו-BR-05 מגביל מאמן לקבוצות שלו. ניהול קבוצות ושחקנים מלא נשאר ל-S3.
+> - ל-`Bookings` נוספו `CancellationReason varchar(300) null` ו-`CancelledAt timestamptz null`. כל ה-FK מ-`Bookings` ו-`Payments` הם `Restrict`: הזמנות הן רשומה חשבונאית, ולכן מגרש עם היסטוריה מושבת ולא נמחק (`409`).
+> - תגובת `409` להתנגשות כוללת `conflicts` (טווחי זמן בלבד, בלי פרטים אישיים) ו-`alternatives`: אותה שעה במגרש אחר, או השעה הפנויה הקרובה באותו מגרש.
+> - בדיקת החפיפה בקוד היא רק לנוחות (כדי להחזיר חלופות). מי שמכריע הוא ה-Constraint: שגיאת `23P01` מתורגמת ב-`UnitOfWork` ל-`BookingConflictException`, ושינוי מקביל של אותה שורה (`xmin`) ל-`409` של "השתנה על ידי מישהו אחר".
+> - `GET /bookings/{id}` מחזיר `404` (לא `403`) להזמנה שאינה של המשתמש, כדי לא לאשר שמזהה קיים.
+> - ביטול מאוחר (BR-07) נשאר לחיוב ומופיע בדוח החובות. ביטול של בקשה ממתינה לעולם אינו מאוחר.
+> - תשלום שגדול מהיתרה נדחה (`400`). רישום תשלום מעדכן גם את ההזמנה, כך ש-`xmin` מונע מצב שבו שני מנהלים רושמים תשלום במקביל ועוברים את היתרה.
+
 **TeamEvents**: `Id, TeamId FK, BookingId FK null, Type (Practice/Game/Other), Title, StartUtc, EndUtc, Location null, CreatedByUserId`. אינדקס `(TeamId, StartUtc)`.
 
 **EventRsvps**: `EventId FK, PlayerId FK, Status (Going/NotGoing/Maybe), RespondedAt`. PK `(EventId, PlayerId)`.

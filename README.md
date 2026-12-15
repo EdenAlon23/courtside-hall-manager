@@ -8,7 +8,15 @@ A basketball hall management system: court rentals, team & player management, ca
 [![CodeQL](https://github.com/EdenAlon23/courtside-hall-manager/actions/workflows/codeql.yml/badge.svg)](https://github.com/EdenAlon23/courtside-hall-manager/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-orange.svg)](LICENSE)
 
-> **Status:** 🔐 Sprint S1 — accounts, roles, courts. Calendar and bookings arrive in S2.
+> **Status:** 📅 Sprint S2 — hall calendar, one-off and weekly bookings, conflict prevention, payments. Teams, players and messaging arrive in S3.
+
+### What works today
+
+- **Hall calendar** (`/calendar`, public): free/taken slots per court for any day; coaches and admins see their bookings labeled by team.
+- **Bookings**: one-off or weekly series (with a dry-run preview of every date). Hours, 30-minute grid, minimum length and "not in the past" are enforced on the server. Prices are computed on the server with peak-hour rates.
+- **No double bookings, even under a race**: a PostgreSQL `EXCLUDE USING gist` constraint rejects overlapping active bookings on the same court; the API turns it into `409 Conflict` with free alternatives (another court at the same time, or the nearest free time). An integration test fires 6 parallel requests for one slot and expects exactly one `201`.
+- **Cancellation policy**: cancelling less than 24 hours before the start is marked as a late cancellation and stays chargeable.
+- **Payments** (admin): record cash/transfer/Bit/card payments per booking, with an outstanding-balance report.
 
 ## System specification
 

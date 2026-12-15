@@ -22,16 +22,21 @@ export function HomePage() {
         </p>
         <ApiStatusBadge />
         {user ? (
-          <p className="text-lg">
-            שלום, <span className="font-bold">{user.fullName}</span>
-          </p>
+          <div className="space-y-3">
+            <p className="text-lg">
+              שלום, <span className="font-bold">{user.fullName}</span>
+            </p>
+            <Link to="/calendar" className="inline-block rounded-xl bg-brand-600 px-5 py-3 font-semibold text-white hover:bg-brand-700">
+              ליומן האולם
+            </Link>
+          </div>
         ) : (
           <div className="flex flex-wrap gap-3">
             <Link to="/login" className="rounded-xl bg-brand-600 px-5 py-3 font-semibold text-white hover:bg-brand-700">
               כניסה לדמו
             </Link>
-            <Link to="/courts" className="rounded-xl bg-white px-5 py-3 font-semibold ring-1 ring-slate-300 hover:bg-slate-50">
-              צפייה במגרשים
+            <Link to="/calendar" className="rounded-xl bg-white px-5 py-3 font-semibold ring-1 ring-slate-300 hover:bg-slate-50">
+              צפייה ביומן הפנוי
             </Link>
           </div>
         )}
@@ -51,7 +56,7 @@ export function HomePage() {
         </ul>
       </section>
 
-      <p className="text-sm text-slate-500">ספרינט S1: התחברות, תפקידים וניהול מגרשים. יומן והזמנות מגיעים בספרינט הבא.</p>
+      <p className="text-sm text-slate-500">ספרינט S2: יומן, הזמנות חד-פעמיות וקבועות, מניעת התנגשויות ותשלומים. קבוצות והודעות לשחקנים מגיעים בספרינט הבא.</p>
     </div>
   )
 }

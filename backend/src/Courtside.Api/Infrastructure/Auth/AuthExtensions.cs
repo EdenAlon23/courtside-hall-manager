@@ -2,6 +2,8 @@ using System.Security.Claims;
 using System.Text;
 
 using Courtside.Core.Abstractions.Security;
+using Courtside.Core.Dtos;
+using Courtside.Core.Enums;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -52,6 +54,12 @@ internal static class AuthExtensions
         Guid.TryParse(principal.FindFirstValue(JwtRegisteredClaimNames.Sub), out var id)
             ? id
             : throw new InvalidOperationException("Authenticated principal has no valid 'sub' claim.");
+}
+
+internal static class CurrentUserExtensions
+{
+    public static CurrentUser ToCurrentUser(this ClaimsPrincipal principal) =>
+        new(principal.GetUserId(), Enum.TryParse<UserRole>(principal.FindFirstValue(ClaimTypes.Role), out var role) ? role : UserRole.Player);
 }
 
 public static class Policies

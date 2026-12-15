@@ -24,6 +24,8 @@ public static class DependencyInjection
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<ICourtRepository, CourtRepository>();
         services.AddScoped<IHallSettingsRepository, HallSettingsRepository>();
+        services.AddScoped<ITeamRepository, TeamRepository>();
+        services.AddScoped<IBookingRepository, BookingRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<DemoDataSeeder>();
         return services;

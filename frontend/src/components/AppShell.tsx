@@ -9,18 +9,25 @@ interface NavItem {
   label: string
   icon: string
   roles?: UserRole[]
+  /** Shown only to visitors who are not logged in (the logo already links home). */
+  guestOnly?: boolean
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: '/', label: 'בית', icon: '🏠' },
+  { to: '/', label: 'בית', icon: '🏠', guestOnly: true },
+  { to: '/calendar', label: 'יומן', icon: '📅' },
+  { to: '/bookings', label: 'הזמנות', icon: '📋', roles: ['Admin', 'Coach'] },
   { to: '/courts', label: 'מגרשים', icon: '🏀' },
+  { to: '/admin/payments', label: 'תשלומים', icon: '💰', roles: ['Admin'] },
   { to: '/admin/settings', label: 'הגדרות', icon: '⚙️', roles: ['Admin'] },
 ]
 
 /** Mobile-first layout: bottom navigation on phones, inline nav in the header from sm and up. */
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth()
-  const items = NAV_ITEMS.filter((item) => !item.roles || (user && item.roles.includes(user.role)))
+  const items = NAV_ITEMS.filter(
+    (item) => (!item.guestOnly || !user) && (!item.roles || (user && item.roles.includes(user.role))),
+  )
 
   return (
     <div className="flex min-h-dvh flex-col pb-16 sm:pb-0">

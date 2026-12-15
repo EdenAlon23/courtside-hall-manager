@@ -1,0 +1,105 @@
+using Courtside.Core.Entities;
+using Courtside.Services.Bookings;
+
+namespace Courtside.Services.Tests;
+
+public sealed class BookingRulesTests
+{
+    private static readonly TimeZoneInfo Israel = TimeZoneInfo.FindSystemTimeZoneById("Asia/Jerusalem");
+    private static readonly DateTimeOffset Now = new(2027, 1, 10, 8, 0, 0, TimeSpan.Zero); // 10:00 in Israel (winter, UTC+2)
+
+    private static HallSettings Settings() => new() { Name = "Test" }; // 07:00-23:00, slot 30, min 60, peak 17-22
+
+    private static Court Court() => new() { Name = "C1", HourlyRate = 180m, PeakHourlyRate = 220m };
+
+    [Fact]
+    public void ValidWindow_HasNoErrors()
+    {
+        var errors = BookingRules.ValidateWindow(new DateTime(2027, 1, 11, 20, 0, 0), 120, Settings(), Now, Israel);
+
+        Assert.Empty(errors);
+    }
+
+    [Theory]
+    [InlineData(6, 30, 60, "startLocal")]    // before opening
+    [InlineData(22, 30, 60, "startLocal")]   // ends 23:30, after closing
+    [InlineData(20, 15, 60, "startLocal")]   // off the 30-minute grid
+    [InlineData(20, 0, 30, "durationMinutes")] // shorter than the 60-minute minimum
+    [InlineData(20, 0, 90 + 15, "durationMinutes")] // not a multiple of 30
+    public void InvalidWindow_ReportsTheField(int hour, int minute, int duration, string field)
+    {
+        var errors = BookingRules.ValidateWindow(new DateTime(2027, 1, 11, hour, minute, 0), duration, Settings(), Now, Israel);
+
+        Assert.True(errors.ContainsKey(field));
+    }
+
+    [Fact]
+    public void PastStart_IsRejected_UnlessPastCheckIsOff()
+    {
+        var earlierToday = new DateTime(2027, 1, 10, 9, 0, 0); // 09:00 local < 10:00 local "now"
+
+        Assert.True(BookingRules.ValidateWindow(earlierToday, 60, Settings(), Now, Israel).ContainsKey("startLocal"));
+        Assert.Empty(BookingRules.ValidateWindow(earlierToday, 60, Settings(), Now, Israel, checkPast: false));
+    }
+
+    [Fact]
+    public void LocalToUtc_UsesWinterAndSummerOffsets()
+    {
+        Assert.Equal(new DateTimeOffset(2027, 1, 11, 18, 0, 0, TimeSpan.Zero), BookingRules.TryToUtc(new DateTime(2027, 1, 11, 20, 0, 0), Israel));
+        Assert.Equal(new DateTimeOffset(2027, 7, 11, 17, 0, 0, TimeSpan.Zero), BookingRules.TryToUtc(new DateTime(2027, 7, 11, 20, 0, 0), Israel));
+    }
+
+    [Fact]
+    public void LocalTimeInsideSpringForwardGap_IsInvalid()
+    {
+        // Israel moves clocks from 02:00 to 03:00 on the Friday before the last Sunday of March (2027-03-26).
+        Assert.Null(BookingRules.TryToUtc(new DateTime(2027, 3, 26, 2, 30, 0), Israel));
+    }
+
+    [Fact]
+    public void LocalAndUtc_RoundTrip()
+    {
+        var local = new DateTime(2027, 10, 5, 19, 30, 0);
+        var utc = BookingRules.TryToUtc(local, Israel)!.Value;
+
+        Assert.Equal(local, BookingRules.ToLocal(utc, Israel));
+    }
+
+    [Theory]
+    [InlineData(10, 120, 360.00)] // all regular: 2h x 180
+    [InlineData(18, 120, 440.00)] // all peak: 2h x 220
+    [InlineData(16, 120, 400.00)] // 1h regular + 1h peak
+    [InlineData(21, 90, 310.00)]  // 1h peak (21-22) + 30m regular = 220 + 90
+    public void Price_SplitsRegularAndPeakMinutes(int hour, int duration, decimal expected)
+    {
+        var price = BookingRules.CalculatePrice(Court(), Settings(), new DateTime(2027, 1, 11, hour, 0, 0), duration);
+
+        Assert.Equal(expected, price);
+    }
+
+    [Fact]
+    public void Price_WithoutPeakRate_UsesRegularRate()
+    {
+        var court = new Court { Name = "C3", HourlyRate = 100m };
+
+        Assert.Equal(200m, BookingRules.CalculatePrice(court, Settings(), new DateTime(2027, 1, 11, 18, 0, 0), 120));
+    }
+
+    [Theory]
+    [InlineData(23, true)]
+    [InlineData(24, false)]
+    [InlineData(48, false)]
+    public void LateCancellation_IsLessThanTheConfiguredHours(int hoursBeforeStart, bool expectedLate)
+    {
+        Assert.Equal(expectedLate, BookingRules.IsLateCancellation(Now.AddHours(hoursBeforeStart), Now, 24));
+    }
+
+    [Fact]
+    public void BackToBackRanges_DoNotOverlap()
+    {
+        var a = new DateTimeOffset(2027, 1, 11, 18, 0, 0, TimeSpan.Zero);
+
+        Assert.False(BookingRules.Overlaps(a, a.AddHours(1), a.AddHours(1), a.AddHours(2)));
+        Assert.True(BookingRules.Overlaps(a, a.AddHours(1), a.AddMinutes(30), a.AddHours(2)));
+    }
+}

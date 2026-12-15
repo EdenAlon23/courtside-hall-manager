@@ -1,3 +1,4 @@
+using Courtside.Core.Dtos;
 using Courtside.Core.Entities;
 
 namespace Courtside.Core.Abstractions.Repositories;
@@ -36,4 +37,31 @@ public interface IHallSettingsRepository
 public interface IUnitOfWork
 {
     Task SaveChangesAsync(CancellationToken ct);
+}
+
+public sealed record BookingQuery(DateTimeOffset FromUtc, DateTimeOffset ToUtc, Guid? CourtId, Guid? TeamId, Guid? VisibleToCoachId);
+
+public interface IBookingRepository
+{
+    /// <summary>Loads a booking with court, team, booker and payments, tracked for updates.</summary>
+    Task<Booking?> GetByIdAsync(Guid id, CancellationToken ct);
+
+    Task<IReadOnlyList<Booking>> ListAsync(BookingQuery query, CancellationToken ct);
+
+    /// <summary>Active (non-cancelled) bookings that overlap [fromUtc, toUtc) on the given courts. Optionally ignores one booking (when moving it).</summary>
+    Task<IReadOnlyList<BusyRangeDto>> GetBusyRangesAsync(IReadOnlyCollection<Guid> courtIds, DateTimeOffset fromUtc, DateTimeOffset toUtc, Guid? excludeBookingId, CancellationToken ct);
+
+    Task<IReadOnlyList<Booking>> ListWithOutstandingBalanceAsync(CancellationToken ct);
+
+    Task<bool> AnyForCourtAsync(Guid courtId, CancellationToken ct);
+
+    void Add(Booking booking);
+    void AddSeries(RecurringSeries series);
+    void AddPayment(Payment payment);
+}
+
+public interface ITeamRepository
+{
+    Task<Team?> GetByIdAsync(Guid id, CancellationToken ct);
+    Task<IReadOnlyList<Team>> ListActiveAsync(Guid? coachUserId, CancellationToken ct);
 }

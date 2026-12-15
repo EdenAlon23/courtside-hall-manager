@@ -1,0 +1,86 @@
+import type { DayOfWeek, IsoDate, LocalDateTime } from '../models/booking'
+
+const HALL_TIME_ZONE = 'Asia/Jerusalem'
+
+/** Today's date in the hall's calendar (not the browser's), as "YYYY-MM-DD". */
+export function todayInHall(now: Date = new Date()): IsoDate {
+  // en-CA formats as YYYY-MM-DD, which is exactly the ISO date we need.
+  return new Intl.DateTimeFormat('en-CA', { timeZone: HALL_TIME_ZONE }).format(now)
+}
+
+/** Calendar arithmetic on "YYYY-MM-DD" done in UTC, so the browser's own DST rules never shift the date. */
+export function addDays(date: IsoDate, days: number): IsoDate {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number]
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
+}
+
+const DAY_NAMES: DayOfWeek[] = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+export function dayOfWeek(date: IsoDate): DayOfWeek {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number]
+  return DAY_NAMES[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] as DayOfWeek
+}
+
+export const DAY_LABELS: Record<DayOfWeek, string> = {
+  Sunday: 'ראשון',
+  Monday: 'שני',
+  Tuesday: 'שלישי',
+  Wednesday: 'רביעי',
+  Thursday: 'חמישי',
+  Friday: 'שישי',
+  Saturday: 'שבת',
+}
+
+/** "2026-12-08T20:00:00" -> "20:00". */
+export const timeOf = (local: LocalDateTime): string => local.slice(11, 16)
+
+/** "2026-12-08T20:00:00" -> "2026-12-08". */
+export const dateOf = (local: LocalDateTime): IsoDate => local.slice(0, 10)
+
+/** Builds the wall-clock string the API expects: "2026-12-08" + "20:00" -> "2026-12-08T20:00". */
+export const toLocalDateTime = (date: IsoDate, time: string): LocalDateTime => `${date}T${time.slice(0, 5)}`
+
+/** "2026-12-08" -> "יום שלישי, 8 בדצמבר". */
+export function formatDayHeading(date: IsoDate): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number]
+  return new Intl.DateTimeFormat('he-IL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(y, m - 1, d)),
+  )
+}
+
+/** UTC instant at the start of a hall-local day, padded by a day each side; the server filters precisely. */
+export function utcRangeAround(from: IsoDate, days: number): { fromUtc: string; toUtc: string } {
+  return { fromUtc: `${addDays(from, -1)}T00:00:00Z`, toUtc: `${addDays(from, days + 1)}T00:00:00Z` }
+}
+
+/** Minutes between two "HH:mm" strings. */
+export function minutesBetween(start: string, end: string): number {
+  const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
+  return toMinutes(end) - toMinutes(start)
+}
+
+/** Start times on the slot grid that still leave room for the minimum booking before closing. */
+export function buildStartTimes(openTime: string, closeTime: string, slotMinutes: number, minBookingMinutes: number): string[] {
+  const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const times: string[] = []
+  for (let m = toMinutes(openTime); m + minBookingMinutes <= toMinutes(closeTime); m += slotMinutes) {
+    times.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`)
+  }
+  return times
+}
+
+/** Duration choices from the minimum up to 4 hours, on the slot grid. */
+export function buildDurations(slotMinutes: number, minBookingMinutes: number, maxMinutes = 240): number[] {
+  const durations: number[] = []
+  for (let d = minBookingMinutes; d <= maxMinutes; d += slotMinutes) durations.push(d)
+  return durations
+}
+
+export function formatDuration(minutes: number): string {
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  if (hours === 0) return `${rest} דק'`
+  if (rest === 0) return hours === 1 ? 'שעה' : hours === 2 ? 'שעתיים' : `${hours} שעות`
+  return `${hours}:${String(rest).padStart(2, '0')} שע'`
+}

@@ -20,6 +20,7 @@ public interface ICourtService
 
 internal sealed class CourtService(
     ICourtRepository courts,
+    IBookingRepository bookings,
     IUnitOfWork unitOfWork,
     IValidator<UpsertCourtRequest> validator,
     IClock clock) : ICourtService
@@ -56,8 +57,12 @@ internal sealed class CourtService(
 
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
-        // Once bookings exist (S2) a court with history will be deactivated instead of deleted.
         var court = await courts.GetByIdAsync(id, ct) ?? throw new NotFoundException(nameof(Court), id);
+        if (await bookings.AnyForCourtAsync(id, ct))
+        {
+            // Bookings are financial records, so a court with history is deactivated instead of deleted.
+            throw new ConflictException("This court has bookings. Deactivate it instead of deleting it.");
+        }
         courts.Remove(court);
         await unitOfWork.SaveChangesAsync(ct);
     }
