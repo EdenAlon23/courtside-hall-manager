@@ -398,6 +398,7 @@ Authorization: Bearer <access>
 > - בדיקה ידנית של עוגיית ה-refresh: `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`.
 > - הגופנים (Heebo ו-Rubik) נארזים עכשיו עם האתר (`@fontsource-variable`) במקום Google Fonts. כך ה-CSP מאפשר גופנים וסגנונות רק מ-`'self'`, ה-IP של המבקר לא נשלח לצד שלישי, ובוטל משאב שחסם את הרינדור.
 > - Lighthouse במובייל על Build של ייצור: ביצועים 91–93, נגישות 100, Best Practices 100, SEO 100. מה ששיפר: גופנים מקומיים, טעינה עצמאית (lazy) לכל דף שמאחורי התחברות, `robots.txt`, ובלי קריאת refresh מיותרת למבקר חדש (דגל `cs_session_hint` ב-localStorage, בלי טוקן ובלי מידע אישי).
+> - ריצת ZAP הראשונה על האתר החי (15.12.2026) לא מצאה שום ממצא בדרגת High או Medium. מה שטופל: `style-src` בלי `'unsafe-inline'` בכל האפליקציה (React מגדיר צבעי קבוצה דרך CSSOM, ולכן אין צורך בו; Swagger נשאר עם המדיניות הקודמת), `object-src 'none'`, כותרות `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy` ו-`Cross-Origin-Embedder-Policy`, ו-`Access-Control-Allow-Origin` שמוגבל לדומיין של האתר במקום `*`. ממצאים אינפורמטיביים או false positive הוחרגו ב-`.zap/rules.tsv`, ולכל אחד מהם יש נימוק.
 > - `demo-reset.yml` (איפוס לילי של הדמו) נדחה: ה-Seed רץ בעליית ה-API ומשלים רק נתונים חסרים, וזה מספיק לבדיקה.
 
 הגנות ריפו: Branch protection על `main` (PR חובה, CI ירוק, CodeQL ירוק), Actions מוצמדים ל-SHA, `permissions: read-all` כברירת מחדל ב-workflows, קובץ `SECURITY.md` עם דרך לדיווח חולשות.

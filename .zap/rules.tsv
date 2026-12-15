@@ -1,1 +1,6 @@
-10049	IGNORE	(Non-storable content: SPA assets are revalidated by design)
+10049	IGNORE	(Storable/non-storable content: the SPA shell is revalidated on purpose, hashed assets are immutable)
+10050	IGNORE	(Retrieved from cache: Vercel CDN caching of public static files is intended)
+10015	IGNORE	(Re-examine cache-control: informational; no personal data is served from cacheable URLs)
+10094	IGNORE	(Base64 disclosure: false positive on woff2 fonts and minified bundles)
+10109	IGNORE	(Modern web application: informational, the site is a React SPA)
+90005	IGNORE	(Sec-Fetch-* missing: these are request headers; the alert reflects the scanner's own client)
