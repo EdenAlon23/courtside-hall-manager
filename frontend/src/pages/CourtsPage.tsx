@@ -28,13 +28,15 @@ export function CourtsPage() {
           ))}
         </ul>
       ) : isError ? (
-        <p role="alert" className="text-red-700">לא הצלחנו לטעון את המגרשים.</p>
+        <p role="alert" className="text-red-700">
+          לא הצלחנו לטעון את המגרשים.
+        </p>
       ) : courts.length === 0 ? (
-        <p className="rounded-2xl bg-white p-6 text-center text-slate-600 ring-1 ring-slate-200">עדיין אין מגרשים.</p>
+        <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">עדיין אין מגרשים.</p>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
           {courts.map((court) => (
-            <li key={court.id} className="space-y-2 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+            <li key={court.id} className="space-y-2 card rounded-2xl p-5 shadow-sm ring-1 ring-slate-200">
               <div className="flex items-start justify-between gap-2">
                 <h2 className="text-lg font-bold">{court.name}</h2>
                 {!court.isActive ? <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs">לא פעיל</span> : null}

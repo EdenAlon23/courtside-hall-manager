@@ -5,6 +5,7 @@ import type { OutstandingRow } from '../models/booking'
 import { formatShekels } from '../utils/currency'
 import { dateOf, formatDayHeading, timeOf } from '../utils/hallTime'
 import { Button } from '../components/Button'
+import { BallLoader } from '../components/BallLoader'
 
 /** Admin debt report (bookings not fully paid, including late cancellations) with inline payment recording. */
 export function PaymentsPage() {
@@ -16,7 +17,7 @@ export function PaymentsPage() {
     <div className="space-y-5">
       <h1 className="text-2xl font-extrabold">תשלומים פתוחים</h1>
 
-      {report.isPending ? <p role="status">טוען…</p> : null}
+      {report.isPending ? <BallLoader label="טוען…" /> : null}
       {report.isError ? (
         <p role="alert" className="text-red-700">
           לא הצלחנו לטעון את הדוח.
@@ -25,7 +26,7 @@ export function PaymentsPage() {
 
       {report.data ? (
         <>
-          <p className="rounded-2xl bg-white p-4 text-lg shadow-sm ring-1 ring-slate-200">
+          <p className="card rounded-2xl p-4 text-lg shadow-sm ring-1 ring-slate-200">
             סה"כ חוב פתוח: <span className="font-extrabold text-brand-700">{formatShekels(report.data.totalOutstanding)}</span>
             <span className="ms-2 text-sm text-slate-500">({report.data.rows.length} הזמנות)</span>
           </p>
@@ -34,7 +35,7 @@ export function PaymentsPage() {
             {report.data.rows.map((r) => (
               <li
                 key={r.bookingId}
-                className="flex flex-col gap-2 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:flex-row sm:items-center"
+                className="flex flex-col gap-2 card rounded-2xl p-4 shadow-sm ring-1 ring-slate-200 sm:flex-row sm:items-center"
               >
                 <div className="flex-1 space-y-0.5">
                   <p className="font-bold">

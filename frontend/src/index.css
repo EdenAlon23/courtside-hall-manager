@@ -1,27 +1,233 @@
 @import "tailwindcss";
 
-/* Design tokens: one palette for the whole app (see docs/system-spec/04-prd.md §5). */
+/*
+ * Design tokens: "night court" theme (docs/system-spec/04-prd.md §5).
+ * The app is dark-only, so instead of sprinkling dark: variants we remap the palette itself:
+ * `bg-white` is the card surface, the slate scale is inverted (50 = raised surface, 900 = brightest text),
+ * and the light status tints (emerald/amber/red/sky 50–100) become deep tints with light text.
+ * Components keep semantic intent ("muted text", "card", "warning box") and the theme decides the colors.
+ */
 @theme {
   --font-sans: "Heebo", system-ui, sans-serif;
-  --color-brand-50: #fff7ed;
-  --color-brand-100: #ffedd5;
-  --color-brand-500: #f97316;
-  --color-brand-600: #ea580c;
-  --color-brand-700: #c2410c;
-  --color-ink: #0f172a;
-  --color-surface: #f1f5f9;
+  --font-display: "Rubik", "Heebo", system-ui, sans-serif;
 
-  --animate-rise: rise 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --color-night: #04070d;
+  --color-surface: #070b14;
+  --color-white: #0f1726;
+  --color-snow: #ffffff;
+  --color-ink: #eef2f7;
+
+  --color-slate-50: #141e31;
+  --color-slate-100: #1a263c;
+  --color-slate-200: #24324c;
+  --color-slate-300: #34445f;
+  --color-slate-400: #7d8ba6;
+  --color-slate-500: #97a4bb;
+  --color-slate-600: #b0bbcd;
+  --color-slate-700: #c8d1df;
+  --color-slate-800: #dde3ec;
+  --color-slate-900: #eef2f7;
+
+  /* Basketball orange. 600 is the button fill: white text on it passes WCAG AA (5.2:1). */
+  --color-brand-50: #26130a;
+  --color-brand-100: #3a1c0a;
+  --color-brand-300: #fdba74;
+  --color-brand-500: #f97316;
+  --color-brand-600: #c2410c;
+  --color-brand-700: #fb923c;
+
+  --color-emerald-50: #0b2a20;
+  --color-emerald-100: #0f3a2b;
+  --color-emerald-200: #175a41;
+  --color-emerald-700: #4ade80;
+  --color-emerald-800: #6ee7a1;
+  --color-emerald-900: #a7f3c8;
+
+  --color-amber-50: #2b1e07;
+  --color-amber-100: #3b2909;
+  --color-amber-200: #6b4a12;
+  --color-amber-800: #fcd34d;
+  --color-amber-900: #fde68a;
+  --color-amber-950: #fef3c7;
+
+  --color-red-50: #2d0f13;
+  --color-red-100: #421419;
+  --color-red-200: #6b1f28;
+  --color-red-700: #fb7185;
+  --color-red-800: #fda4af;
+  --color-red-900: #fecdd3;
+
+  --color-sky-100: #0b2a3d;
+  --color-sky-800: #7dd3fc;
+  --color-sky-900: #bae6fd;
+
+  --shadow-sm: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 12px 32px -20px rgb(0 0 0 / 0.9);
+  --shadow-xl: 0 30px 80px -20px rgb(0 0 0 / 0.85), 0 0 0 1px rgb(249 115 22 / 0.12);
+  --shadow-glow: 0 0 0 1px rgb(249 115 22 / 0.35), 0 8px 24px -8px rgb(249 115 22 / 0.55);
+
+  --animate-rise: rise 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-pop: pop 220ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  --animate-swish: swish 700ms cubic-bezier(0.45, 0, 0.55, 1) both;
+  --animate-pulse-ring: pulse-ring 900ms ease-out 450ms both;
+
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(8px);
+      transform: translateY(10px);
     }
     to {
       opacity: 1;
       transform: none;
     }
   }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.96) translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  /* Ball drops through the hoop: arc in, pass the rim, settle. */
+  @keyframes swish {
+    0% {
+      transform: translate(10px, -26px) scale(0.9);
+      opacity: 0;
+    }
+    35% {
+      opacity: 1;
+    }
+    60% {
+      transform: translate(0, 2px);
+    }
+    100% {
+      transform: translate(0, 14px);
+      opacity: 0;
+    }
+  }
+  @keyframes pulse-ring {
+    from {
+      box-shadow: 0 0 0 0 rgb(74 222 128 / 0.5);
+    }
+    to {
+      box-shadow: 0 0 0 14px rgb(74 222 128 / 0);
+    }
+  }
+  @keyframes bounce-ball {
+    0%,
+    100% {
+      transform: translateY(-18px) scale(1, 1);
+      animation-timing-function: cubic-bezier(0.33, 0, 0.66, 0);
+    }
+    48% {
+      transform: translateY(0) scale(1, 1);
+    }
+    55% {
+      transform: translateY(0) scale(1.12, 0.86);
+      animation-timing-function: cubic-bezier(0.33, 1, 0.66, 1);
+    }
+  }
+  @keyframes bounce-shadow {
+    0%,
+    100% {
+      transform: scaleX(0.55);
+      opacity: 0.25;
+    }
+    50% {
+      transform: scaleX(1);
+      opacity: 0.6;
+    }
+  }
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+}
+
+/* A content card: subtle top sheen, enters with a short rise, and lights its edge orange on hover. */
+@utility card {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.035), transparent 45%);
+  background-color: var(--color-white);
+  animation: var(--animate-rise);
+  transition:
+    --tw-ring-color 160ms,
+    transform 160ms;
+  &:hover {
+    --tw-ring-color: rgb(249 115 22 / 0.35);
+  }
+}
+
+@utility font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+/* Staggered entrance for lists of cards. */
+li.card:nth-child(2) {
+  animation-delay: 40ms;
+}
+li.card:nth-child(3) {
+  animation-delay: 80ms;
+}
+li.card:nth-child(4) {
+  animation-delay: 120ms;
+}
+li.card:nth-child(n + 5) {
+  animation-delay: 160ms;
+}
+
+html {
+  color-scheme: dark;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+}
+
+::selection {
+  background: rgb(249 115 22 / 0.45);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+
+.ball-loader .ball {
+  animation: bounce-ball 0.9s infinite;
+}
+.ball-loader .ball-shadow {
+  animation: bounce-shadow 0.9s infinite;
+}
+.court-draw path,
+.court-draw circle,
+.court-draw rect {
+  stroke-dasharray: 1;
+  animation: draw 1.6s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+/* Hero ball: floats gently, spinning slowly, like a ball hanging at the top of a jump shot. */
+@keyframes hover-ball {
+  0%,
+  100% {
+    transform: translate(-50%, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate(-50%, -14px) rotate(25deg);
+  }
+}
+.hero-ball {
+  animation: hover-ball 3.2s ease-in-out 1.2s infinite both;
 }
 
 /* Motion is decoration only: people who ask the OS for less motion get none of it. */
@@ -30,13 +236,10 @@
   *::before,
   *::after {
     animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
   }
 }
 
-html {
-  background-color: var(--color-surface);
-  color: var(--color-ink);
-}

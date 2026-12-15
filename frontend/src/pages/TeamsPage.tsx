@@ -4,6 +4,7 @@ import { Button } from '../components/Button'
 import { TeamFormDialog } from '../components/TeamFormDialog'
 import { useAuth } from '../hooks/useAuth'
 import { useCoaches, useSaveTeam, useTeamList } from '../hooks/useTeams'
+import { BallLoader } from '../components/BallLoader'
 
 /** Admin: every team. Coach: the teams they coach. Each card leads to the team's roster, events and messages. */
 export function TeamsPage() {
@@ -28,10 +29,10 @@ export function TeamsPage() {
         </Button>
       </div>
 
-      {teams.isPending ? <p className="text-slate-600">טוען קבוצות…</p> : null}
+      {teams.isPending ? <BallLoader label="טוען קבוצות…" /> : null}
       {teams.isError ? <p className="text-red-700">לא הצלחנו לטעון את הקבוצות.</p> : null}
       {teams.data?.length === 0 ? (
-        <p className="rounded-2xl bg-white p-6 text-center text-slate-600 ring-1 ring-slate-200">עדיין אין קבוצות. צרו את הראשונה.</p>
+        <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">עדיין אין קבוצות. צרו את הראשונה.</p>
       ) : null}
 
       <ul className="grid gap-3 sm:grid-cols-2">
@@ -39,7 +40,7 @@ export function TeamsPage() {
           <li key={team.id}>
             <Link
               to={`/teams/${team.id}`}
-              className={`flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 hover:ring-brand-500 ${team.isActive ? '' : 'opacity-60'}`}
+              className={`flex items-center gap-3 card rounded-2xl p-4 shadow-sm ring-1 ring-slate-200 hover:ring-brand-500 ${team.isActive ? '' : 'opacity-60'}`}
             >
               <span aria-hidden="true" className="size-10 shrink-0 rounded-xl" style={{ backgroundColor: team.color }} />
               <span className="min-w-0 flex-1">

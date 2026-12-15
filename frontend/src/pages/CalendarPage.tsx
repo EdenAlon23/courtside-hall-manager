@@ -5,6 +5,7 @@ import { BookingFormDialog, type BookingDraft } from '../components/BookingFormD
 import { Button } from '../components/Button'
 import { DayNavigator } from '../components/DayNavigator'
 import { SeriesDialog } from '../components/SeriesDialog'
+import { SuccessNotice } from '../components/SuccessNotice'
 import { useAuth } from '../hooks/useAuth'
 import { useAvailability, useBookingsInRange, useCreateBooking, useCreateSeries, useTeams } from '../hooks/useBookings'
 import { useCourts, useHallSettings } from '../hooks/useCourts'
@@ -12,6 +13,7 @@ import type { Booking, CourtAvailability, IsoDate } from '../models/booking'
 import { STATUS_LABELS } from '../utils/bookingLabels'
 import { formatShekels } from '../utils/currency'
 import { buildDurations, buildStartTimes, dateOf, timeOf, todayInHall, utcRangeAround } from '../utils/hallTime'
+import { BallLoader } from '../components/BallLoader'
 
 /**
  * Hall day view. Everyone sees free/taken slots (public availability, no personal data).
@@ -65,7 +67,7 @@ export function CalendarPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">יומן האולם</h1>
+        <h1 className="text-2xl font-black sm:text-3xl">יומן האולם</h1>
         {canBook ? (
           <div className="flex gap-2">
             <Button
@@ -84,6 +86,8 @@ export function CalendarPage() {
         ) : null}
       </div>
 
+      {notice ? <SuccessNotice key={notice} message={notice} onClose={() => setNotice(null)} /> : null}
+
       {canBook ? (
         <AiBookingBox
           onUseProposal={(proposed) => {
@@ -97,18 +101,6 @@ export function CalendarPage() {
 
       <DayNavigator date={date} onChange={setDate} />
 
-      {notice ? (
-        <p
-          role="status"
-          className="flex items-start justify-between gap-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200"
-        >
-          <span>{notice}</span>
-          <button type="button" className="text-emerald-700 underline" onClick={() => setNotice(null)}>
-            סגירה
-          </button>
-        </p>
-      ) : null}
-
       {!user ? (
         <p className="text-sm text-slate-600">
           משבצות פנויות מוצגות לכולם. כדי להזמין,{' '}
@@ -119,7 +111,7 @@ export function CalendarPage() {
         </p>
       ) : null}
 
-      {availability.isPending ? <p role="status">טוען זמינות…</p> : null}
+      {availability.isPending ? <BallLoader label="טוען זמינות…" /> : null}
       {availability.isError ? (
         <p role="alert" className="text-red-700">
           לא הצלחנו לטעון את היומן. ייתכן שהשרת מתעורר, נסו שוב בעוד רגע.
@@ -136,7 +128,7 @@ export function CalendarPage() {
                 role="tab"
                 aria-selected={court.courtId === activeCourtId}
                 onClick={() => setSelectedCourt(court.courtId)}
-                className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${court.courtId === activeCourtId ? 'bg-ink text-white' : 'bg-white ring-1 ring-slate-300'}`}
+                className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${court.courtId === activeCourtId ? 'bg-brand-600 text-snow shadow-glow' : 'bg-white ring-1 ring-slate-300'}`}
               >
                 {court.courtName}
               </button>
@@ -210,7 +202,8 @@ export function CalendarPage() {
 }
 
 function describeCreated(booking: Booking): string {
-  const when = `${timeOf(booking.startLocal)}–${timeOf(booking.endLocal)}`
+  // LRI/PDI keep "19:00–20:30" in reading order inside the Hebrew sentence.
+  const when = `\u2066${timeOf(booking.startLocal)}–${timeOf(booking.endLocal)}\u2069`
   const status = booking.status === 'Pending' ? ` (${STATUS_LABELS.Pending})` : ''
   return `ההזמנה נקלטה${status}: ${booking.courtName}, ${when}, ${formatShekels(booking.price)}.`
 }
@@ -236,7 +229,7 @@ function CourtColumn({ court, bookings, hiddenOnMobile, canBook, scrollToTime, o
   return (
     <section
       aria-label={court.courtName}
-      className={`rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200 ${hiddenOnMobile ? 'hidden sm:block' : ''}`}
+      className={`card rounded-2xl p-3 shadow-sm ring-1 ring-slate-200 ${hiddenOnMobile ? 'hidden sm:block' : ''}`}
     >
       <h3 className="mb-2 hidden font-bold sm:block">{court.courtName}</h3>
       <ul ref={listRef} className="relative max-h-[60vh] space-y-1 overflow-y-auto pe-1">
@@ -249,7 +242,7 @@ function CourtColumn({ court, bookings, hiddenOnMobile, canBook, scrollToTime, o
               <li
                 key={time}
                 data-time={time}
-                className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-sm text-white"
+                className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-sm text-snow shadow-[inset_0_1px_0_rgb(255_255_255/0.15)]"
                 style={{ backgroundColor: booking.teamColor ?? '#475569' }}
               >
                 <span className="w-11 tabular-nums opacity-80">{time}</span>
@@ -279,7 +272,7 @@ function CourtColumn({ court, bookings, hiddenOnMobile, canBook, scrollToTime, o
               <button
                 type="button"
                 onClick={() => onPick(time)}
-                className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-start text-sm ring-1 ring-emerald-200 hover:bg-emerald-50 focus-visible:ring-2 focus-visible:ring-brand-500"
+                className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-start text-sm ring-1 ring-emerald-200/70 transition hover:-translate-y-px hover:bg-emerald-50 hover:ring-emerald-700/60 focus-visible:ring-2 focus-visible:ring-brand-500"
               >
                 <span className="w-11 tabular-nums">{time}</span>
                 <span className="text-emerald-700">{canBook ? 'פנוי · להזמנה' : 'פנוי'}</span>

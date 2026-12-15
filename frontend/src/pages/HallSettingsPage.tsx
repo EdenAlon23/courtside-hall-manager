@@ -1,4 +1,5 @@
 import { useHallSettings } from '../hooks/useCourts'
+import { BallLoader } from '../components/BallLoader'
 
 const hhmm = (time: string | null) => time?.slice(0, 5) ?? '—'
 
@@ -6,8 +7,13 @@ const hhmm = (time: string | null) => time?.slice(0, 5) ?? '—'
 export function HallSettingsPage() {
   const { data, isPending, isError } = useHallSettings()
 
-  if (isPending) return <p role="status">טוען…</p>
-  if (isError) return <p role="alert" className="text-red-700">לא הצלחנו לטעון את ההגדרות.</p>
+  if (isPending) return <BallLoader label="טוען…" />
+  if (isError)
+    return (
+      <p role="alert" className="text-red-700">
+        לא הצלחנו לטעון את ההגדרות.
+      </p>
+    )
 
   const rows: [string, string][] = [
     ['שם האולם', data.name],
@@ -22,7 +28,7 @@ export function HallSettingsPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-extrabold">הגדרות אולם</h1>
-      <dl className="divide-y divide-slate-200 rounded-2xl bg-white ring-1 ring-slate-200">
+      <dl className="divide-y divide-slate-200 card rounded-2xl ring-1 ring-slate-200">
         {rows.map(([label, value]) => (
           <div key={label} className="flex justify-between gap-4 px-5 py-3 text-sm">
             <dt className="text-slate-600">{label}</dt>

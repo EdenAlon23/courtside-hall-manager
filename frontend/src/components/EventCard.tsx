@@ -36,7 +36,7 @@ export function EventCard({
   const isPast = Date.parse(event.startUtc) <= now
 
   return (
-    <li className={`space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 ${event.isCancelled ? 'opacity-60' : ''}`}>
+    <li className={`space-y-3 card rounded-2xl p-4 shadow-sm ring-1 ring-slate-200 ${event.isCancelled ? 'opacity-60' : ''}`}>
       <div className="flex items-start gap-3">
         <span aria-hidden="true" className="mt-1 h-10 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: event.teamColor }} />
         <div className="min-w-0 flex-1 space-y-0.5">

@@ -24,6 +24,8 @@ A basketball hall management system: court rentals, team & player management, ca
 - **AI message drafts**: "נסח עם AI" in the team message composer turns a one-line intent into a friendly or formal Hebrew message, placed in the normal fields for the coach to edit before sending. Messages written this way are stored as AI-assisted.
 - **AI guardrails**: daily quota per user (30, logged in `AiUsageLogs` with token counts), 15-second timeout, strict tool schema (court and team ids are enums of the real ids, so the model cannot invent one), and every value is validated again on the server. If the model is unavailable (503) or the quota is used up (429), the UI says so and the normal form keeps working.
 
+- **"Night court" design**: dark theme with basketball orange, Rubik display headings over Heebo, half-court lines drawn behind every page, and small motion: a bouncing-ball loader, cards that rise in, and a "swish" when a booking is confirmed. The theme remaps the Tailwind palette in one place (`frontend/src/index.css`), so components keep semantic classes. All motion is off under `prefers-reduced-motion`, and every animated element is decorative (`aria-hidden`), with the text in a live region.
+
 ### AI providers and evaluation
 
 | Provider | When | Notes |

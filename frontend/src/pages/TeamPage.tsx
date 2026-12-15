@@ -29,6 +29,7 @@ import type { Message, RosterEntry, TeamEvent } from '../models/team'
 import { eventService } from '../services/teamService'
 import { formatHallDateTime } from '../utils/dateFormat'
 import { dateOf, formatDayHeading, timeOf, todayInHall, utcRangeAround } from '../utils/hallTime'
+import { BallLoader } from '../components/BallLoader'
 
 type Tab = 'roster' | 'events' | 'messages'
 
@@ -77,7 +78,7 @@ export function TeamPage() {
   }
   const close = () => setDialog(null)
 
-  if (team.isPending) return <p className="text-slate-600">טוען…</p>
+  if (team.isPending) return <BallLoader label="טוען…" />
   if (team.isError || !team.data) {
     return (
       <div className="space-y-3">
@@ -134,7 +135,7 @@ export function TeamPage() {
             role="tab"
             aria-selected={tab === t.key}
             onClick={() => setTab(t.key)}
-            className="min-h-11 rounded-xl text-sm font-semibold text-slate-600 aria-selected:bg-white aria-selected:text-ink aria-selected:shadow-sm"
+            className="min-h-11 rounded-xl text-sm font-semibold text-slate-600 transition aria-selected:bg-brand-600/20 aria-selected:text-brand-300 aria-selected:shadow-[inset_0_-2px_0_var(--color-brand-500)]"
           >
             {t.label}
           </button>
@@ -148,9 +149,9 @@ export function TeamPage() {
               <Button onClick={() => open({ kind: 'player', player: null })}>+ הוספת שחקן</Button>
             </div>
           ) : null}
-          {roster.isPending && canManage ? <p className="text-slate-600">טוען סגל…</p> : null}
+          {roster.isPending && canManage ? <BallLoader label="טוען סגל…" /> : null}
           {canManage && players.length === 0 && !roster.isPending ? (
-            <p className="rounded-2xl bg-white p-6 text-center text-slate-600 ring-1 ring-slate-200">אין עדיין שחקנים בקבוצה.</p>
+            <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">אין עדיין שחקנים בקבוצה.</p>
           ) : null}
           <ul className="space-y-2">
             {players.map((player) => (
@@ -174,9 +175,9 @@ export function TeamPage() {
               <Button onClick={() => open({ kind: 'event', event: null })}>+ אירוע חדש</Button>
             </div>
           ) : null}
-          {events.isPending ? <p className="text-slate-600">טוען אירועים…</p> : null}
+          {events.isPending ? <BallLoader label="טוען אירועים…" /> : null}
           {events.data?.length === 0 ? (
-            <p className="rounded-2xl bg-white p-6 text-center text-slate-600 ring-1 ring-slate-200">אין אירועים ב-60 הימים הקרובים.</p>
+            <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">אין אירועים ב-60 הימים הקרובים.</p>
           ) : null}
           <ul className="space-y-2">
             {events.data?.map((event) => (
@@ -204,13 +205,13 @@ export function TeamPage() {
               </Button>
             </div>
           ) : null}
-          {messages.isPending ? <p className="text-slate-600">טוען הודעות…</p> : null}
+          {messages.isPending ? <BallLoader label="טוען הודעות…" /> : null}
           {messages.data?.length === 0 ? (
-            <p className="rounded-2xl bg-white p-6 text-center text-slate-600 ring-1 ring-slate-200">עדיין לא נשלחו הודעות לקבוצה.</p>
+            <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">עדיין לא נשלחו הודעות לקבוצה.</p>
           ) : null}
           <ul className="space-y-2">
             {messages.data?.map((message) => (
-              <li key={message.id} className="space-y-2 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+              <li key={message.id} className="space-y-2 card rounded-2xl p-4 shadow-sm ring-1 ring-slate-200">
                 <p className="text-xs text-slate-500">
                   {formatHallDateTime(message.createdAt)} · {message.senderName}
                 </p>
