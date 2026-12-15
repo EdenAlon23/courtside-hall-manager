@@ -26,6 +26,9 @@ public static class DependencyInjection
         services.AddScoped<IHallSettingsRepository, HallSettingsRepository>();
         services.AddScoped<ITeamRepository, TeamRepository>();
         services.AddScoped<IBookingRepository, BookingRepository>();
+        services.AddScoped<IPlayerRepository, PlayerRepository>();
+        services.AddScoped<ITeamEventRepository, TeamEventRepository>();
+        services.AddScoped<IMessageRepository, MessageRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<DemoDataSeeder>();
         return services;

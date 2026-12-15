@@ -27,6 +27,7 @@ internal sealed class BookingService(
     ICourtRepository courts,
     ITeamRepository teams,
     IHallSettingsRepository hallSettings,
+    ITeamEventRepository teamEvents,
     IUnitOfWork unitOfWork,
     IClock clock,
     IValidator<CreateBookingRequest> createValidator,
@@ -102,6 +103,25 @@ internal sealed class BookingService(
             UpdatedAt = now,
         };
         bookings.Add(booking);
+
+        if (request.CreateTeamEvent && team is not null)
+        {
+            // D2: the practice shows up in the team's schedule, so players can RSVP. Same transaction as the booking.
+            teamEvents.Add(new TeamEvent
+            {
+                Id = Guid.CreateVersion7(),
+                TeamId = team.Id,
+                BookingId = booking.Id,
+                Type = TeamEventType.Practice,
+                Title = "אימון",
+                StartUtc = startUtc,
+                EndUtc = endUtc,
+                Location = court.Name,
+                CreatedByUserId = user.UserId,
+                CreatedAt = now,
+            });
+        }
+
         await unitOfWork.SaveChangesAsync(ct);
         return await ReloadDtoAsync(user, booking.Id, ct);
     }
@@ -262,8 +282,18 @@ internal sealed class BookingService(
         booking.CancellationReason = Clean(request.Reason);
         booking.CancelledAt = now;
         booking.UpdatedAt = now;
+        await CancelLinkedEventsAsync(booking.Id, ct);
         await unitOfWork.SaveChangesAsync(ct);
         return booking.ToDto(user, now, Tz);
+    }
+
+    /// <summary>No court, no practice: events created from this booking are cancelled with it.</summary>
+    private async Task CancelLinkedEventsAsync(Guid bookingId, CancellationToken ct)
+    {
+        foreach (var linked in await teamEvents.ListByBookingAsync(bookingId, ct))
+        {
+            linked.IsCancelled = true;
+        }
     }
 
     public async Task<BookingDto> ApproveAsync(CurrentUser user, Guid id, CancellationToken ct)
@@ -285,6 +315,7 @@ internal sealed class BookingService(
         booking.CancellationReason = Clean(request.Reason);
         booking.CancelledAt = now;
         booking.UpdatedAt = now;
+        await CancelLinkedEventsAsync(booking.Id, ct);
         await unitOfWork.SaveChangesAsync(ct);
         return booking.ToDto(user, now, Tz);
     }

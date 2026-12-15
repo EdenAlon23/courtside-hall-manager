@@ -87,6 +87,124 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
 
         await db.SaveChangesAsync(ct);
         await SeedTeamsAndBookingsAsync(now, ct);
+        await SeedRostersEventsAndMessagesAsync(now, ct);
+    }
+
+    // (team index, name, phone, jersey, consent, links to the demo player login). All names and numbers are fictional;
+    // the simulated SMS/WhatsApp provider never contacts any phone.
+    private static readonly (int Team, string Name, string Phone, short Jersey, bool Consent, bool IsDemoLogin)[] DemoPlayers =
+    [
+        (0, "עומר השחקן (דמו)", "+972500000003", 7, true, true),
+        (0, "נועם לוי (דמו)", "+972500000101", 4, true, false),
+        (0, "איתי כהן (דמו)", "+972500000102", 10, false, false),
+        (0, "יואב מזרחי (דמו)", "+972500000104", 12, true, false),
+        (0, "דניאל פרץ (דמו)", "+972500000105", 15, true, false),
+        (1, "רון אברהם (דמו)", "+972500000201", 5, true, false),
+        (1, "עידו שפירא (דמו)", "+972500000202", 8, true, false),
+        (1, "תומר ביטון (דמו)", "+972500000203", 11, false, false),
+        (1, "נועם לוי (דמו)", "+972500000101", 23, true, false), // same person on two teams (C5)
+    ];
+
+    /// <summary>Rosters, practices for the seeded team bookings, and one welcome message, so the S3 screens are not empty.</summary>
+    private async Task SeedRostersEventsAndMessagesAsync(DateTimeOffset now, CancellationToken ct)
+    {
+        if (await db.Players.AnyAsync(ct))
+        {
+            return;
+        }
+
+        var coach = await db.Users.SingleAsync(u => u.Email == "coach@courtside.demo", ct);
+        var playerLogin = await db.Users.SingleAsync(u => u.Email == "player@courtside.demo", ct);
+        var teamNames = DemoTeams.Select(t => t.Name).ToArray();
+        var teams = (await db.Teams.Where(t => teamNames.Contains(t.Name)).ToListAsync(ct))
+            .OrderBy(t => Array.IndexOf(teamNames, t.Name)).ToList();
+        if (teams.Count < DemoTeams.Length)
+        {
+            return;
+        }
+
+        var byName = new Dictionary<string, Player>();
+        foreach (var (teamIndex, name, phone, jersey, consent, isDemoLogin) in DemoPlayers)
+        {
+            if (!byName.TryGetValue(name, out var player))
+            {
+                player = new Player
+                {
+                    Id = Guid.CreateVersion7(),
+                    FullName = name,
+                    PhoneE164 = phone,
+                    UserId = isDemoLogin ? playerLogin.Id : null,
+                    ConsentMessaging = consent,
+                    ConsentAt = consent ? now : null,
+                    GuardianName = name.StartsWith("איתי", StringComparison.Ordinal) ? "הורה של איתי (דמו)" : null,
+                    GuardianPhoneE164 = name.StartsWith("איתי", StringComparison.Ordinal) ? "+972500000103" : null,
+                    CreatedAt = now,
+                    UpdatedAt = now,
+                };
+                byName[name] = player;
+                db.Players.Add(player);
+            }
+            db.TeamMembers.Add(new TeamMember
+            {
+                TeamId = teams[teamIndex].Id,
+                PlayerId = player.Id,
+                JerseyNumber = jersey,
+                Role = jersey is 7 or 5 ? MemberRole.Captain : MemberRole.Player,
+                JoinedAt = now,
+            });
+        }
+
+        // Every upcoming team booking gets a practice event (what D2 does for new bookings).
+        var teamIds = teams.Select(t => t.Id).ToArray();
+        var upcoming = await db.Bookings
+            .Where(b => b.TeamId != null && teamIds.Contains(b.TeamId.Value) && b.Status == BookingStatus.Confirmed && b.StartUtc > now)
+            .Include(b => b.Court)
+            .ToListAsync(ct);
+        foreach (var booking in upcoming)
+        {
+            db.TeamEvents.Add(new TeamEvent
+            {
+                Id = Guid.CreateVersion7(),
+                TeamId = booking.TeamId!.Value,
+                BookingId = booking.Id,
+                Type = TeamEventType.Practice,
+                Title = "אימון",
+                StartUtc = booking.StartUtc,
+                EndUtc = booking.EndUtc,
+                Location = booking.Court?.Name,
+                CreatedByUserId = coach.Id,
+                CreatedAt = now,
+            });
+        }
+
+        var welcome = new Message
+        {
+            Id = Guid.CreateVersion7(),
+            SenderUserId = coach.Id,
+            TeamId = teams[0].Id,
+            Subject = "ברוכים הבאים לעונה",
+            Body = "היי לכולם! מעכשיו כל האימונים וההודעות של הקבוצה כאן. תאשרו הגעה לאימון הקרוב. מאיה",
+            CreatedAt = now,
+        };
+        foreach (var member in DemoPlayers.Where(p => p.Team == 0))
+        {
+            var player = byName[member.Name];
+            welcome.Recipients.Add(new MessageRecipient
+            {
+                Id = Guid.CreateVersion7(),
+                PlayerId = player.Id,
+                Channel = NotificationChannel.InApp,
+                Destination = player.UserId.HasValue ? "app" : null,
+                Status = player.UserId.HasValue ? DeliveryStatus.Delivered : DeliveryStatus.Skipped,
+                Error = player.UserId.HasValue ? null : "The player has no app account.",
+                Attempts = player.UserId.HasValue ? 1 : 0,
+                SentAt = player.UserId.HasValue ? now : null,
+                NextAttemptAt = now,
+            });
+        }
+        db.Messages.Add(welcome);
+
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>A few teams and bookings around "today" so the calendar and the debt report are not empty on first visit.</summary>

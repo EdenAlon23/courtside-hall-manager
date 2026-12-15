@@ -20,6 +20,7 @@ internal static class ApiServiceCollectionExtensions
         services.AddCourtsideAuth(configuration);
         services.AddProblemDetails();
         services.AddExceptionHandler<GlobalExceptionHandler>();
+        services.AddHostedService<OutboxWorker>();
 
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen(options =>

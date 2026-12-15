@@ -37,6 +37,12 @@ internal sealed class UserRepository(CourtsideDbContext db) : IUserRepository
         return (items, total);
     }
 
+    public async Task<IReadOnlyList<User>> ListStaffAsync(CancellationToken ct) =>
+        await db.Users.AsNoTracking()
+            .Where(u => u.IsActive && (u.Role == UserRole.Coach || u.Role == UserRole.Admin))
+            .OrderBy(u => u.FullName)
+            .ToListAsync(ct);
+
     public void Add(User user) => db.Users.Add(user);
 
     private static string EscapeLike(string value) =>
@@ -91,6 +97,25 @@ internal sealed class TeamRepository(CourtsideDbContext db) : ITeamRepository
             .Where(t => t.IsActive && (coachUserId == null || t.CoachUserId == coachUserId))
             .OrderBy(t => t.Name)
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Team>> ListAsync(bool includeInactive, Guid? coachUserId, Guid? memberUserId, CancellationToken ct) =>
+        await db.Teams.AsNoTracking().Include(t => t.Coach)
+            .Where(t => includeInactive || t.IsActive)
+            .Where(t => coachUserId == null || t.CoachUserId == coachUserId)
+            .Where(t => memberUserId == null || db.TeamMembers.Any(m => m.TeamId == t.Id && m.Player!.UserId == memberUserId))
+            .OrderBy(t => t.Name)
+            .ToListAsync(ct);
+
+    public async Task<Dictionary<Guid, int>> CountMembersAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken ct) =>
+        await db.TeamMembers.Where(m => teamIds.Contains(m.TeamId))
+            .GroupBy(m => m.TeamId)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+
+    public Task<bool> NameExistsAsync(string name, Guid? excludeId, CancellationToken ct) =>
+        db.Teams.AnyAsync(t => t.Name == name && (excludeId == null || t.Id != excludeId), ct);
+
+    public void Add(Team team) => db.Teams.Add(team);
 }
 
 internal sealed class BookingRepository(CourtsideDbContext db) : IBookingRepository
@@ -167,6 +192,18 @@ internal sealed class UnitOfWork(CourtsideDbContext db) : IUnitOfWork
         catch (DbUpdateConcurrencyException)
         {
             throw new ConcurrencyConflictException();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } unique)
+        {
+            // Last line of defence for races on unique business keys (team name, jersey number); services pre-check for friendly messages.
+            DetachFailedEntries(ex);
+            throw new ConflictException(unique.ConstraintName switch
+            {
+                "IX_Teams_Name" => "A team with this name already exists.",
+                "IX_TeamMembers_TeamId_JerseyNumber" => "This jersey number is already taken in the team.",
+                "PK_TeamMembers" => "The player is already on this team.",
+                _ => "This item already exists.",
+            });
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ExclusionViolation })
         {

@@ -1,0 +1,241 @@
+using Courtside.Core.Abstractions;
+using Courtside.Core.Abstractions.Repositories;
+using Courtside.Core.Dtos;
+using Courtside.Core.Entities;
+using Courtside.Core.Enums;
+using Courtside.Core.Exceptions;
+using Courtside.Services.Bookings;
+using Courtside.Services.Teams;
+using Courtside.Services.Validation;
+
+using FluentValidation;
+
+namespace Courtside.Services.Events;
+
+public interface IEventService
+{
+    Task<IReadOnlyList<TeamEventDto>> ListForTeamAsync(CurrentUser user, Guid teamId, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, CancellationToken ct);
+
+    /// <summary>Player: events of every team they are on, with their own RSVP. Coach/admin: teams they coach.</summary>
+    Task<IReadOnlyList<TeamEventDto>> ListMineAsync(CurrentUser user, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, CancellationToken ct);
+
+    Task<TeamEventDto> CreateAsync(CurrentUser user, Guid teamId, UpsertTeamEventRequest request, CancellationToken ct);
+    Task<TeamEventDto> UpdateAsync(CurrentUser user, Guid eventId, UpsertTeamEventRequest request, CancellationToken ct);
+    Task<TeamEventDto> CancelAsync(CurrentUser user, Guid eventId, CancellationToken ct);
+    Task<TeamEventDto> RsvpAsync(CurrentUser user, Guid eventId, RsvpStatus status, CancellationToken ct);
+    Task<IReadOnlyList<EventRsvpRowDto>> GetRsvpsAsync(CurrentUser user, Guid eventId, CancellationToken ct);
+}
+
+internal sealed class EventService(
+    ITeamEventRepository events,
+    ITeamRepository teams,
+    IPlayerRepository players,
+    IUnitOfWork unitOfWork,
+    IClock clock,
+    IValidator<UpsertTeamEventRequest> validator) : IEventService
+{
+    private const int DefaultDays = 30;
+    private const int MaxDays = 120;
+
+    public async Task<IReadOnlyList<TeamEventDto>> ListForTeamAsync(
+        CurrentUser user, Guid teamId, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, CancellationToken ct)
+    {
+        var team = await teams.GetByIdAsync(teamId, ct) ?? throw new NotFoundException(nameof(Team), teamId);
+        var me = await players.GetByUserIdAsync(user.UserId, ct);
+        if (!user.CanManage(team) && me?.Memberships.Any(m => m.TeamId == teamId) != true)
+        {
+            throw new NotFoundException(nameof(Team), teamId);
+        }
+        return await ListAsync([teamId], fromUtc, toUtc, me, ct);
+    }
+
+    public async Task<IReadOnlyList<TeamEventDto>> ListMineAsync(CurrentUser user, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, CancellationToken ct)
+    {
+        var me = await players.GetByUserIdAsync(user.UserId, ct);
+        var teamIds = new HashSet<Guid>(me?.Memberships.Select(m => m.TeamId) ?? []);
+        if (user.Role != UserRole.Player)
+        {
+            teamIds.UnionWith((await teams.ListActiveAsync(user.UserId, ct)).Select(t => t.Id));
+        }
+        return teamIds.Count == 0 ? [] : await ListAsync(teamIds, fromUtc, toUtc, me, ct);
+    }
+
+    public async Task<TeamEventDto> CreateAsync(CurrentUser user, Guid teamId, UpsertTeamEventRequest request, CancellationToken ct)
+    {
+        await validator.EnsureValidAsync(request, ct);
+        var team = await teams.GetByIdAsync(teamId, ct);
+        if (team is null || !user.CanManage(team))
+        {
+            throw new NotFoundException(nameof(Team), teamId);
+        }
+
+        var (startUtc, endUtc) = ToUtcRange(request, requireFuture: true);
+        var teamEvent = new TeamEvent
+        {
+            Id = Guid.CreateVersion7(),
+            TeamId = team.Id,
+            Team = team,
+            Type = request.Type,
+            Title = request.Title.Trim(),
+            StartUtc = startUtc,
+            EndUtc = endUtc,
+            Location = Clean(request.Location),
+            CreatedByUserId = user.UserId,
+            CreatedAt = clock.UtcNow,
+        };
+        events.Add(teamEvent);
+        await unitOfWork.SaveChangesAsync(ct);
+        return await ToDtoAsync(teamEvent, null, ct);
+    }
+
+    public async Task<TeamEventDto> UpdateAsync(CurrentUser user, Guid eventId, UpsertTeamEventRequest request, CancellationToken ct)
+    {
+        await validator.EnsureValidAsync(request, ct);
+        var teamEvent = await GetManagedAsync(user, eventId, ct);
+        var (startUtc, endUtc) = ToUtcRange(request, requireFuture: false);
+        teamEvent.Type = request.Type;
+        teamEvent.Title = request.Title.Trim();
+        teamEvent.StartUtc = startUtc;
+        teamEvent.EndUtc = endUtc;
+        teamEvent.Location = Clean(request.Location);
+        await unitOfWork.SaveChangesAsync(ct);
+        return await ToDtoAsync(teamEvent, null, ct);
+    }
+
+    public async Task<TeamEventDto> CancelAsync(CurrentUser user, Guid eventId, CancellationToken ct)
+    {
+        var teamEvent = await GetManagedAsync(user, eventId, ct);
+        teamEvent.IsCancelled = true;
+        await unitOfWork.SaveChangesAsync(ct);
+        return await ToDtoAsync(teamEvent, null, ct);
+    }
+
+    public async Task<TeamEventDto> RsvpAsync(CurrentUser user, Guid eventId, RsvpStatus status, CancellationToken ct)
+    {
+        if (!Enum.IsDefined(status))
+        {
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["status"] = ["Unknown RSVP status."] });
+        }
+
+        var teamEvent = await events.GetByIdAsync(eventId, ct) ?? throw new NotFoundException(nameof(TeamEvent), eventId);
+        var me = await players.GetByUserIdAsync(user.UserId, ct);
+        if (me is null || !me.Memberships.Any(m => m.TeamId == teamEvent.TeamId))
+        {
+            throw new NotFoundException(nameof(TeamEvent), eventId);
+        }
+        if (teamEvent.IsCancelled || teamEvent.StartUtc <= clock.UtcNow)
+        {
+            // D3: answers can change until the event starts.
+            throw new ConflictException("This event has already started or was cancelled.");
+        }
+
+        var now = clock.UtcNow;
+        var existing = teamEvent.Rsvps.FirstOrDefault(r => r.PlayerId == me.Id);
+        if (existing is null)
+        {
+            var rsvp = new EventRsvp { EventId = teamEvent.Id, PlayerId = me.Id, Status = status, RespondedAt = now };
+            events.AddRsvp(rsvp);
+            // EF relationship fix-up normally adds the row to the tracked event's collection already; never count it twice.
+            if (!teamEvent.Rsvps.Contains(rsvp))
+            {
+                teamEvent.Rsvps.Add(rsvp);
+            }
+        }
+        else
+        {
+            existing.Status = status;
+            existing.RespondedAt = now;
+        }
+        await unitOfWork.SaveChangesAsync(ct);
+        return await ToDtoAsync(teamEvent, me.Id, ct);
+    }
+
+    public async Task<IReadOnlyList<EventRsvpRowDto>> GetRsvpsAsync(CurrentUser user, Guid eventId, CancellationToken ct)
+    {
+        var teamEvent = await GetManagedAsync(user, eventId, ct);
+        var roster = await players.GetRosterAsync(teamEvent.TeamId, ct);
+        var answers = teamEvent.Rsvps.ToDictionary(r => r.PlayerId);
+        return [.. roster
+            .Select(m => answers.TryGetValue(m.PlayerId, out var r)
+                ? new EventRsvpRowDto(m.PlayerId, m.Player!.FullName, r.Status, r.RespondedAt)
+                : new EventRsvpRowDto(m.PlayerId, m.Player!.FullName, null, null))
+            .OrderBy(r => r.Status is null ? 0 : (int)r.Status)
+            .ThenBy(r => r.FullName)];
+    }
+
+    private async Task<IReadOnlyList<TeamEventDto>> ListAsync(
+        IReadOnlyCollection<Guid> teamIds, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, Player? me, CancellationToken ct)
+    {
+        var from = fromUtc ?? clock.UtcNow.AddHours(-12);
+        var to = toUtc ?? from.AddDays(DefaultDays);
+        if (to <= from || (to - from).TotalDays > MaxDays)
+        {
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["to"] = [$"Range must be positive and at most {MaxDays} days."] });
+        }
+
+        var list = await events.ListAsync(teamIds, from, to, ct);
+        var counts = await teams.CountMembersAsync(teamIds, ct);
+        return [.. list.Select(e => ToDto(e, counts.GetValueOrDefault(e.TeamId), me?.Id))];
+    }
+
+    private async Task<TeamEvent> GetManagedAsync(CurrentUser user, Guid eventId, CancellationToken ct)
+    {
+        var teamEvent = await events.GetByIdAsync(eventId, ct);
+        if (teamEvent?.Team is null || !user.CanManage(teamEvent.Team))
+        {
+            throw new NotFoundException(nameof(TeamEvent), eventId);
+        }
+        return teamEvent;
+    }
+
+    private (DateTimeOffset StartUtc, DateTimeOffset EndUtc) ToUtcRange(UpsertTeamEventRequest request, bool requireFuture)
+    {
+        var startUtc = BookingRules.TryToUtc(request.StartLocal, clock.HallTimeZone)
+            ?? throw new RequestValidationException(new Dictionary<string, string[]> { ["startLocal"] = ["This local time does not exist."] });
+        if (requireFuture && startUtc <= clock.UtcNow)
+        {
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["startLocal"] = ["Events cannot start in the past."] });
+        }
+        return (startUtc, startUtc.AddMinutes(request.DurationMinutes));
+    }
+
+    private async Task<TeamEventDto> ToDtoAsync(TeamEvent e, Guid? myPlayerId, CancellationToken ct)
+    {
+        var counts = await teams.CountMembersAsync([e.TeamId], ct);
+        return ToDto(e, counts.GetValueOrDefault(e.TeamId), myPlayerId);
+    }
+
+    private TeamEventDto ToDto(TeamEvent e, int rosterCount, Guid? myPlayerId) =>
+        new(
+            e.Id,
+            e.TeamId,
+            e.Team?.Name ?? string.Empty,
+            e.Team?.Color ?? "#94A3B8",
+            e.BookingId,
+            e.Type,
+            e.Title,
+            e.StartUtc,
+            e.EndUtc,
+            BookingRules.ToLocal(e.StartUtc, clock.HallTimeZone),
+            BookingRules.ToLocal(e.EndUtc, clock.HallTimeZone),
+            e.Location,
+            e.IsCancelled,
+            e.Rsvps.Count(r => r.Status == RsvpStatus.Going),
+            e.Rsvps.Count(r => r.Status == RsvpStatus.NotGoing),
+            e.Rsvps.Count(r => r.Status == RsvpStatus.Maybe),
+            rosterCount,
+            myPlayerId is { } id ? e.Rsvps.FirstOrDefault(r => r.PlayerId == id)?.Status : null);
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}
+
+internal sealed class UpsertTeamEventRequestValidator : AbstractValidator<UpsertTeamEventRequest>
+{
+    public UpsertTeamEventRequestValidator()
+    {
+        RuleFor(r => r.Type).IsInEnum();
+        RuleFor(r => r.Title).NotEmpty().MaximumLength(100);
+        RuleFor(r => r.DurationMinutes).InclusiveBetween(15, 600);
+        RuleFor(r => r.Location).MaximumLength(100);
+    }
+}

@@ -9,6 +9,10 @@ public interface IUserRepository
     Task<User?> GetByEmailAsync(string normalizedEmail, CancellationToken ct);
     Task<bool> EmailExistsAsync(string normalizedEmail, CancellationToken ct);
     Task<(IReadOnlyList<User> Items, int Total)> SearchAsync(string? search, int page, int pageSize, CancellationToken ct);
+
+    /// <summary>Active users who can coach a team (Coach or Admin).</summary>
+    Task<IReadOnlyList<User>> ListStaffAsync(CancellationToken ct);
+
     void Add(User user);
 }
 
@@ -64,4 +68,58 @@ public interface ITeamRepository
 {
     Task<Team?> GetByIdAsync(Guid id, CancellationToken ct);
     Task<IReadOnlyList<Team>> ListActiveAsync(Guid? coachUserId, CancellationToken ct);
+
+    /// <summary>Teams with their coach. Filters combine: coach's teams, or teams where the user is a rostered player.</summary>
+    Task<IReadOnlyList<Team>> ListAsync(bool includeInactive, Guid? coachUserId, Guid? memberUserId, CancellationToken ct);
+
+    Task<Dictionary<Guid, int>> CountMembersAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken ct);
+    Task<bool> NameExistsAsync(string name, Guid? excludeId, CancellationToken ct);
+    void Add(Team team);
+}
+
+public interface IPlayerRepository
+{
+    /// <summary>Player with memberships and their teams, tracked.</summary>
+    Task<Player?> GetByIdAsync(Guid id, CancellationToken ct);
+
+    Task<Player?> GetByUserIdAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>Roster rows with the player and the player's other memberships (for "also plays in").</summary>
+    Task<IReadOnlyList<TeamMember>> GetRosterAsync(Guid teamId, CancellationToken ct);
+
+    Task<TeamMember?> GetMembershipAsync(Guid teamId, Guid playerId, CancellationToken ct);
+    Task<bool> JerseyTakenAsync(Guid teamId, short jerseyNumber, Guid? excludePlayerId, CancellationToken ct);
+    void Add(Player player);
+    void AddMembership(TeamMember membership);
+    void RemoveMembership(TeamMember membership);
+}
+
+public interface ITeamEventRepository
+{
+    Task<TeamEvent?> GetByIdAsync(Guid id, CancellationToken ct);
+    Task<IReadOnlyList<TeamEvent>> ListAsync(IReadOnlyCollection<Guid> teamIds, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct);
+    Task<IReadOnlyList<TeamEvent>> ListByBookingAsync(Guid bookingId, CancellationToken ct);
+    void Add(TeamEvent teamEvent);
+    void AddRsvp(EventRsvp rsvp);
+}
+
+public interface IMessageRepository
+{
+    Task<Message?> GetByIdAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Latest messages. Optional filters: team, and "visible to coach" (sent by them or to a team they coach).</summary>
+    Task<IReadOnlyList<Message>> ListAsync(Guid? teamId, Guid? visibleToCoachId, int take, CancellationToken ct);
+
+    /// <summary>Delivered in-app rows for the given player records (the logged-in player's inbox).</summary>
+    Task<IReadOnlyList<MessageRecipient>> GetInboxAsync(Guid playerId, int take, CancellationToken ct);
+
+    Task<MessageRecipient?> GetRecipientAsync(Guid recipientId, CancellationToken ct);
+
+    /// <summary>
+    /// Atomically claims due outbox rows (Queued, or Sending whose lease expired) with FOR UPDATE SKIP LOCKED,
+    /// marks them Sending with a new lease and returns them tracked. Safe with several API instances.
+    /// </summary>
+    Task<IReadOnlyList<MessageRecipient>> ClaimOutboxBatchAsync(DateTimeOffset now, TimeSpan lease, int batchSize, CancellationToken ct);
+
+    void Add(Message message);
 }

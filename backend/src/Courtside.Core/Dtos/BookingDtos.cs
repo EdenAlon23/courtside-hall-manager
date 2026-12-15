@@ -6,7 +6,8 @@ namespace Courtside.Core.Dtos;
 /// Clients send hall-local wall-clock times ("2026-12-08T20:00", no offset) because that is what a person picks in a form;
 /// the server owns the conversion to UTC (BR-09). Responses carry both, so clients never do time-zone math.
 /// </summary>
-public sealed record CreateBookingRequest(Guid CourtId, Guid? TeamId, DateTime StartLocal, int DurationMinutes, string? Notes);
+/// <param name="CreateTeamEvent">D2: also add a practice to the team's calendar (players can RSVP to it).</param>
+public sealed record CreateBookingRequest(Guid CourtId, Guid? TeamId, DateTime StartLocal, int DurationMinutes, string? Notes, bool CreateTeamEvent = false);
 
 public sealed record UpdateBookingRequest(Guid CourtId, DateTime StartLocal, int DurationMinutes, string? Notes);
 

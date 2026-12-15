@@ -39,6 +39,8 @@ public sealed class CourtsideApiFactory : WebApplicationFactory<Program>, IAsync
         // Every test client shares one IP; the production limit (10/min) is covered by its own config default.
         builder.UseSetting("RateLimiting:AuthPermitPerMinute", "1000");
         builder.UseSetting("RateLimiting:GlobalPermitPerMinute", "100000");
+        // Tests run the outbox deterministically through IOutboxProcessor instead of a timer.
+        builder.UseSetting("Messaging:OutboxWorkerEnabled", "false");
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
