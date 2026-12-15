@@ -12,6 +12,7 @@ if (Environment.GetEnvironmentVariable("PORT") is { Length: > 0 } port)
 
 builder.Services
     .AddCourtsideServices()
+    .AddCourtsideAi(builder.Configuration)
     .AddCourtsideData(builder.Configuration.GetConnectionString("Default"))
     .AddCourtsideApi(builder.Configuration);
 

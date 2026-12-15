@@ -9,4 +9,7 @@
     <Project Path="tests/Courtside.Api.IntegrationTests/Courtside.Api.IntegrationTests.csproj" />
     <Project Path="tests/Courtside.Services.Tests/Courtside.Services.Tests.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Courtside.AiEval/Courtside.AiEval.csproj" />
+  </Folder>
 </Solution>

@@ -40,6 +40,22 @@ internal static class StaffHelpers
     /// <summary>Registers a fresh user and promotes them to Coach through the admin API (a second coach for ownership tests).</summary>
     public static async Task<HttpClient> NewCoachAsync(this CourtsideApiFactory factory)
     {
+        var (email, password) = await factory.NewCoachCredentialsAsync();
+        return await LoginAsync(factory.CreateClient(), email, password);
+    }
+
+    /// <summary>Logs an existing account in on the given client (also works for a factory derived with WithWebHostBuilder).</summary>
+    public static async Task<HttpClient> LoginAsync(HttpClient client, string email, string password)
+    {
+        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password });
+        login.EnsureSuccessStatusCode();
+        var body = await login.Content.ReadFromJsonAsync<TestHelpers.AuthBody>();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body!.AccessToken);
+        return client;
+    }
+
+    public static async Task<(string Email, string Password)> NewCoachCredentialsAsync(this CourtsideApiFactory factory)
+    {
         var email = $"coach-{Guid.NewGuid():N}@courtside.test";
         const string password = "Another!Coach2026";
         var anonymous = factory.CreateClient();
@@ -49,12 +65,6 @@ internal static class StaffHelpers
         var users = await admin.GetFromJsonAsync<PagedUsers>(new Uri($"/api/v1/users?search={email}", UriKind.Relative));
         var id = users!.Items.Single().Id;
         (await admin.PatchAsJsonAsync($"/api/v1/users/{id}/role", new { role = "Coach" })).EnsureSuccessStatusCode();
-
-        var coach = factory.CreateClient();
-        var login = await coach.PostAsJsonAsync("/api/v1/auth/login", new { email, password });
-        login.EnsureSuccessStatusCode();
-        var body = await login.Content.ReadFromJsonAsync<TestHelpers.AuthBody>();
-        coach.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body!.AccessToken);
-        return coach;
+        return (email, password);
     }
 }

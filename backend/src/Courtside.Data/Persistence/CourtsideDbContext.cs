@@ -20,6 +20,7 @@ public sealed class CourtsideDbContext(DbContextOptions<CourtsideDbContext> opti
     public DbSet<EventRsvp> EventRsvps => Set<EventRsvp>();
     public DbSet<Message> Messages => Set<Message>();
     public DbSet<MessageRecipient> MessageRecipients => Set<MessageRecipient>();
+    public DbSet<AiUsageLog> AiUsageLogs => Set<AiUsageLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

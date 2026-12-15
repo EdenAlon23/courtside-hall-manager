@@ -15,6 +15,9 @@ public interface IBookingService
     Task<IReadOnlyList<BookingDto>> ListAsync(CurrentUser user, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, Guid? courtId, Guid? teamId, CancellationToken ct);
     Task<BookingDetailsDto> GetAsync(CurrentUser user, Guid id, CancellationToken ct);
     Task<BookingDto> CreateAsync(CurrentUser user, CreateBookingRequest request, CancellationToken ct);
+
+    /// <summary>Runs every create rule without saving: price, initial status, availability and alternatives.</summary>
+    Task<BookingPreviewDto> PreviewAsync(CurrentUser user, CreateBookingRequest request, CancellationToken ct);
     Task<SeriesResultDto> CreateSeriesAsync(CurrentUser user, CreateSeriesRequest request, bool dryRun, CancellationToken ct);
     Task<BookingDto> UpdateAsync(CurrentUser user, Guid id, UpdateBookingRequest request, CancellationToken ct);
     Task<BookingDto> CancelAsync(CurrentUser user, Guid id, CancelBookingRequest request, CancellationToken ct);
@@ -124,6 +127,35 @@ internal sealed class BookingService(
 
         await unitOfWork.SaveChangesAsync(ct);
         return await ReloadDtoAsync(user, booking.Id, ct);
+    }
+
+    public async Task<BookingPreviewDto> PreviewAsync(CurrentUser user, CreateBookingRequest request, CancellationToken ct)
+    {
+        await createValidator.EnsureValidAsync(request, ct);
+        var settings = await hallSettings.GetAsync(ct);
+        ThrowIfInvalid(BookingRules.ValidateWindow(request.StartLocal, request.DurationMinutes, settings, clock.UtcNow, Tz));
+
+        var court = await GetActiveCourtAsync(request.CourtId, ct);
+        var team = request.TeamId is { } teamId ? await GetTeamForAsync(user, teamId, ct) : null;
+        var (startUtc, endUtc) = ToUtcRange(request.StartLocal, request.DurationMinutes);
+
+        var clashes = await bookings.GetBusyRangesAsync([court.Id], startUtc, endUtc, null, ct);
+        var alternatives = clashes.Count == 0
+            ? []
+            : await FindAlternativesAsync(court.Id, request.StartLocal, request.DurationMinutes, null, settings, ct);
+
+        return new BookingPreviewDto(
+            court.Id,
+            court.Name,
+            team?.Id,
+            team?.Name,
+            request.StartLocal,
+            request.StartLocal.AddMinutes(request.DurationMinutes),
+            request.DurationMinutes,
+            BookingRules.CalculatePrice(court, settings, request.StartLocal, request.DurationMinutes),
+            InitialStatus(user, settings),
+            clashes.Count == 0,
+            alternatives);
     }
 
     public async Task<SeriesResultDto> CreateSeriesAsync(CurrentUser user, CreateSeriesRequest request, bool dryRun, CancellationToken ct)

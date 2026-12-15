@@ -23,6 +23,8 @@ internal sealed partial class GlobalExceptionHandler(
             NotFoundException => (StatusCodes.Status404NotFound, exception.Message),
             ConflictException or BookingConflictException or ConcurrencyConflictException => (StatusCodes.Status409Conflict, exception.Message),
             AccountLockedException => (StatusCodes.Status423Locked, exception.Message),
+            AiQuotaExceededException => (StatusCodes.Status429TooManyRequests, exception.Message),
+            AiUnavailableException => (StatusCodes.Status503ServiceUnavailable, exception.Message),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred."),
         };
 
@@ -43,6 +45,13 @@ internal sealed partial class GlobalExceptionHandler(
             problem.Type = "https://courtside-hall-manager.vercel.app/problems/booking-conflict";
             problem.Extensions["conflicts"] = bookingConflict.Conflicts;
             problem.Extensions["alternatives"] = bookingConflict.Alternatives;
+        }
+        if (exception is AiUnavailableException or AiQuotaExceededException)
+        {
+            // The client keeps the regular form available and shows a short note instead of an error page.
+            problem.Type = exception is AiQuotaExceededException
+                ? "https://courtside-hall-manager.vercel.app/problems/ai-quota"
+                : "https://courtside-hall-manager.vercel.app/problems/ai-unavailable";
         }
         if (exception is AccountLockedException locked)
         {

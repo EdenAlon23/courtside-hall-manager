@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Live run of the Hebrew booking eval against Claude. Not a test project: it costs API tokens, so it runs only on demand. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Courtside.Services\Courtside.Services.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\tests\Courtside.Services.Tests\Ai\booking-eval-he.json" Link="booking-eval-he.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
