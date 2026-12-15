@@ -17,9 +17,21 @@ internal sealed partial class RuleBasedAiAssistant : IAiAssistant
 
     private static readonly Dictionary<string, int> HourWords = new(StringComparer.Ordinal)
     {
-        ["אחת"] = 1, ["שתיים"] = 2, ["שתים"] = 2, ["שלוש"] = 3, ["ארבע"] = 4, ["חמש"] = 5, ["שש"] = 6,
-        ["שבע"] = 7, ["שמונה"] = 8, ["תשע"] = 9, ["עשר"] = 10, ["אחת עשרה"] = 11, ["אחת-עשרה"] = 11,
-        ["שתים עשרה"] = 12, ["שתים-עשרה"] = 12,
+        ["אחת"] = 1,
+        ["שתיים"] = 2,
+        ["שתים"] = 2,
+        ["שלוש"] = 3,
+        ["ארבע"] = 4,
+        ["חמש"] = 5,
+        ["שש"] = 6,
+        ["שבע"] = 7,
+        ["שמונה"] = 8,
+        ["תשע"] = 9,
+        ["עשר"] = 10,
+        ["אחת עשרה"] = 11,
+        ["אחת-עשרה"] = 11,
+        ["שתים עשרה"] = 12,
+        ["שתים-עשרה"] = 12,
     };
 
     private static readonly (string Word, DayOfWeek Day)[] DayWords =
