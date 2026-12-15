@@ -7,6 +7,7 @@ import {
   minutesBetween,
   timeOf,
   toLocalDateTime,
+  timeRange,
   todayInHall,
 } from './hallTime'
 
@@ -46,5 +47,11 @@ describe('slot helpers', () => {
   it('formats durations in Hebrew', () => {
     expect(formatDuration(120)).toBe('שעתיים')
     expect(formatDuration(90)).toBe("1:30 שע'")
+  })
+})
+
+describe('timeRange', () => {
+  it('isolates the range as left-to-right so Hebrew text keeps start before end', () => {
+    expect(timeRange('19:00:00', '20:30')).toBe('\u206619:00–20:30\u2069')
   })
 })

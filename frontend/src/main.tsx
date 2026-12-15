@@ -2,6 +2,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { App } from './App'
+// Self-hosted fonts (Hebrew + Latin subsets load on demand via unicode-range): no render-blocking third-party CSS,
+// no visitor IP sent to Google, and the CSP can stay 'self'-only for fonts.
+import '@fontsource-variable/heebo'
+import '@fontsource-variable/rubik'
 import './index.css'
 
 const queryClient = new QueryClient({

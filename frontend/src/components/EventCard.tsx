@@ -1,5 +1,5 @@
 import type { RsvpStatus, TeamEvent } from '../models/team'
-import { formatDayHeading, dateOf, timeOf } from '../utils/hallTime'
+import { dateOf, formatDayHeading, timeRangeOf } from '../utils/hallTime'
 import { EVENT_TYPE_LABELS, RSVP_LABELS, RSVP_STYLES } from '../utils/teamLabels'
 import { Button } from './Button'
 
@@ -47,9 +47,7 @@ export function EventCard({
           <p className={`font-bold ${event.isCancelled ? 'line-through' : ''}`}>{event.title}</p>
           <p className="text-sm text-slate-600">
             {formatDayHeading(dateOf(event.startLocal))} ·{' '}
-            <span className="tabular-nums">
-              {timeOf(event.startLocal)}–{timeOf(event.endLocal)}
-            </span>
+            <span className="tabular-nums">{timeRangeOf(event.startLocal, event.endLocal)}</span>
             {event.location ? ` · ${event.location}` : ''}
           </p>
           {event.isCancelled ? <p className="text-sm font-semibold text-red-700">האירוע בוטל</p> : null}

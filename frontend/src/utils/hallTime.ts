@@ -84,3 +84,12 @@ export function formatDuration(minutes: number): string {
   if (rest === 0) return hours === 1 ? 'שעה' : hours === 2 ? 'שעתיים' : `${hours} שעות`
   return `${hours}:${String(rest).padStart(2, '0')} שע'`
 }
+
+/**
+ * "19:00–20:30" wrapped in Unicode LTR isolates (LRI…PDI). Inside Hebrew text the bidi algorithm would otherwise
+ * lay the two times out right-to-left and show "20:30–19:00".
+ */
+export const timeRange = (start: string, end: string): string => `⁦${start.slice(0, 5)}–${end.slice(0, 5)}⁩`
+
+/** timeRange for two hall-local date-times. */
+export const timeRangeOf = (startLocal: LocalDateTime, endLocal: LocalDateTime): string => timeRange(timeOf(startLocal), timeOf(endLocal))

@@ -12,7 +12,7 @@ import { useCourts, useHallSettings } from '../hooks/useCourts'
 import type { Booking, CourtAvailability, IsoDate } from '../models/booking'
 import { STATUS_LABELS } from '../utils/bookingLabels'
 import { formatShekels } from '../utils/currency'
-import { buildDurations, buildStartTimes, dateOf, timeOf, todayInHall, utcRangeAround } from '../utils/hallTime'
+import { buildDurations, buildStartTimes, dateOf, timeOf, timeRangeOf, todayInHall, utcRangeAround } from '../utils/hallTime'
 import { BallLoader } from '../components/BallLoader'
 
 /**
@@ -202,8 +202,7 @@ export function CalendarPage() {
 }
 
 function describeCreated(booking: Booking): string {
-  // LRI/PDI keep "19:00–20:30" in reading order inside the Hebrew sentence.
-  const when = `\u2066${timeOf(booking.startLocal)}–${timeOf(booking.endLocal)}\u2069`
+  const when = timeRangeOf(booking.startLocal, booking.endLocal)
   const status = booking.status === 'Pending' ? ` (${STATUS_LABELS.Pending})` : ''
   return `ההזמנה נקלטה${status}: ${booking.courtName}, ${when}, ${formatShekels(booking.price)}.`
 }

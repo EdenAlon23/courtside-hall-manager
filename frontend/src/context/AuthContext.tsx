@@ -2,22 +2,24 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { AuthResponse, User } from '../models/auth'
 import { setAccessToken, setRefreshHandler } from '../services/apiClient'
 import { authService } from '../services/authService'
+import { hasSessionHint, setSessionHint } from '../utils/sessionHint'
 
 import { AuthContext, type AuthContextValue, type AuthStatus } from './authContextValue'
 
 /**
- * Owns the session. On first load it tries a silent refresh (the HttpOnly cookie survives a page reload,
+ * Owns the session. On first load (when a session hint says one may exist) it tries a silent refresh (the HttpOnly cookie survives a page reload,
  * the in-memory access token does not). Concurrent 401s share one in-flight refresh.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
-  const [status, setStatus] = useState<AuthStatus>('loading')
+  const [status, setStatus] = useState<AuthStatus>(() => (hasSessionHint() ? 'loading' : 'anonymous'))
   const inFlightRefresh = useRef<Promise<string | null> | null>(null)
 
   const applySession = useCallback((auth: AuthResponse) => {
     setAccessToken(auth.accessToken)
     setUser(auth.user)
     setStatus('authenticated')
+    setSessionHint(true)
     return auth.user
   }, [])
 
@@ -25,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccessToken(null)
     setUser(null)
     setStatus('anonymous')
+    setSessionHint(false)
   }, [])
 
   const refresh = useCallback(() => {
@@ -43,7 +46,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setRefreshHandler(refresh)
-    void refresh()
+    // Only visitors who logged in before can have a refresh cookie; everyone else starts anonymous with no request.
+    if (hasSessionHint()) void refresh()
     return () => setRefreshHandler(null)
   }, [refresh])
 
