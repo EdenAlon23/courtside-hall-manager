@@ -1,5 +1,12 @@
 using Courtside.Core.Abstractions;
+using Courtside.Core.Abstractions.Security;
+using Courtside.Services.Auth;
+using Courtside.Services.Courts;
+using Courtside.Services.Security;
 using Courtside.Services.Time;
+using Courtside.Services.Users;
+
+using FluentValidation;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -12,6 +19,14 @@ public static class DependencyInjection
     {
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IClock, SystemClock>();
+        services.AddSingleton<IPasswordHasher, Argon2PasswordHasher>();
+        services.AddSingleton<IRefreshTokenFactory, RefreshTokenFactory>();
+        services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, includeInternalTypes: true);
+
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IUserService, UserService>();
+        services.AddScoped<ICourtService, CourtService>();
+        services.AddScoped<IHallSettingsService, HallSettingsService>();
         return services;
     }
 }

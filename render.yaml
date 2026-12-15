@@ -17,3 +17,10 @@ services:
         value: https://courtside-hall-manager.vercel.app
       - key: Swagger__Enabled
         value: "true"
+      # Render generates a random 256-bit value once; it never appears in the repo.
+      - key: Jwt__SigningKey
+        generateValue: true
+      - key: Database__MigrateOnStartup
+        value: "true"
+      - key: Demo__Enabled
+        value: "true"

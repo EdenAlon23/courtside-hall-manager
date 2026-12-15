@@ -1,5 +1,7 @@
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 
+using Courtside.Api.Infrastructure.Auth;
 using Courtside.Data.Persistence;
 
 using Microsoft.AspNetCore.HttpOverrides;
@@ -9,10 +11,13 @@ namespace Courtside.Api.Infrastructure;
 internal static class ApiServiceCollectionExtensions
 {
     public const string CorsPolicyName = "Frontend";
+    public const string AuthRateLimitPolicy = "auth";
 
     public static IServiceCollection AddCourtsideApi(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddControllers();
+        services.AddControllers()
+            .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+        services.AddCourtsideAuth(configuration);
         services.AddProblemDetails();
         services.AddExceptionHandler<GlobalExceptionHandler>();
 
@@ -25,6 +30,18 @@ internal static class ApiServiceCollectionExtensions
             {
                 options.IncludeXmlComments(xml);
             }
+
+            // "Authorize" button in Swagger UI: paste the accessToken from /auth/login.
+            options.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.OpenApiSecurityScheme
+            {
+                Type = Microsoft.OpenApi.SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+            });
+            options.AddSecurityRequirement(document => new Microsoft.OpenApi.OpenApiSecurityRequirement
+            {
+                [new Microsoft.OpenApi.OpenApiSecuritySchemeReference("Bearer", document)] = [],
+            });
         });
 
         // Liveness = process is up. Readiness = database reachable (also keeps the free Supabase project active).
@@ -40,6 +57,7 @@ internal static class ApiServiceCollectionExtensions
             .AllowCredentials()));
 
         // Baseline per-IP limit; stricter named policies (auth, AI) are added with those features.
+        var authPermitPerMinute = configuration.GetValue("RateLimiting:AuthPermitPerMinute", 10);
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -47,6 +65,12 @@ internal static class ApiServiceCollectionExtensions
                 RateLimitPartition.GetFixedWindowLimiter(
                     context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = 100, Window = TimeSpan.FromMinutes(1) }));
+
+            // Login/register/refresh: tight per-IP window to slow down credential stuffing.
+            options.AddPolicy(AuthRateLimitPolicy, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = authPermitPerMinute, Window = TimeSpan.FromMinutes(1) }));
         });
 
         // Render terminates TLS at its proxy; trust X-Forwarded-* so HTTPS redirection and client IPs are correct.

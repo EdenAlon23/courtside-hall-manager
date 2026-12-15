@@ -1,0 +1,75 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { Link, useNavigate } from 'react-router'
+import { Button } from '../components/Button'
+import { FormAlert } from '../components/FormAlert'
+import { FormField } from '../components/FormField'
+import { useAuth } from '../hooks/useAuth'
+import { registerSchema, type RegisterForm } from '../schemas/authSchemas'
+import { ApiError } from '../services/apiClient'
+
+export function RegisterPage() {
+  const { register: registerUser } = useAuth()
+  const navigate = useNavigate()
+  const [error, setError] = useState<unknown>(null)
+  const { register, handleSubmit, formState, setError: setFieldError } = useForm<RegisterForm>({
+    resolver: zodResolver(registerSchema),
+  })
+
+  const onSubmit = async (values: RegisterForm) => {
+    setError(null)
+    try {
+      await registerUser({ ...values, phone: values.phone || undefined })
+      await navigate('/', { replace: true })
+    } catch (e) {
+      // Surface server-side field errors next to the matching inputs.
+      if (e instanceof ApiError && Object.keys(e.fieldErrors).length > 0) {
+        for (const [field, messages] of Object.entries(e.fieldErrors)) {
+          if (field in values) setFieldError(field as keyof RegisterForm, { message: messages[0] ?? 'ערך לא תקין' })
+        }
+      } else {
+        setError(e)
+      }
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-sm space-y-6">
+      <h1 className="text-2xl font-extrabold">הרשמה</h1>
+      <form noValidate onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="space-y-4">
+        <FormAlert error={error} />
+        <FormField label="שם מלא" autoComplete="name" error={formState.errors.fullName?.message} {...register('fullName')} />
+        <FormField label="מייל" type="email" autoComplete="email" dir="ltr" error={formState.errors.email?.message} {...register('email')} />
+        <FormField
+          label="טלפון (לא חובה)"
+          type="tel"
+          autoComplete="tel"
+          dir="ltr"
+          placeholder="050-1234567"
+          error={formState.errors.phone?.message}
+          {...register('phone')}
+        />
+        <FormField
+          label="סיסמה"
+          type="password"
+          autoComplete="new-password"
+          dir="ltr"
+          hint="לפחות 10 תווים"
+          error={formState.errors.password?.message}
+          {...register('password')}
+        />
+        <Button type="submit" className="w-full" isLoading={formState.isSubmitting}>
+          יצירת חשבון
+        </Button>
+        <p className="text-xs text-slate-500">חשבון חדש נפתח כשחקן. מנהל האולם יכול לשדרג למאמן.</p>
+      </form>
+      <p className="text-center text-sm">
+        כבר רשום?{' '}
+        <Link to="/login" className="font-semibold text-brand-700 underline">
+          כניסה
+        </Link>
+      </p>
+    </div>
+  )
+}

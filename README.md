@@ -8,7 +8,7 @@ A basketball hall management system: court rentals, team & player management, ca
 [![CodeQL](https://github.com/EdenAlon23/courtside-hall-manager/actions/workflows/codeql.yml/badge.svg)](https://github.com/EdenAlon23/courtside-hall-manager/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-orange.svg)](LICENSE)
 
-> **Status:** 🏗️ Sprint S0 (infrastructure). Feature screens arrive in the next sprints.
+> **Status:** 🔐 Sprint S1 — accounts, roles, courts. Calendar and bookings arrive in S2.
 
 ## System specification
 
@@ -61,7 +61,17 @@ docs/       System specification
 
 ## Live demo
 
-Coming with the MVP. The demo link and the demo accounts (Admin / Coach / Player) will be listed here.
+**🌐 https://courtside-hall-manager.vercel.app** · API docs: [`/swagger`](https://courtside-hall-manager.vercel.app/swagger)
+
+The free API host sleeps when idle, so the first request can take up to a minute.
+
+| Role | E-mail | Password |
+|---|---|---|
+| Hall admin | `admin@courtside.demo` | `Demo!Admin2026` |
+| Coach | `coach@courtside.demo` | `Demo!Coach2026` |
+| Player | `player@courtside.demo` | `Demo!Player2026` |
+
+The login page also has one-click demo buttons. These accounts are public on purpose and hold fictional data only.
 
 ## License
 

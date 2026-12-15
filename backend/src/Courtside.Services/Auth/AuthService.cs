@@ -1,0 +1,163 @@
+using Courtside.Core.Abstractions;
+using Courtside.Core.Abstractions.Repositories;
+using Courtside.Core.Abstractions.Security;
+using Courtside.Core.Dtos;
+using Courtside.Core.Entities;
+using Courtside.Core.Enums;
+using Courtside.Core.Exceptions;
+using Courtside.Services.Users;
+using Courtside.Services.Validation;
+
+using FluentValidation;
+
+namespace Courtside.Services.Auth;
+
+internal sealed class AuthService(
+    IUserRepository users,
+    IRefreshTokenRepository refreshTokens,
+    IUnitOfWork unitOfWork,
+    IPasswordHasher passwordHasher,
+    IAccessTokenIssuer accessTokenIssuer,
+    IRefreshTokenFactory refreshTokenFactory,
+    IValidator<RegisterRequest> registerValidator,
+    IValidator<LoginRequest> loginValidator,
+    IClock clock) : IAuthService
+{
+    public static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(7);
+
+    // A real hash of a random value: verifying against it when the e-mail is unknown keeps response time
+    // the same as for a wrong password, so attackers cannot discover which e-mails are registered.
+    private static readonly Lazy<string> DummyHash = new(() => new Security.Argon2PasswordHasher().Hash(Guid.NewGuid().ToString()));
+
+    public async Task<AuthResult> RegisterAsync(RegisterRequest request, string? ipAddress, CancellationToken ct)
+    {
+        await registerValidator.EnsureValidAsync(request, ct);
+
+        var email = NormalizeEmail(request.Email);
+        if (await users.EmailExistsAsync(email, ct))
+        {
+            throw new ConflictException("An account with this e-mail already exists.");
+        }
+
+        var now = clock.UtcNow;
+        var user = new User
+        {
+            Id = Guid.CreateVersion7(),
+            FullName = request.FullName.Trim(),
+            Email = email,
+            PhoneE164 = PhoneNumbers.NormalizeIsraeli(request.Phone),
+            PasswordHash = passwordHasher.Hash(request.Password),
+            // Self-registration always yields a Player. Coach/Admin are granted by an Admin (least privilege).
+            Role = UserRole.Player,
+            CreatedAt = now,
+            UpdatedAt = now,
+            LastLoginAt = now,
+        };
+        users.Add(user);
+
+        var result = IssueTokens(user, ipAddress, now);
+        await unitOfWork.SaveChangesAsync(ct);
+        return result;
+    }
+
+    public async Task<AuthResult> LoginAsync(LoginRequest request, string? ipAddress, CancellationToken ct)
+    {
+        await loginValidator.EnsureValidAsync(request, ct);
+
+        var now = clock.UtcNow;
+        var user = await users.GetByEmailAsync(NormalizeEmail(request.Email), ct);
+        if (user is null)
+        {
+            passwordHasher.Verify(request.Password, DummyHash.Value);
+            throw new AuthenticationFailedException();
+        }
+
+        if (user.IsLockedOut(now))
+        {
+            throw new AccountLockedException(user.LockoutEndUtc!.Value);
+        }
+
+        if (!passwordHasher.Verify(request.Password, user.PasswordHash) || !user.IsActive)
+        {
+            user.RegisterFailedLogin(now);
+            await unitOfWork.SaveChangesAsync(ct);
+            throw new AuthenticationFailedException();
+        }
+
+        user.RegisterSuccessfulLogin(now);
+        var result = IssueTokens(user, ipAddress, now);
+        await unitOfWork.SaveChangesAsync(ct);
+        return result;
+    }
+
+    public async Task<AuthResult> RefreshAsync(string rawRefreshToken, string? ipAddress, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        var stored = await refreshTokens.GetByHashAsync(refreshTokenFactory.Hash(rawRefreshToken), ct)
+            ?? throw new AuthenticationFailedException("Session expired.");
+
+        if (stored.RevokedAt is not null)
+        {
+            // Reuse of an already-rotated token means it was likely stolen: kill every session of this user.
+            await refreshTokens.RevokeAllForUserAsync(stored.UserId, now, ct);
+            await unitOfWork.SaveChangesAsync(ct);
+            throw new AuthenticationFailedException("Session expired.");
+        }
+
+        var user = stored.User;
+        if (!stored.IsActive(now) || user is null || !user.IsActive)
+        {
+            throw new AuthenticationFailedException("Session expired.");
+        }
+
+        var result = IssueTokens(user, ipAddress, now, out var replacement);
+        stored.RevokedAt = now;
+        stored.ReplacedByTokenId = replacement.Id;
+        await unitOfWork.SaveChangesAsync(ct);
+        return result;
+    }
+
+    public async Task LogoutAsync(string? rawRefreshToken, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(rawRefreshToken))
+        {
+            return;
+        }
+
+        var stored = await refreshTokens.GetByHashAsync(refreshTokenFactory.Hash(rawRefreshToken), ct);
+        if (stored is { RevokedAt: null })
+        {
+            stored.RevokedAt = clock.UtcNow;
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+    }
+
+    public async Task<UserDto> GetCurrentUserAsync(Guid userId, CancellationToken ct)
+    {
+        var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException(nameof(User), userId);
+        return user.ToDto();
+    }
+
+    internal static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
+
+    private AuthResult IssueTokens(User user, string? ipAddress, DateTimeOffset now) =>
+        IssueTokens(user, ipAddress, now, out _);
+
+    private AuthResult IssueTokens(User user, string? ipAddress, DateTimeOffset now, out RefreshToken refreshToken)
+    {
+        var (accessToken, accessExpires) = accessTokenIssuer.Issue(user);
+        var (raw, hash) = refreshTokenFactory.Create();
+        refreshToken = new RefreshToken
+        {
+            Id = Guid.CreateVersion7(),
+            UserId = user.Id,
+            TokenHash = hash,
+            CreatedAt = now,
+            ExpiresAt = now.Add(RefreshTokenLifetime),
+            CreatedByIp = ipAddress,
+        };
+        refreshTokens.Add(refreshToken);
+
+        return new AuthResult(new AuthResponse(accessToken, accessExpires, user.ToDto()), raw, refreshToken.ExpiresAt);
+    }
+}

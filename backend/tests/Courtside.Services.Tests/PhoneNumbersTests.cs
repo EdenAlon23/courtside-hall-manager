@@ -1,0 +1,26 @@
+using Courtside.Services.Validation;
+
+namespace Courtside.Services.Tests;
+
+public sealed class PhoneNumbersTests
+{
+    [Theory]
+    [InlineData("050-123-4567", "+972501234567")]
+    [InlineData("0501234567", "+972501234567")]
+    [InlineData("+972 50 123 4567", "+972501234567")]
+    [InlineData("03-6123456", "+97236123456")]
+    public void NormalizeIsraeli_ValidNumbers(string input, string expected)
+    {
+        Assert.Equal(expected, PhoneNumbers.NormalizeIsraeli(input));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("123")]
+    [InlineData("050-123-45678-9")]
+    [InlineData("abc")]
+    public void NormalizeIsraeli_InvalidNumbers_ReturnNull(string input)
+    {
+        Assert.Null(PhoneNumbers.NormalizeIsraeli(input));
+    }
+}

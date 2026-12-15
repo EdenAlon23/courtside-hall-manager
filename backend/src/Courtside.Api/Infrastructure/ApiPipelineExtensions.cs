@@ -31,7 +31,9 @@ internal static class ApiPipelineExtensions
         }
 
         app.UseCors(ApiServiceCollectionExtensions.CorsPolicyName);
+        app.UseAuthentication();
         app.UseRateLimiter();
+        app.UseAuthorization();
 
         app.MapHealthChecks(HealthPath, new HealthCheckOptions
         {

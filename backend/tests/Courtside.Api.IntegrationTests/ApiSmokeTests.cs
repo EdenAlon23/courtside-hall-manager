@@ -1,11 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Courtside.Api.IntegrationTests;
 
-public sealed class ApiSmokeTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+[Collection(nameof(ApiTestGroup))]
+public sealed class ApiSmokeTests(CourtsideApiFactory factory)
 {
     private readonly HttpClient _client = factory.CreateClient();
 

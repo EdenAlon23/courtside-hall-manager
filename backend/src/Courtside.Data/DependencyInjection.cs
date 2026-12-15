@@ -1,4 +1,7 @@
+using Courtside.Core.Abstractions.Repositories;
 using Courtside.Data.Persistence;
+using Courtside.Data.Repositories;
+using Courtside.Data.Seed;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,10 +15,17 @@ public static class DependencyInjection
         services.AddDbContext<CourtsideDbContext>(options =>
             options.UseNpgsql(connectionString, npgsql =>
             {
-                // Supabase/Render can drop idle connections; retry transient failures instead of failing the request.
+                // Neon/Render can drop idle connections; retry transient failures instead of failing the request.
                 npgsql.EnableRetryOnFailure(maxRetryCount: 3);
                 npgsql.MigrationsAssembly(typeof(CourtsideDbContext).Assembly.FullName);
             }));
+
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<ICourtRepository, CourtRepository>();
+        services.AddScoped<IHallSettingsRepository, HallSettingsRepository>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<DemoDataSeeder>();
         return services;
     }
 }

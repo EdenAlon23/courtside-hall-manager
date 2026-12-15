@@ -1,4 +1,6 @@
+import { Link } from 'react-router'
 import { ApiStatusBadge } from '../components/ApiStatusBadge'
+import { useAuth } from '../hooks/useAuth'
 
 const FEATURES = [
   { title: 'השכרת מגרשים', text: 'יומן זמינות לכל מגרש, הזמנות חד-פעמיות וקבועות, בלי הזמנות כפולות.' },
@@ -8,6 +10,7 @@ const FEATURES = [
 ] as const
 
 export function HomePage() {
+  const { user } = useAuth()
   return (
     <div className="space-y-10">
       <section className="space-y-4">
@@ -18,6 +21,20 @@ export function HomePage() {
           Courtside מרכזת במקום אחד את השכרת המגרשים, הקבוצות, השחקנים, היומן וההודעות לשחקנים.
         </p>
         <ApiStatusBadge />
+        {user ? (
+          <p className="text-lg">
+            שלום, <span className="font-bold">{user.fullName}</span>
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-3">
+            <Link to="/login" className="rounded-xl bg-brand-600 px-5 py-3 font-semibold text-white hover:bg-brand-700">
+              כניסה לדמו
+            </Link>
+            <Link to="/courts" className="rounded-xl bg-white px-5 py-3 font-semibold ring-1 ring-slate-300 hover:bg-slate-50">
+              צפייה במגרשים
+            </Link>
+          </div>
+        )}
       </section>
 
       <section aria-labelledby="features-heading">
@@ -34,7 +51,7 @@ export function HomePage() {
         </ul>
       </section>
 
-      <p className="text-sm text-slate-500">גרסת תשתית (ספרינט S0). המסכים עצמם נבנים בספרינטים הבאים.</p>
+      <p className="text-sm text-slate-500">ספרינט S1: התחברות, תפקידים וניהול מגרשים. יומן והזמנות מגיעים בספרינט הבא.</p>
     </div>
   )
 }

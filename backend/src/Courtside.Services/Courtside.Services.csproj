@@ -3,6 +3,14 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Konscious.Security.Cryptography.Argon2" />
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Courtside.Services.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Courtside.Core\Courtside.Core.csproj" />
   </ItemGroup>
 </Project>

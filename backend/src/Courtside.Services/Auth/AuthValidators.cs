@@ -1,0 +1,42 @@
+using Courtside.Core.Dtos;
+using Courtside.Services.Validation;
+
+using FluentValidation;
+
+namespace Courtside.Services.Auth;
+
+internal sealed class RegisterRequestValidator : AbstractValidator<RegisterRequest>
+{
+    public const int MinPasswordLength = 10;
+
+    // Short list of the most common passwords; enough to block the obvious ones without a large dependency.
+    private static readonly HashSet<string> CommonPasswords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "1234567890", "12345678910", "qwertyuiop", "password12", "password123", "1q2w3e4r5t",
+        "qwerty1234", "iloveyou12", "abcdefghij", "0123456789", "1111111111", "aaaaaaaaaa",
+    };
+
+    public RegisterRequestValidator()
+    {
+        RuleFor(r => r.FullName).NotEmpty().MaximumLength(100);
+        RuleFor(r => r.Email).NotEmpty().EmailAddress().MaximumLength(254);
+        RuleFor(r => r.Password)
+            .NotEmpty()
+            .MinimumLength(MinPasswordLength)
+            .MaximumLength(128)
+            .Must(p => !CommonPasswords.Contains(p)).WithMessage("Password is too common.");
+        RuleFor(r => r.Phone)
+            .Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null)
+            .When(r => !string.IsNullOrWhiteSpace(r.Phone))
+            .WithMessage("Phone must be a valid Israeli number.");
+    }
+}
+
+internal sealed class LoginRequestValidator : AbstractValidator<LoginRequest>
+{
+    public LoginRequestValidator()
+    {
+        RuleFor(r => r.Email).NotEmpty().MaximumLength(254);
+        RuleFor(r => r.Password).NotEmpty().MaximumLength(128);
+    }
+}
