@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<IPlayerRepository, PlayerRepository>();
         services.AddScoped<ITeamEventRepository, TeamEventRepository>();
         services.AddScoped<IMessageRepository, MessageRepository>();
+        services.AddScoped<IAiUsageRepository, AiUsageRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<DemoDataSeeder>();
         return services;

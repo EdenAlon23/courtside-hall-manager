@@ -123,3 +123,9 @@ public interface IMessageRepository
 
     void Add(Message message);
 }
+
+public interface IAiUsageRepository
+{
+    Task<int> CountSinceAsync(Guid userId, DateTimeOffset sinceUtc, CancellationToken ct);
+    void Add(AiUsageLog log);
+}

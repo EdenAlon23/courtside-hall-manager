@@ -15,6 +15,9 @@ export interface BookingDraft {
   courtId: string
   date: IsoDate
   startTime: string
+  /** Set when the draft comes from the AI proposal; undefined means "use the form defaults". */
+  durationMinutes?: number | undefined
+  teamId?: string | null | undefined
 }
 
 interface BookingFormDialogProps {
@@ -48,10 +51,15 @@ export function BookingFormDialog({
     resolver: zodResolver(bookingSchema),
     defaultValues: {
       courtId: draft.courtId,
-      teamId: teams[0]?.id ?? '',
+      teamId: draft.teamId !== undefined ? (draft.teamId ?? '') : (teams[0]?.id ?? ''),
       date: draft.date,
       startTime: draft.startTime,
-      durationMinutes: durations.includes(120) ? 120 : (durations[0] ?? 60),
+      durationMinutes:
+        draft.durationMinutes && durations.includes(draft.durationMinutes)
+          ? draft.durationMinutes
+          : durations.includes(120)
+            ? 120
+            : (durations[0] ?? 60),
       notes: '',
       createTeamEvent: true,
     },

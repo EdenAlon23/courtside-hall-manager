@@ -5,10 +5,12 @@
   <ItemGroup>
     <PackageReference Include="Konscious.Security.Cryptography.Argon2" />
     <PackageReference Include="FluentValidation" />
+    <PackageReference Include="Anthropic" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Courtside.Services.Tests" />
+    <InternalsVisibleTo Include="Courtside.AiEval" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Courtside.Core\Courtside.Core.csproj" />

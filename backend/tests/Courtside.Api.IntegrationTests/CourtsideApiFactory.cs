@@ -35,6 +35,8 @@ public sealed class CourtsideApiFactory : WebApplicationFactory<Program>, IAsync
         builder.UseSetting("Jwt:SigningKey", "integration-test-signing-key-0123456789abcdef");
         builder.UseSetting("Database:MigrateOnStartup", "true");
         builder.UseSetting("Demo:Enabled", "true");
+        // No key: the rule-based assistant answers, so AI tests are deterministic and never call the real API.
+        builder.UseSetting("Ai:AnthropicApiKey", string.Empty);
         builder.UseSetting("Cors:AllowedOrigins:0", AllowedOrigin);
         // Every test client shares one IP; the production limit (10/min) is covered by its own config default.
         builder.UseSetting("RateLimiting:AuthPermitPerMinute", "1000");

@@ -41,3 +41,13 @@ public sealed class BookingConflictException(
 /// <summary>Someone else changed the row since it was read (optimistic concurrency on xmin).</summary>
 public sealed class ConcurrencyConflictException()
     : DomainException("The booking was changed by someone else. Reload and try again.");
+
+/// <summary>The AI provider is not configured, timed out or failed. The UI falls back to the regular form (503).</summary>
+public sealed class AiUnavailableException(string message = "The AI assistant is not available right now.") : DomainException(message);
+
+/// <summary>The daily AI quota for this user is used up (429).</summary>
+public sealed class AiQuotaExceededException(int limit)
+    : DomainException($"Daily AI limit of {limit} requests reached.")
+{
+    public int Limit { get; } = limit;
+}

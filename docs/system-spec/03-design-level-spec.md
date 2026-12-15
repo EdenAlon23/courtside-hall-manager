@@ -209,6 +209,14 @@ CREATE INDEX "IX_Bookings_Team_Start"  ON "Bookings" ("TeamId","StartUtc");
 > - ייבוא CSV של סגל נדחה לשלב מאוחר יותר (לא נדרש לתרחיש הדמו).
 > - תשלום שגדול מהיתרה נדחה (`400`). רישום תשלום מעדכן גם את ההזמנה, כך ש-`xmin` מונע מצב שבו שני מנהלים רושמים תשלום במקביל ועוברים את היתרה.
 
+> **הערות מימוש (S4, AI):**
+> - נקודות קצה (מאמן או מנהל בלבד, שחקן מקבל `403`): `POST /ai/booking/parse`, `POST /ai/messages/draft`, `GET /ai/quota`.
+> - `parse` לא כותב הזמנה. הוא מחזיר הצעה (`BookingProposalDto`) עם `Preview` שמחושב ב-`BookingService.PreviewAsync`: אותן בדיקות של `POST /bookings` (שעות פתיחה, גריד, עבר, BR-05) ומחיר מהשרת, בלי לשמור. שגיאת ולידציה הופכת ל-`Issues`. ההזמנה נוצרת רק כשהמשתמש לוחץ "הזמנה" בטופס הרגיל (BR-08).
+> - ספק: `ClaudeAiAssistant` (מודל `claude-haiku-5-5`, effort נמוך, כלי `propose_booking` עם `additionalProperties:false` ו-enum של מזהי המגרשים והקבוצות האמיתיים; ניסוח הודעות ב-structured output). בלי מפתח (`Ai__AnthropicApiKey`) נבחר `RuleBasedAiAssistant`, מנתח כללים לעברית, כך שהדמו וה-CI עובדים בלי תלות חיצונית.
+> - הקלט של המשתמש עובר כתוכן בלבד; ה-system prompt אומר במפורש להתעלם מהוראות בתוך הטקסט. גם אם המודל "משתכנע", הפלט עובר סניטציה (מזהה שלא ברשימה נמחק, משך 1–480 דקות, תאריך היום עד 180 יום קדימה) ואז את כל בדיקות השרת.
+> - מכסה: 30 קריאות ליום לכל משתמש (לפי היום בשעון האולם), נרשמות ב-`AiUsageLogs (UserId, Feature, Provider, InputTokens, OutputTokens, Success, CreatedAt)` עם אינדקס `(UserId, CreatedAt)`. חריגה מחזירה `429` (`problems/ai-quota`), כשל של הספק או timeout של 15 שניות מחזירים `503` (`problems/ai-unavailable`). הלקוח מציג הודעה ומשאיר את הטופס הרגיל זמין.
+> - הערכה: 30 משפטים בעברית ב-`booking-eval-he.json`, מורצים ב-`tools/Courtside.AiEval`. סף מעבר: 24/30. ספק הכללים מקבל 30/30, אבל נכתב מול אותם משפטים, ולכן המספר הזה מראה רק שהצנרת עובדת. הציון שקובע הוא הריצה מול Claude.
+
 **TeamEvents**: `Id, TeamId FK, BookingId FK null, Type (Practice/Game/Other), Title, StartUtc, EndUtc, Location null, CreatedByUserId`. אינדקס `(TeamId, StartUtc)`.
 
 **EventRsvps**: `EventId FK, PlayerId FK, Status (Going/NotGoing/Maybe), RespondedAt`. PK `(EventId, PlayerId)`.

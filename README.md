@@ -20,6 +20,18 @@ A basketball hall management system: court rentals, team & player management, ca
 - **Teams and rosters** (`/teams`): coaches manage their own teams; each player has a phone stored in E.164 (`+9725...`), optional guardian details and an explicit SMS/WhatsApp consent flag. Tap-to-call (`tel:`) and WhatsApp (`wa.me`) links on every player. One player can be on several teams. Another coach gets `404` on a roster that is not theirs.
 - **Team events and RSVP**: booking a court for a team can create a linked practice (cancelled together with the booking); coaches add games and other events. Players answer "going / maybe / not going" from `/schedule`; coaches see counts, who has not answered, and can send a reminder to just those players.
 - **Messaging with a delivery report**: a message fans out to one row per player and channel (in-app, SMS, WhatsApp, e-mail) in a transactional outbox. A background worker sends them with retries and exponential backoff. Players without consent are recorded as *Skipped* for SMS/WhatsApp, never sent. In the demo, SMS/WhatsApp/e-mail use a **simulated provider** (real statuses, no real messages); in-app messages land in the player's `/inbox` with read receipts.
+- **AI booking assistant** (`/calendar`, coaches and admins): write "מגרש 2 ביום שלישי ב-20:00 לשעתיים להפועל נוער" and get a checked proposal: court, team, time, **server-computed price**, availability and free alternatives, or a follow-up question ("באיזה מגרש?") when something is missing. The assistant never writes to the database: "המשך לאישור" opens the normal booking form prefilled, and only that form creates the booking (BR-08). Hall rules (opening hours, 30-minute grid, not in the past) are re-checked on the server, so a wrong guess shows up as a clear issue, not a bad booking.
+- **AI message drafts**: "נסח עם AI" in the team message composer turns a one-line intent into a friendly or formal Hebrew message, placed in the normal fields for the coach to edit before sending. Messages written this way are stored as AI-assisted.
+- **AI guardrails**: daily quota per user (30, logged in `AiUsageLogs` with token counts), 15-second timeout, strict tool schema (court and team ids are enums of the real ids, so the model cannot invent one), and every value is validated again on the server. If the model is unavailable (503) or the quota is used up (429), the UI says so and the normal form keeps working.
+
+### AI providers and evaluation
+
+| Provider | When | Notes |
+|---|---|---|
+| Claude (`claude-haiku-5-5`, tool use + structured output) | `Ai__AnthropicApiKey` is set on the API | Small, cheap model: the task is extraction, not reasoning. |
+| Rule-based Hebrew parser | No key (local dev, CI, demo until the key is added) | Deterministic regex parser for dates, times, durations, court and team names. |
+
+`backend/tests/Courtside.Services.Tests/Ai/booking-eval-he.json` holds 30 Hebrew booking sentences with the expected fields (relative dates, "שעה וחצי", "בשמונה בערב", missing court, ...). Run it with `dotnet run --project backend/tools/Courtside.AiEval -- rules` or, with a key in `Ai__AnthropicApiKey`, against Claude. **Honest caveat:** the rule-based parser scores 30/30, but it was written against these same sentences, so that number only shows the plumbing works; the meaningful score is the Claude run, which needs the key.
 
 ## System specification
 

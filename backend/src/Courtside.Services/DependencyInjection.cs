@@ -1,6 +1,7 @@
 using Courtside.Core.Abstractions;
 using Courtside.Core.Abstractions.Security;
 using Courtside.Core.Enums;
+using Courtside.Services.Ai;
 using Courtside.Services.Auth;
 using Courtside.Services.Bookings;
 using Courtside.Services.Courts;
@@ -13,6 +14,7 @@ using Courtside.Services.Users;
 
 using FluentValidation;
 
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -48,6 +50,26 @@ public static class DependencyInjection
         {
             services.AddSingleton<INotificationSender>(sp =>
                 new SimulatedNotificationSender(channel, sp.GetRequiredService<ILogger<SimulatedNotificationSender>>()));
+        }
+        return services;
+    }
+
+    /// <summary>
+    /// AI assistant (S4). With Ai:AnthropicApiKey set, Claude answers; without it, a rule-based parser keeps the feature
+    /// working for the public demo and the tests. Either way the same service validates the output.
+    /// </summary>
+    public static IServiceCollection AddCourtsideAi(this IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(AiOptions.SectionName);
+        services.Configure<AiOptions>(section);
+        services.AddScoped<IAiService, AiService>();
+        if (string.IsNullOrWhiteSpace(section[nameof(AiOptions.AnthropicApiKey)]))
+        {
+            services.AddSingleton<IAiAssistant, RuleBasedAiAssistant>();
+        }
+        else
+        {
+            services.AddSingleton<IAiAssistant, ClaudeAiAssistant>();
         }
         return services;
     }

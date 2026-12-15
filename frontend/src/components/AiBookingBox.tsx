@@ -1,0 +1,150 @@
+import { useState, type FormEvent } from 'react'
+import type { BookingProposal } from '../models/ai'
+import { describeAiError } from '../services/aiService'
+import { useAiQuota, useParseBooking } from '../hooks/useAi'
+import { STATUS_LABELS } from '../utils/bookingLabels'
+import { formatShekels } from '../utils/currency'
+import { dateOf, formatDayHeading, formatDuration, minutesBetween, timeOf } from '../utils/hallTime'
+import type { BookingDraft } from './BookingFormDialog'
+import { Button } from './Button'
+
+interface AiBookingBoxProps {
+  /** Opens the regular booking form, prefilled. The form's own submit is the only path that creates a booking (BR-08). */
+  onUseProposal: (draft: BookingDraft) => void
+}
+
+const EXAMPLE = 'מגרש 2 ביום שלישי ב-20:00 לשעתיים להפועל נוער'
+
+/**
+ * Free-text booking: the coach writes a sentence, the server turns it into a checked proposal (price, availability,
+ * opening hours), and the coach continues to the normal form to confirm. Any failure leaves the normal form one tap away.
+ */
+export function AiBookingBox({ onUseProposal }: AiBookingBoxProps) {
+  const [text, setText] = useState('')
+  const parse = useParseBooking()
+  const quota = useAiQuota(true)
+  const proposal = parse.data
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (text.trim().length >= 3) parse.mutate(text.trim())
+  }
+
+  const quotaLeft = quota.data ? quota.data.limit - quota.data.used : null
+
+  return (
+    <section aria-labelledby="ai-booking-title" className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="ai-booking-title" className="flex items-center gap-2 font-bold">
+          <span aria-hidden="true" className="rounded-md bg-brand-600 px-1.5 py-0.5 text-xs font-black text-white">
+            AI
+          </span>
+          הזמנה בשפה חופשית
+        </h2>
+        {quota.data ? (
+          <p className="text-xs text-slate-500">
+            {quota.data.isLiveModel ? 'Claude' : 'מצב דמו: מנתח כללים'} · נותרו {quotaLeft} בקשות היום
+          </p>
+        ) : null}
+      </div>
+      <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
+        <label htmlFor="ai-booking-text" className="sr-only">
+          תארו את ההזמנה במילים
+        </label>
+        <input
+          id="ai-booking-text"
+          value={text}
+          maxLength={500}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={`למשל: ${EXAMPLE}`}
+          className="block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base shadow-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+        />
+        <Button type="submit" isLoading={parse.isPending} disabled={text.trim().length < 3 || quotaLeft === 0} className="shrink-0">
+          הצע הזמנה
+        </Button>
+      </form>
+
+      {parse.isError ? (
+        <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-200">
+          {describeAiError(parse.error)}
+        </p>
+      ) : null}
+      {proposal ? <ProposalView proposal={proposal} onUse={onUseProposal} /> : null}
+    </section>
+  )
+}
+
+function ProposalView({ proposal, onUse }: { proposal: BookingProposal; onUse: (draft: BookingDraft) => void }) {
+  const { preview } = proposal
+
+  if (!proposal.isComplete && !preview) {
+    return (
+      <div role="status" className="space-y-1 rounded-xl bg-amber-50 p-4 text-sm text-amber-950 ring-1 ring-amber-200">
+        {proposal.clarificationQuestion ? <p className="font-semibold">{proposal.clarificationQuestion}</p> : null}
+        {proposal.issues.map((issue) => (
+          <p key={issue}>{issue}</p>
+        ))}
+        <p className="text-xs">אפשר לדייק את המשפט ולנסות שוב.</p>
+      </div>
+    )
+  }
+  if (!preview) return null
+
+  const toDraft = (courtId: string, startLocal: string, endLocal: string): BookingDraft => ({
+    courtId,
+    date: dateOf(startLocal),
+    startTime: timeOf(startLocal),
+    durationMinutes: minutesBetween(timeOf(startLocal), timeOf(endLocal)),
+    teamId: preview.teamId,
+  })
+
+  return (
+    <div role="status" className="animate-rise space-y-3 rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
+        <Item label="מגרש" value={preview.courtName} />
+        <Item label="קבוצה" value={preview.teamName ?? 'פרטית'} />
+        <Item
+          label="מתי"
+          value={`${formatDayHeading(dateOf(preview.startLocal))}, ${timeOf(preview.startLocal)}–${timeOf(preview.endLocal)}`}
+        />
+        <Item label="מחיר" value={`${formatShekels(preview.price)} · ${formatDuration(preview.durationMinutes)}`} />
+      </dl>
+      {preview.initialStatus === 'Pending' ? (
+        <p className="text-xs text-slate-600">ההזמנה תיכנס כ{STATUS_LABELS.Pending} עד אישור מנהל האולם.</p>
+      ) : null}
+      {preview.isAvailable ? (
+        <Button onClick={() => onUse(toDraft(preview.courtId, preview.startLocal, preview.endLocal))}>המשך לאישור</Button>
+      ) : (
+        <div className="space-y-2 text-sm">
+          <p className="font-semibold text-amber-900">המגרש תפוס בזמן הזה.</p>
+          {preview.alternatives.length > 0 ? (
+            <ul className="flex flex-wrap gap-2">
+              {preview.alternatives.map((alt) => (
+                <li key={`${alt.courtId}-${alt.startLocal}`}>
+                  <Button
+                    variant="secondary"
+                    className="min-h-9 px-3 py-1 text-sm"
+                    onClick={() => onUse(toDraft(alt.courtId, alt.startLocal, alt.endLocal))}
+                  >
+                    {alt.courtName} · {timeOf(alt.startLocal)}–{timeOf(alt.endLocal)}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>אין חלופה פנויה באותו יום.</p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Item({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs text-slate-500">{label}</dt>
+      <dd className="font-semibold">{value}</dd>
+    </div>
+  )
+}

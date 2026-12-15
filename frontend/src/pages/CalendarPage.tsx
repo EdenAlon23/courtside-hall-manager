@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { AiBookingBox } from '../components/AiBookingBox'
 import { BookingFormDialog, type BookingDraft } from '../components/BookingFormDialog'
 import { Button } from '../components/Button'
 import { DayNavigator } from '../components/DayNavigator'
@@ -82,6 +83,17 @@ export function CalendarPage() {
           </div>
         ) : null}
       </div>
+
+      {canBook ? (
+        <AiBookingBox
+          onUseProposal={(proposed) => {
+            createBooking.reset()
+            setDate(proposed.date)
+            setSelectedCourt(proposed.courtId)
+            setDraft(proposed)
+          }}
+        />
+      ) : null}
 
       <DayNavigator date={date} onChange={setDate} />
 
