@@ -1,0 +1,36 @@
+import { useQuery } from '@tanstack/react-query'
+import { courtService } from '../services/courtService'
+
+const hhmm = (time: string | null) => time?.slice(0, 5) ?? '—'
+
+/** Read-only view for now; editing arrives with the booking rules in S2. */
+export function HallSettingsPage() {
+  const { data, isPending, isError } = useQuery({ queryKey: ['hall-settings'], queryFn: courtService.getSettings })
+
+  if (isPending) return <p role="status">טוען…</p>
+  if (isError) return <p role="alert" className="text-red-700">לא הצלחנו לטעון את ההגדרות.</p>
+
+  const rows: [string, string][] = [
+    ['שם האולם', data.name],
+    ['שעות פעילות', `${hhmm(data.openTime)}–${hhmm(data.closeTime)}`],
+    ['יחידת זמן', `${data.slotMinutes} דקות`],
+    ['הזמנה מינימלית', `${data.minBookingMinutes} דקות`],
+    ['ביטול ללא חיוב עד', `${data.cancellationHours} שעות לפני`],
+    ['שעות שיא', `${hhmm(data.peakStart)}–${hhmm(data.peakEnd)}`],
+    ['אישור מנהל להזמנות', data.requiresApproval ? 'כן' : 'לא'],
+  ]
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-extrabold">הגדרות אולם</h1>
+      <dl className="divide-y divide-slate-200 rounded-2xl bg-white ring-1 ring-slate-200">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-4 px-5 py-3 text-sm">
+            <dt className="text-slate-600">{label}</dt>
+            <dd className="font-semibold">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}

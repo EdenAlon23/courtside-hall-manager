@@ -1,18 +1,24 @@
 /**
  * The single place that talks HTTP. Pages and components never call fetch directly:
- * they go through a feature service (e.g. statusService) that uses this client.
+ * they go through a feature service (authService, courtService, ...) that uses this client.
+ *
+ * Auth model: the short-lived access token is kept in memory only (not localStorage, so an XSS bug
+ * cannot read it from storage). On a 401 the client asks the auth layer to refresh once via the
+ * HttpOnly refresh cookie, then retries the request.
  */
 const API_BASE = import.meta.env.VITE_API_BASE ?? '/api/v1'
 
 export class ApiError extends Error {
   readonly status: number
   readonly traceId: string | undefined
+  readonly fieldErrors: Record<string, string[]>
 
-  constructor(status: number, message: string, traceId?: string) {
+  constructor(status: number, message: string, traceId?: string, fieldErrors: Record<string, string[]> = {}) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.traceId = traceId
+    this.fieldErrors = fieldErrors
   }
 }
 
@@ -20,21 +26,65 @@ interface ProblemDetails {
   title?: string
   detail?: string
   traceId?: string
+  errors?: Record<string, string[]>
 }
 
-export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const init: RequestInit = {
-    method: 'GET',
-    headers: { Accept: 'application/json' },
-    credentials: 'same-origin',
+type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+
+interface RequestOptions {
+  body?: unknown
+  signal?: AbortSignal | undefined
+  /** Internal: skip the refresh-and-retry step (used by the refresh call itself). */
+  skipAuthRetry?: boolean
+}
+
+let accessToken: string | null = null
+let refreshHandler: (() => Promise<string | null>) | null = null
+
+export function setAccessToken(token: string | null): void {
+  accessToken = token
+}
+
+/** Registered by AuthContext so the client can renew the session without importing React state. */
+export function setRefreshHandler(handler: (() => Promise<string | null>) | null): void {
+  refreshHandler = handler
+}
+
+export async function apiRequest<T>(method: HttpMethod, path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await send(method, path, options)
+
+  if (response.status === 401 && !options.skipAuthRetry && refreshHandler && accessToken) {
+    const renewed = await refreshHandler()
+    if (renewed) {
+      return parse<T>(await send(method, path, options))
+    }
   }
+  return parse<T>(response)
+}
+
+export const apiGet = <T>(path: string, signal?: AbortSignal) => apiRequest<T>('GET', path, { signal })
+
+function send(method: HttpMethod, path: string, { body, signal }: RequestOptions): Promise<Response> {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`
+
+  const init: RequestInit = { method, headers, credentials: 'same-origin' }
+  if (body !== undefined) init.body = JSON.stringify(body)
   if (signal) init.signal = signal
+  return fetch(`${API_BASE}${path}`, init)
+}
 
-  const response = await fetch(`${API_BASE}${path}`, init)
-
+async function parse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const problem = (await response.json().catch(() => ({}))) as ProblemDetails
-    throw new ApiError(response.status, problem.title ?? problem.detail ?? response.statusText, problem.traceId)
+    throw new ApiError(
+      response.status,
+      problem.title ?? problem.detail ?? response.statusText,
+      problem.traceId,
+      problem.errors ?? {},
+    )
   }
+  if (response.status === 204) return undefined as T
   return (await response.json()) as T
 }

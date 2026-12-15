@@ -16,6 +16,21 @@ jobs:
   backend:
     name: Backend (.NET)
     runs-on: ubuntu-latest
+    # Integration tests run against real PostgreSQL (exclusion constraints, ILIKE, unique indexes).
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: courtside
+          POSTGRES_PASSWORD: courtside_ci
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U courtside"
+          --health-interval 5s
+          --health-retries 10
+    env:
+      COURTSIDE_TEST_DB: Host=localhost;Port=5432;Username=courtside;Password=courtside_ci
     defaults:
       run:
         working-directory: backend

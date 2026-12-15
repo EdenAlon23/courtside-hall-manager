@@ -1,0 +1,83 @@
+import { useState } from 'react'
+import { Button } from '../components/Button'
+import { CourtFormDialog } from '../components/CourtFormDialog'
+import { useAuth } from '../hooks/useAuth'
+import { useCourts, useDeleteCourt, useSaveCourt } from '../hooks/useCourts'
+import type { Court } from '../models/court'
+import { formatShekels } from '../utils/currency'
+
+export function CourtsPage() {
+  const { user } = useAuth()
+  const isAdmin = user?.role === 'Admin'
+  const { data: courts, isPending, isError } = useCourts(isAdmin)
+  const saveCourt = useSaveCourt()
+  const deleteCourt = useDeleteCourt()
+  const [editing, setEditing] = useState<Court | 'new' | null>(null)
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-extrabold">מגרשים</h1>
+        {isAdmin ? <Button onClick={() => setEditing('new')}>+ מגרש חדש</Button> : null}
+      </div>
+
+      {isPending ? (
+        <ul className="grid gap-4 sm:grid-cols-2" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <li key={i} className="h-28 animate-pulse rounded-2xl bg-slate-200" />
+          ))}
+        </ul>
+      ) : isError ? (
+        <p role="alert" className="text-red-700">לא הצלחנו לטעון את המגרשים.</p>
+      ) : courts.length === 0 ? (
+        <p className="rounded-2xl bg-white p-6 text-center text-slate-600 ring-1 ring-slate-200">עדיין אין מגרשים.</p>
+      ) : (
+        <ul className="grid gap-4 sm:grid-cols-2">
+          {courts.map((court) => (
+            <li key={court.id} className="space-y-2 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+              <div className="flex items-start justify-between gap-2">
+                <h2 className="text-lg font-bold">{court.name}</h2>
+                {!court.isActive ? <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs">לא פעיל</span> : null}
+              </div>
+              {court.description ? <p className="text-sm text-slate-600">{court.description}</p> : null}
+              <p className="text-sm">
+                <span className="font-semibold">{formatShekels(court.hourlyRate)}</span> לשעה
+                {court.peakHourlyRate ? <span className="text-slate-500"> · שעות שיא {formatShekels(court.peakHourlyRate)}</span> : null}
+              </p>
+              {isAdmin ? (
+                <div className="flex gap-2 pt-1">
+                  <Button variant="secondary" className="text-sm" onClick={() => setEditing(court)}>
+                    עריכה
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="text-sm text-red-700"
+                    isLoading={deleteCourt.isPending && deleteCourt.variables === court.id}
+                    onClick={() => deleteCourt.mutate(court.id)}
+                  >
+                    מחיקה
+                  </Button>
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {editing ? (
+        <CourtFormDialog
+          court={editing === 'new' ? null : editing}
+          isSaving={saveCourt.isPending}
+          error={saveCourt.error}
+          onClose={() => {
+            setEditing(null)
+            saveCourt.reset()
+          }}
+          onSave={(request) =>
+            saveCourt.mutate({ id: editing === 'new' ? undefined : editing.id, request }, { onSuccess: () => setEditing(null) })
+          }
+        />
+      ) : null}
+    </div>
+  )
+}

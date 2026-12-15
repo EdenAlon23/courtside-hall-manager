@@ -19,7 +19,9 @@ var app = builder.Build();
 
 app.UseCourtsidePipeline();
 
-app.Run();
+await app.PrepareDatabaseAsync();
+
+await app.RunAsync();
 
 /// <summary>Exposed so WebApplicationFactory can boot the API in integration tests.</summary>
 public partial class Program;

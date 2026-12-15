@@ -1,11 +1,13 @@
+using Courtside.Core.Exceptions;
+
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Courtside.Api.Infrastructure;
 
 /// <summary>
-/// Turns unhandled exceptions into RFC 9457 Problem Details without leaking stack traces.
-/// Domain exceptions (e.g. BookingConflictException → 409) are mapped here as they are added.
+/// Turns exceptions into RFC 9457 Problem Details. Domain exceptions map to 4xx with their message;
+/// anything else is a 500 with a generic title, so stack traces and internals never leak.
 /// </summary>
 internal sealed partial class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
@@ -13,19 +15,39 @@ internal sealed partial class GlobalExceptionHandler(
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
-        LogUnhandled(logger, exception, httpContext.TraceIdentifier);
+        var (status, title) = exception switch
+        {
+            RequestValidationException => (StatusCodes.Status400BadRequest, exception.Message),
+            AuthenticationFailedException => (StatusCodes.Status401Unauthorized, exception.Message),
+            ForbiddenException => (StatusCodes.Status403Forbidden, exception.Message),
+            NotFoundException => (StatusCodes.Status404NotFound, exception.Message),
+            ConflictException => (StatusCodes.Status409Conflict, exception.Message),
+            AccountLockedException => (StatusCodes.Status423Locked, exception.Message),
+            _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred."),
+        };
 
-        httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        if (status == StatusCodes.Status500InternalServerError)
+        {
+            LogUnhandled(logger, exception, httpContext.TraceIdentifier);
+        }
+
+        var problem = new ProblemDetails { Status = status, Title = title };
+        problem.Extensions["traceId"] = httpContext.TraceIdentifier;
+        if (exception is RequestValidationException validation)
+        {
+            problem.Extensions["errors"] = validation.Errors;
+        }
+        if (exception is AccountLockedException locked)
+        {
+            problem.Extensions["lockedUntil"] = locked.Until;
+        }
+
+        httpContext.Response.StatusCode = status;
         return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
             Exception = exception,
-            ProblemDetails = new ProblemDetails
-            {
-                Status = StatusCodes.Status500InternalServerError,
-                Title = "An unexpected error occurred.",
-                Extensions = { ["traceId"] = httpContext.TraceIdentifier },
-            },
+            ProblemDetails = problem,
         });
     }
 

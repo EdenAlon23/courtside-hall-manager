@@ -1,17 +1,36 @@
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { AppShell } from './components/AppShell'
+import { RequireAuth } from './components/RequireAuth'
+import { AuthProvider } from './context/AuthContext'
+import { CourtsPage } from './pages/CourtsPage'
+import { HallSettingsPage } from './pages/HallSettingsPage'
 import { HomePage } from './pages/HomePage'
+import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { RegisterPage } from './pages/RegisterPage'
 
 export function App() {
   return (
     <BrowserRouter>
-      <AppShell>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </AppShell>
+      <AuthProvider>
+        <AppShell>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/courts" element={<CourtsPage />} />
+            <Route
+              path="/admin/settings"
+              element={
+                <RequireAuth roles={['Admin']}>
+                  <HallSettingsPage />
+                </RequireAuth>
+              }
+            />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </AppShell>
+      </AuthProvider>
     </BrowserRouter>
   )
 }
