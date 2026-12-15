@@ -109,7 +109,9 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
             return;
         }
 
-        var courts = await db.Courts.OrderBy(c => c.SortOrder).ToListAsync(ct);
+        // Match the seeded demo courts by name, so courts an admin added later never receive demo bookings.
+        var demoCourtNames = DemoCourts.Select(c => c.Name).ToArray();
+        var courts = await db.Courts.Where(c => demoCourtNames.Contains(c.Name)).OrderBy(c => c.SortOrder).ToListAsync(ct);
         var teams = await db.Teams.OrderBy(t => t.CreatedAt).ThenBy(t => t.Name).ToListAsync(ct);
         var settings = await db.HallSettings.SingleAsync(ct);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, clock.HallTimeZone).DateTime);

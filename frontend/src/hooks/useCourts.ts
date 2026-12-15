@@ -27,3 +27,7 @@ export function useDeleteCourt() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: COURTS_KEY }),
   })
 }
+
+export function useHallSettings() {
+  return useQuery({ queryKey: ['hall-settings'], queryFn: courtService.getSettings, staleTime: 5 * 60_000 })
+}

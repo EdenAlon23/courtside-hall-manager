@@ -1,0 +1,144 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm } from 'react-hook-form'
+import type { Court } from '../models/court'
+import type { BookingAlternative, CreateBookingRequest, IsoDate, TeamSummary } from '../models/booking'
+import { bookingSchema, type BookingForm, type BookingFormInput } from '../schemas/bookingSchemas'
+import { getBookingAlternatives } from '../utils/bookingConflict'
+import { dateOf, formatDuration, minutesBetween, timeOf, toLocalDateTime } from '../utils/hallTime'
+import { Button } from './Button'
+import { FormAlert } from './FormAlert'
+import { FormField } from './FormField'
+import { Modal } from './Modal'
+import { SelectField } from './SelectField'
+
+export interface BookingDraft {
+  courtId: string
+  date: IsoDate
+  startTime: string
+}
+
+interface BookingFormDialogProps {
+  draft: BookingDraft
+  courts: Court[]
+  teams: TeamSummary[]
+  startTimes: string[]
+  durations: number[]
+  isSaving: boolean
+  error: unknown
+  onSubmit: (request: CreateBookingRequest) => void
+  onClose: () => void
+}
+
+/**
+ * Create-booking form. When the server answers 409 it also returns free alternatives;
+ * they are shown as one-tap buttons that fill the form and resubmit (demo scenario step 4).
+ */
+export function BookingFormDialog({
+  draft,
+  courts,
+  teams,
+  startTimes,
+  durations,
+  isSaving,
+  error,
+  onSubmit,
+  onClose,
+}: BookingFormDialogProps) {
+  const { register, handleSubmit, setValue, formState } = useForm<BookingFormInput, unknown, BookingForm>({
+    resolver: zodResolver(bookingSchema),
+    defaultValues: {
+      courtId: draft.courtId,
+      teamId: teams[0]?.id ?? '',
+      date: draft.date,
+      startTime: draft.startTime,
+      durationMinutes: durations.includes(120) ? 120 : (durations[0] ?? 60),
+      notes: '',
+    },
+  })
+
+  const submit = (values: BookingForm) =>
+    onSubmit({
+      courtId: values.courtId,
+      teamId: values.teamId || null,
+      startLocal: toLocalDateTime(values.date, values.startTime),
+      durationMinutes: values.durationMinutes,
+      notes: values.notes.trim() || null,
+    })
+
+  const alternatives = getBookingAlternatives(error)
+
+  const pickAlternative = (alternative: BookingAlternative) => {
+    setValue('courtId', alternative.courtId)
+    setValue('date', dateOf(alternative.startLocal))
+    setValue('startTime', timeOf(alternative.startLocal))
+    setValue('durationMinutes', minutesBetween(timeOf(alternative.startLocal), timeOf(alternative.endLocal)))
+    void handleSubmit(submit)()
+  }
+
+  return (
+    <Modal title="הזמנת מגרש" onClose={onClose}>
+      <form noValidate onSubmit={(e) => void handleSubmit(submit)(e)} className="space-y-4">
+        {alternatives ? (
+          <div role="alert" className="space-y-2 rounded-xl bg-amber-50 p-4 text-sm text-amber-950 ring-1 ring-amber-200">
+            <p className="font-semibold">המגרש תפוס בשעות שנבחרו.</p>
+            {alternatives.length > 0 ? (
+              <>
+                <p>אפשר לבחור חלופה פנויה:</p>
+                <ul className="flex flex-wrap gap-2">
+                  {alternatives.map((alt) => (
+                    <li key={`${alt.courtId}-${alt.startLocal}`}>
+                      <Button variant="secondary" className="min-h-9 px-3 py-1 text-sm" onClick={() => pickAlternative(alt)}>
+                        {alt.courtName} · {timeOf(alt.startLocal)}–{timeOf(alt.endLocal)}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p>אין חלופה פנויה באותו יום. נסו תאריך אחר.</p>
+            )}
+          </div>
+        ) : (
+          <FormAlert error={error} />
+        )}
+
+        <SelectField
+          label="מגרש"
+          options={courts.map((c) => ({ value: c.id, label: c.name }))}
+          error={formState.errors.courtId?.message}
+          {...register('courtId')}
+        />
+        <SelectField
+          label="קבוצה"
+          options={[...teams.map((t) => ({ value: t.id, label: t.name })), { value: '', label: 'הזמנה פרטית (בלי קבוצה)' }]}
+          {...register('teamId')}
+        />
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label="תאריך" type="date" error={formState.errors.date?.message} {...register('date')} />
+          <SelectField
+            label="שעת התחלה"
+            options={startTimes.map((t) => ({ value: t, label: t }))}
+            error={formState.errors.startTime?.message}
+            {...register('startTime')}
+          />
+        </div>
+        <SelectField
+          label="משך"
+          options={durations.map((d) => ({ value: String(d), label: formatDuration(d) }))}
+          error={formState.errors.durationMinutes?.message}
+          {...register('durationMinutes')}
+        />
+        <FormField label="הערות" maxLength={500} error={formState.errors.notes?.message} {...register('notes')} />
+        <p className="text-xs text-slate-500">המחיר מחושב בשרת לפי תעריף המגרש ושעות השיא.</p>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="ghost" onClick={onClose}>
+            ביטול
+          </Button>
+          <Button type="submit" isLoading={isSaving}>
+            הזמנה
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}

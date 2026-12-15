@@ -1,0 +1,145 @@
+/** Mirrors Courtside.Core.Enums.BookingStatus (serialized as a string). */
+export type BookingStatus = 'Pending' | 'Confirmed' | 'Cancelled' | 'Completed'
+
+/** Mirrors Courtside.Core.Enums.PaymentMethod. */
+export type PaymentMethod = 'Cash' | 'Transfer' | 'Bit' | 'Card'
+
+/**
+ * Hall-local wall-clock time without an offset, e.g. "2026-12-08T20:00:00".
+ * The server owns time-zone conversion (BR-09); the UI only displays these strings.
+ */
+export type LocalDateTime = string
+
+/** "YYYY-MM-DD" in the hall's calendar. */
+export type IsoDate = string
+
+/** Mirrors Courtside.Core.Dtos.BookingDto. */
+export interface Booking {
+  id: string
+  courtId: string
+  courtName: string
+  teamId: string | null
+  teamName: string | null
+  teamColor: string | null
+  bookedByUserId: string
+  bookedByName: string
+  seriesId: string | null
+  startUtc: string
+  endUtc: string
+  startLocal: LocalDateTime
+  endLocal: LocalDateTime
+  status: BookingStatus
+  price: number
+  paidAmount: number
+  isLateCancellation: boolean
+  cancellationReason: string | null
+  notes: string | null
+  canEdit: boolean
+  createdAt: string
+}
+
+export interface Payment {
+  id: string
+  bookingId: string
+  amount: number
+  method: PaymentMethod
+  paidAt: string
+  reference: string | null
+}
+
+export interface BookingDetails {
+  booking: Booking
+  payments: Payment[]
+}
+
+export interface CreateBookingRequest {
+  courtId: string
+  teamId: string | null
+  startLocal: LocalDateTime
+  durationMinutes: number
+  notes: string | null
+}
+
+export type DayOfWeek = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'
+
+export interface CreateSeriesRequest {
+  courtId: string
+  teamId: string | null
+  dayOfWeek: DayOfWeek
+  startTime: string
+  durationMinutes: number
+  fromDate: IsoDate
+  toDate: IsoDate
+  notes: string | null
+}
+
+export type SeriesOccurrenceState = 'Available' | 'Conflict' | 'Past'
+
+export interface SeriesResult {
+  seriesId: string | null
+  dryRun: boolean
+  pricePerOccurrence: number
+  occurrences: { date: IsoDate; startLocal: LocalDateTime; endLocal: LocalDateTime; state: SeriesOccurrenceState }[]
+  created: Booking[]
+}
+
+export interface AvailabilitySlot {
+  startLocal: LocalDateTime
+  endLocal: LocalDateTime
+  isAvailable: boolean
+}
+
+export interface CourtAvailability {
+  courtId: string
+  courtName: string
+  slots: AvailabilitySlot[]
+}
+
+export interface Availability {
+  date: IsoDate
+  slotMinutes: number
+  minBookingMinutes: number
+  courts: CourtAvailability[]
+}
+
+/** A free alternative the server suggests when the requested slot is taken. */
+export interface BookingAlternative {
+  courtId: string
+  courtName: string
+  startLocal: LocalDateTime
+  endLocal: LocalDateTime
+}
+
+export interface RecordPaymentRequest {
+  amount: number
+  method: PaymentMethod
+  reference: string | null
+}
+
+export interface OutstandingRow {
+  bookingId: string
+  courtName: string
+  teamName: string | null
+  bookedByName: string
+  startLocal: LocalDateTime
+  status: BookingStatus
+  isLateCancellation: boolean
+  price: number
+  paid: number
+  outstanding: number
+}
+
+export interface OutstandingReport {
+  rows: OutstandingRow[]
+  totalOutstanding: number
+}
+
+/** Mirrors Courtside.Core.Dtos.TeamSummaryDto. */
+export interface TeamSummary {
+  id: string
+  name: string
+  ageGroup: string | null
+  color: string
+  coachUserId: string
+  coachName: string
+}

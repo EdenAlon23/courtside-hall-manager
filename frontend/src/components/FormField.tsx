@@ -3,7 +3,7 @@ import { useId, type InputHTMLAttributes } from 'react'
 interface FormFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string
   error?: string | undefined
-  hint?: string
+  hint?: string | undefined
 }
 
 /** Labeled input with an accessible error message (aria-invalid + aria-describedby). */

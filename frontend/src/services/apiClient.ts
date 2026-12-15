@@ -12,21 +12,26 @@ export class ApiError extends Error {
   readonly status: number
   readonly traceId: string | undefined
   readonly fieldErrors: Record<string, string[]>
+  /** The full Problem Details body, for feature-specific extensions (e.g. booking conflicts and alternatives). */
+  readonly problem: ProblemDetails
 
-  constructor(status: number, message: string, traceId?: string, fieldErrors: Record<string, string[]> = {}) {
+  constructor(status: number, message: string, traceId?: string, fieldErrors: Record<string, string[]> = {}, problem: ProblemDetails = {}) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.traceId = traceId
     this.fieldErrors = fieldErrors
+    this.problem = problem
   }
 }
 
-interface ProblemDetails {
+export interface ProblemDetails {
+  type?: string
   title?: string
   detail?: string
   traceId?: string
   errors?: Record<string, string[]>
+  [extension: string]: unknown
 }
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -83,6 +88,7 @@ async function parse<T>(response: Response): Promise<T> {
       problem.title ?? problem.detail ?? response.statusText,
       problem.traceId,
       problem.errors ?? {},
+      problem,
     )
   }
   if (response.status === 204) return undefined as T

@@ -1,11 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
-import { courtService } from '../services/courtService'
+import { useHallSettings } from '../hooks/useCourts'
 
 const hhmm = (time: string | null) => time?.slice(0, 5) ?? '—'
 
 /** Read-only view for now; editing arrives with the booking rules in S2. */
 export function HallSettingsPage() {
-  const { data, isPending, isError } = useQuery({ queryKey: ['hall-settings'], queryFn: courtService.getSettings })
+  const { data, isPending, isError } = useHallSettings()
 
   if (isPending) return <p role="status">טוען…</p>
   if (isError) return <p role="alert" className="text-red-700">לא הצלחנו לטעון את ההגדרות.</p>
