@@ -1,0 +1,53 @@
+name: Trivy
+
+# Scans the API container image (OS packages + .NET dependencies) on every change to the backend and weekly,
+# so a new CVE in the base image is caught even when our code does not change. Fails on CRITICAL;
+# HIGH and below are reported to the Security tab (Code scanning) without blocking.
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**", ".github/workflows/trivy.yml"]
+  pull_request:
+    paths: ["backend/**", ".github/workflows/trivy.yml"]
+  schedule:
+    - cron: "0 2 * * 0" # Sundays 02:00 UTC (04:00 Israel winter time)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Scan API image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # upload SARIF to Code scanning
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Build image
+        run: docker build -t courtside-api:scan backend
+      # Pinned to the commit of v0.36.0 (published after the March 2026 tag-hijack incident, GHSA-69fq-xp46-6x23).
+      - name: Report all findings (SARIF)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: courtside-api:scan
+          format: sarif
+          output: trivy-results.sarif
+          severity: LOW,MEDIUM,HIGH,CRITICAL
+          ignore-unfixed: true
+      - name: Upload to Code scanning
+        if: always() && github.event_name != 'pull_request'
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: trivy-results.sarif
+          category: trivy
+      - name: Fail on critical vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: courtside-api:scan
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          skip-setup-trivy: true

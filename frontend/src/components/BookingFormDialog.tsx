@@ -4,7 +4,7 @@ import type { Court } from '../models/court'
 import type { BookingAlternative, CreateBookingRequest, IsoDate, TeamSummary } from '../models/booking'
 import { bookingSchema, type BookingForm, type BookingFormInput } from '../schemas/bookingSchemas'
 import { getBookingAlternatives } from '../utils/bookingConflict'
-import { dateOf, formatDuration, minutesBetween, timeOf, toLocalDateTime } from '../utils/hallTime'
+import { dateOf, formatDuration, minutesBetween, timeOf, timeRangeOf, toLocalDateTime } from '../utils/hallTime'
 import { Button } from './Button'
 import { FormAlert } from './FormAlert'
 import { FormField } from './FormField'
@@ -99,7 +99,7 @@ export function BookingFormDialog({
                   {alternatives.map((alt) => (
                     <li key={`${alt.courtId}-${alt.startLocal}`}>
                       <Button variant="secondary" className="min-h-9 px-3 py-1 text-sm" onClick={() => pickAlternative(alt)}>
-                        {alt.courtName} · {timeOf(alt.startLocal)}–{timeOf(alt.endLocal)}
+                        {alt.courtName} · {timeRangeOf(alt.startLocal, alt.endLocal)}
                       </Button>
                     </li>
                   ))}

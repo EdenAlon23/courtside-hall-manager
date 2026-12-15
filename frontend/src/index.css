@@ -8,8 +8,8 @@
  * Components keep semantic intent ("muted text", "card", "warning box") and the theme decides the colors.
  */
 @theme {
-  --font-sans: "Heebo", system-ui, sans-serif;
-  --font-display: "Rubik", "Heebo", system-ui, sans-serif;
+  --font-sans: "Heebo Variable", system-ui, sans-serif;
+  --font-display: "Rubik Variable", "Heebo Variable", system-ui, sans-serif;
 
   --color-night: #04070d;
   --color-surface: #070b14;

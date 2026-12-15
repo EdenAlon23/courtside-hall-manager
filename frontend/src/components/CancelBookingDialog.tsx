@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Booking } from '../models/booking'
-import { formatDayHeading, dateOf, timeOf } from '../utils/hallTime'
+import { dateOf, formatDayHeading, timeRangeOf } from '../utils/hallTime'
 import { Button } from './Button'
 import { FormAlert } from './FormAlert'
 import { FormField } from './FormField'
@@ -30,7 +30,7 @@ export function CancelBookingDialog(props: CancelBookingDialogProps) {
     <Modal title={title} onClose={onClose}>
       <div className="space-y-4">
         <p>
-          {booking.courtName} · {formatDayHeading(dateOf(booking.startLocal))} · {timeOf(booking.startLocal)}–{timeOf(booking.endLocal)}
+          {booking.courtName} · {formatDayHeading(dateOf(booking.startLocal))} · {timeRangeOf(booking.startLocal, booking.endLocal)}
         </p>
         {isLate ? (
           <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950 ring-1 ring-amber-200">

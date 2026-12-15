@@ -1,0 +1,33 @@
+name: OWASP ZAP baseline
+
+# Passive DAST scan of the live demo (frontend and API through the same origin). Baseline mode only spiders
+# and inspects responses; it sends no attack payloads, so it is safe to run against the demo.
+# Findings are filed as (or update) one GitHub issue, per docs/system-spec/03-design-level-spec.md §5.4.
+on:
+  schedule:
+    - cron: "0 2 * * 0" # Sundays 02:00 UTC (04:00 Israel winter time)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  zap:
+    name: Baseline scan of the demo
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write # the action opens/updates a findings issue
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Wake the API (Render free tier sleeps)
+        run: curl --fail --silent --show-error --retry 6 --retry-delay 20 --retry-all-errors --max-time 90 https://courtside-hall-manager.vercel.app/api/v1/health/ready
+      - name: ZAP baseline
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+        with:
+          target: https://courtside-hall-manager.vercel.app
+          rules_file_name: .zap/rules.tsv
+          cmd_options: "-a -j"
+          issue_title: "ZAP baseline findings"
+          fail_action: false
+          allow_issue_writing: true

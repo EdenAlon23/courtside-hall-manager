@@ -391,6 +391,15 @@ Authorization: Bearer <access>
 | **OpenSSF Scorecard** | היגיינת ריפו (Branch protection, Pinned actions) | שבועי | שיפור הדרגתי |
 | **סקירה ידנית** | בדיקת הרשאות ו-IDOR מול רשימת ה-endpoints | לפני כל Milestone ולפני הגשה | |
 
+> **הערות מימוש (S5):**
+> - `trivy.yml`: בונה את תמונת ה-API וסורק אותה בכל שינוי ב-`backend/` ופעם בשבוע (ראשון 04:00). כל הממצאים עולים ללשונית Security כ-SARIF, וה-Job נכשל רק על Critical שיש לו תיקון. ה-Action מוצמד ל-SHA של v0.36.0, גרסה שפורסמה אחרי אירוע חטיפת התגים של מרץ 2026 (GHSA-69fq-xp46-6x23).
+> - `zap-baseline.yml`: סריקה פסיבית של אתר הדמו החי (בלי payloads של התקפה), שבועית וידנית, עם Issue אוטומטי לממצאים. חוקים שהוחרגו נמצאים ב-`.zap/rules.tsv` עם נימוק.
+> - סריקה מקומית לפני ההגשה (`trivy fs` על כל הריפו: תלויות NuGet ו-npm, סודות, Dockerfiles): אפס חולשות ואפס סודות. ממצא אחד תוקן: `frontend/Dockerfile.dev` רץ כ-root ועכשיו רץ כמשתמש `node`.
+> - בדיקה ידנית של עוגיית ה-refresh: `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`.
+> - הגופנים (Heebo ו-Rubik) נארזים עכשיו עם האתר (`@fontsource-variable`) במקום Google Fonts. כך ה-CSP מאפשר גופנים וסגנונות רק מ-`'self'`, ה-IP של המבקר לא נשלח לצד שלישי, ובוטל משאב שחסם את הרינדור.
+> - Lighthouse במובייל על Build של ייצור: ביצועים 91–93, נגישות 100, Best Practices 100, SEO 100. מה ששיפר: גופנים מקומיים, טעינה עצמאית (lazy) לכל דף שמאחורי התחברות, `robots.txt`, ובלי קריאת refresh מיותרת למבקר חדש (דגל `cs_session_hint` ב-localStorage, בלי טוקן ובלי מידע אישי).
+> - `demo-reset.yml` (איפוס לילי של הדמו) נדחה: ה-Seed רץ בעליית ה-API ומשלים רק נתונים חסרים, וזה מספיק לבדיקה.
+
 הגנות ריפו: Branch protection על `main` (PR חובה, CI ירוק, CodeQL ירוק), Actions מוצמדים ל-SHA, `permissions: read-all` כברירת מחדל ב-workflows, קובץ `SECURITY.md` עם דרך לדיווח חולשות.
 
 ---

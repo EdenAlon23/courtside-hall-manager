@@ -1,5 +1,6 @@
 import { useHallSettings } from '../hooks/useCourts'
 import { BallLoader } from '../components/BallLoader'
+import { timeRange } from '../utils/hallTime'
 
 const hhmm = (time: string | null) => time?.slice(0, 5) ?? '—'
 
@@ -17,7 +18,7 @@ export function HallSettingsPage() {
 
   const rows: [string, string][] = [
     ['שם האולם', data.name],
-    ['שעות פעילות', `${hhmm(data.openTime)}–${hhmm(data.closeTime)}`],
+    ['שעות פעילות', timeRange(hhmm(data.openTime), hhmm(data.closeTime))],
     ['יחידת זמן', `${data.slotMinutes} דקות`],
     ['הזמנה מינימלית', `${data.minBookingMinutes} דקות`],
     ['ביטול ללא חיוב עד', `${data.cancellationHours} שעות לפני`],

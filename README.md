@@ -8,7 +8,23 @@ A basketball hall management system: court rentals, team & player management, ca
 [![CodeQL](https://github.com/EdenAlon23/courtside-hall-manager/actions/workflows/codeql.yml/badge.svg)](https://github.com/EdenAlon23/courtside-hall-manager/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-orange.svg)](LICENSE)
 
-> **Status:** 📅 Sprint S2 — hall calendar, one-off and weekly bookings, conflict prevention, payments. Teams, players and messaging arrive in S3.
+> **Status:** ✅ MVP complete (sprints S0–S5): bookings, teams and players, RSVP, messaging, Hebrew AI assistant, security scans.
+>
+> **Try it:** **https://courtside-hall-manager.vercel.app** → "כניסה לדמו" → one-click login as admin, coach or player ([demo accounts](#live-demo)).
+
+<p align="center">
+  <img src="docs/screenshots/ai-booking-flow.gif" width="300" alt="A coach types a Hebrew sentence, gets a priced proposal, confirms it in the booking form and sees the confirmation" />
+</p>
+
+| Home | Calendar (desktop) |
+|---|---|
+| <img src="docs/screenshots/home-desktop.png" alt="Landing page with the court illustration" /> | <img src="docs/screenshots/calendar-desktop.png" alt="Hall calendar with all courts side by side" /> |
+
+| AI booking proposal | AI message draft | Team roster | Player schedule + RSVP |
+|---|---|---|---|
+| <img src="docs/screenshots/ai-proposal-mobile.png" alt="AI proposal card with court, time and price" /> | <img src="docs/screenshots/ai-draft-mobile.png" alt="Message composer with an AI draft in the fields" /> | <img src="docs/screenshots/roster-mobile.png" alt="Roster with call and WhatsApp buttons" /> | <img src="docs/screenshots/player-schedule-mobile.png" alt="Player schedule with going/maybe/not going buttons" /> |
+
+<sub>Screenshots and GIF are from the app running locally with the demo seed (Playwright, 390px phone and 1280px desktop).</sub>
 
 ### What works today
 
@@ -35,6 +51,19 @@ A basketball hall management system: court rentals, team & player management, ca
 
 `backend/tests/Courtside.Services.Tests/Ai/booking-eval-he.json` holds 30 Hebrew booking sentences with the expected fields (relative dates, "שעה וחצי", "בשמונה בערב", missing court, ...). Run it with `dotnet run --project backend/tools/Courtside.AiEval -- rules` or, with a key in `Ai__AnthropicApiKey`, against Claude. **Honest caveat:** the rule-based parser scores 30/30, but it was written against these same sentences, so that number only shows the plumbing works; the meaningful score is the Claude run, which needs the key.
 
+## Quality and security
+
+| Check | Result |
+|---|---|
+| Tests | Backend: 45 unit + 53 integration (real PostgreSQL); frontend: 51 (Vitest + Testing Library). All in CI on every PR. |
+| Lighthouse (mobile, production build) | Performance 91–93 · Accessibility 100 · Best Practices 100 · SEO 100 (home, calendar, login) |
+| CodeQL (C#, TypeScript, Actions) | Every push/PR + weekly |
+| Trivy | API container image on every backend change + weekly; fails on Critical, all findings go to the Security tab |
+| OWASP ZAP baseline | Passive DAST of the live demo, weekly + on demand; findings are filed as a GitHub issue |
+| Dependabot, dependency review, secret scanning | Weekly updates, PRs blocked on High-severity dependencies |
+
+Security design (JWT with rotating HttpOnly `SameSite=Strict` refresh cookie, Argon2id, strict CSP and headers, rate limiting, server-side validation, IDOR checks returning 404, Postgres exclusion constraint against double booking) is described in [spec §5](docs/system-spec/03-design-level-spec.md). Report vulnerabilities via [SECURITY.md](SECURITY.md).
+
 ## System specification
 
 All design documents are in [`docs/system-spec`](docs/system-spec/README.md):
@@ -47,7 +76,7 @@ All design documents are in [`docs/system-spec`](docs/system-spec/README.md):
 | 04 | [PRD](docs/system-spec/04-prd.md) |
 | 05 | [MVP preparation](docs/system-spec/05-mvp-prep.md) |
 
-## Planned stack
+## Stack
 
 | Layer | Technology |
 |---|---|
@@ -81,7 +110,8 @@ cd frontend && npm install && npm run dev                 # http://localhost:517
 backend/    ASP.NET Core 10 — Courtside.Core · .Data · .Services · .Api (+ tests)
 frontend/   React + TypeScript (Vite) — components · pages · services · hooks · models · utils
 docs/       System specification
-.github/    CI, CodeQL, Dependency Review, Dependabot, keep-alive
+.github/    CI, CodeQL, Trivy, ZAP baseline, Dependency Review, Dependabot, keep-alive
+docs/screenshots/  README images (generated with Playwright)
 ```
 
 ## Live demo

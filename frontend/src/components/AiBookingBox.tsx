@@ -4,7 +4,7 @@ import { describeAiError } from '../services/aiService'
 import { useAiQuota, useParseBooking } from '../hooks/useAi'
 import { STATUS_LABELS } from '../utils/bookingLabels'
 import { formatShekels } from '../utils/currency'
-import { dateOf, formatDayHeading, formatDuration, minutesBetween, timeOf } from '../utils/hallTime'
+import { dateOf, formatDayHeading, formatDuration, minutesBetween, timeOf, timeRangeOf } from '../utils/hallTime'
 import type { BookingDraft } from './BookingFormDialog'
 import { Button } from './Button'
 
@@ -103,10 +103,7 @@ function ProposalView({ proposal, onUse }: { proposal: BookingProposal; onUse: (
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
         <Item label="מגרש" value={preview.courtName} />
         <Item label="קבוצה" value={preview.teamName ?? 'פרטית'} />
-        <Item
-          label="מתי"
-          value={`${formatDayHeading(dateOf(preview.startLocal))}, ${timeOf(preview.startLocal)}–${timeOf(preview.endLocal)}`}
-        />
+        <Item label="מתי" value={`${formatDayHeading(dateOf(preview.startLocal))}, ${timeRangeOf(preview.startLocal, preview.endLocal)}`} />
         <Item label="מחיר" value={`${formatShekels(preview.price)} · ${formatDuration(preview.durationMinutes)}`} />
       </dl>
       {preview.initialStatus === 'Pending' ? (
@@ -126,7 +123,7 @@ function ProposalView({ proposal, onUse }: { proposal: BookingProposal; onUse: (
                     className="min-h-9 px-3 py-1 text-sm"
                     onClick={() => onUse(toDraft(alt.courtId, alt.startLocal, alt.endLocal))}
                   >
-                    {alt.courtName} · {timeOf(alt.startLocal)}–{timeOf(alt.endLocal)}
+                    {alt.courtName} · {timeRangeOf(alt.startLocal, alt.endLocal)}
                   </Button>
                 </li>
               ))}

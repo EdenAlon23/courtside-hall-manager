@@ -57,7 +57,7 @@ describe('BookingFormDialog', () => {
     const onSubmit = renderDialog(conflict)
 
     expect(screen.getByText('המגרש תפוס בשעות שנבחרו.')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /מגרש 2 · 20:00–22:00/ }))
+    await userEvent.click(screen.getByRole('button', { name: /מגרש 2 · \u206620:00–22:00/ }))
 
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ courtId: 'c2', startLocal: '2027-01-12T20:00', durationMinutes: 120 }))
   })
