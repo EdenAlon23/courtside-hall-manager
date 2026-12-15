@@ -12,6 +12,7 @@ export const bookingSchema = z.object({
   startTime: time,
   durationMinutes: duration,
   notes: z.string().max(500, 'עד 500 תווים'),
+  createTeamEvent: z.boolean(),
 })
 
 export type BookingFormInput = z.input<typeof bookingSchema>

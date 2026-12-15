@@ -7,10 +7,14 @@ import { CalendarPage } from './pages/CalendarPage'
 import { CourtsPage } from './pages/CourtsPage'
 import { HallSettingsPage } from './pages/HallSettingsPage'
 import { HomePage } from './pages/HomePage'
+import { InboxPage } from './pages/InboxPage'
 import { LoginPage } from './pages/LoginPage'
+import { MySchedulePage } from './pages/MySchedulePage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PaymentsPage } from './pages/PaymentsPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { TeamPage } from './pages/TeamPage'
+import { TeamsPage } from './pages/TeamsPage'
 
 export function App() {
   return (
@@ -35,6 +39,38 @@ export function App() {
               element={
                 <RequireAuth roles={['Admin']}>
                   <PaymentsPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/teams"
+              element={
+                <RequireAuth roles={['Admin', 'Coach']}>
+                  <TeamsPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/teams/:id"
+              element={
+                <RequireAuth roles={['Admin', 'Coach']}>
+                  <TeamPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/schedule"
+              element={
+                <RequireAuth>
+                  <MySchedulePage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/inbox"
+              element={
+                <RequireAuth>
+                  <InboxPage />
                 </RequireAuth>
               }
             />
