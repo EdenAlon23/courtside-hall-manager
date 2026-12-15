@@ -11,13 +11,18 @@ interface NavItem {
   roles?: UserRole[]
   /** Shown only to visitors who are not logged in (the logo already links home). */
   guestOnly?: boolean
+  /** Hidden from the phone bottom bar for logged-in users, to keep it at five items or fewer. */
+  desktopOnlyWhenLoggedIn?: boolean
 }
 
 const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'בית', icon: '🏠', guestOnly: true },
   { to: '/calendar', label: 'יומן', icon: '📅' },
   { to: '/bookings', label: 'הזמנות', icon: '📋', roles: ['Admin', 'Coach'] },
-  { to: '/courts', label: 'מגרשים', icon: '🏀' },
+  { to: '/teams', label: 'קבוצות', icon: '👥', roles: ['Admin', 'Coach'] },
+  { to: '/schedule', label: 'הלו״ז שלי', icon: '🗓️', roles: ['Player'] },
+  { to: '/inbox', label: 'הודעות', icon: '✉️', roles: ['Player'] },
+  { to: '/courts', label: 'מגרשים', icon: '🏀', desktopOnlyWhenLoggedIn: true },
   { to: '/admin/payments', label: 'תשלומים', icon: '💰', roles: ['Admin'] },
   { to: '/admin/settings', label: 'הגדרות', icon: '⚙️', roles: ['Admin'] },
 ]
@@ -25,9 +30,7 @@ const NAV_ITEMS: NavItem[] = [
 /** Mobile-first layout: bottom navigation on phones, inline nav in the header from sm and up. */
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth()
-  const items = NAV_ITEMS.filter(
-    (item) => (!item.guestOnly || !user) && (!item.roles || (user && item.roles.includes(user.role))),
-  )
+  const items = NAV_ITEMS.filter((item) => (!item.guestOnly || !user) && (!item.roles || (user && item.roles.includes(user.role))))
 
   return (
     <div className="flex min-h-dvh flex-col pb-16 sm:pb-0">
@@ -78,21 +81,23 @@ export function AppShell({ children }: { children: ReactNode }) {
       </footer>
 
       <nav aria-label="ניווט תחתון" className="fixed inset-x-0 bottom-0 z-10 flex border-t border-slate-200 bg-white sm:hidden">
-        {items.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.to === '/'}
-            className={({ isActive }) =>
-              `flex min-h-14 flex-1 flex-col items-center justify-center text-xs ${isActive ? 'font-bold text-brand-700' : 'text-slate-600'}`
-            }
-          >
-            <span aria-hidden="true" className="text-lg">
-              {item.icon}
-            </span>
-            {item.label}
-          </NavLink>
-        ))}
+        {items
+          .filter((item) => !user || !item.desktopOnlyWhenLoggedIn)
+          .map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === '/'}
+              className={({ isActive }) =>
+                `flex min-h-14 flex-1 flex-col items-center justify-center text-xs ${isActive ? 'font-bold text-brand-700' : 'text-slate-600'}`
+              }
+            >
+              <span aria-hidden="true" className="text-lg">
+                {item.icon}
+              </span>
+              {item.label}
+            </NavLink>
+          ))}
       </nav>
     </div>
   )

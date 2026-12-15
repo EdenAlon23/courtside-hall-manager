@@ -14,6 +14,12 @@ public sealed class CourtsideDbContext(DbContextOptions<CourtsideDbContext> opti
     public DbSet<RecurringSeries> RecurringSeries => Set<RecurringSeries>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Player> Players => Set<Player>();
+    public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
+    public DbSet<TeamEvent> TeamEvents => Set<TeamEvent>();
+    public DbSet<EventRsvp> EventRsvps => Set<EventRsvp>();
+    public DbSet<Message> Messages => Set<Message>();
+    public DbSet<MessageRecipient> MessageRecipients => Set<MessageRecipient>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

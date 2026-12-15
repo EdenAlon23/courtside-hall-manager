@@ -1,0 +1,110 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type {
+  AddPlayerRequest,
+  RsvpStatus,
+  SendMessageRequest,
+  UpdateMembershipRequest,
+  UpdatePlayerRequest,
+  UpsertTeamEventRequest,
+  UpsertTeamRequest,
+} from '../models/team'
+import { eventService, messageService, teamService } from '../services/teamService'
+
+/**
+ * Query keys are grouped by what a write invalidates:
+ * - ['teams', ...]   team list, details, rosters (player counts change with the roster)
+ * - ['events', ...]  every event list (team tab, "my schedule") and RSVP tables
+ * - ['messages', ...] message history, delivery reports and the inbox
+ */
+const TEAMS = ['teams'] as const
+const EVENTS = ['events'] as const
+const MESSAGES = ['messages'] as const
+
+export const useTeamList = () => useQuery({ queryKey: [...TEAMS, 'details'], queryFn: teamService.list })
+
+export const useTeam = (id: string) => useQuery({ queryKey: [...TEAMS, 'one', id], queryFn: () => teamService.get(id) })
+
+export const useCoaches = (enabled: boolean) =>
+  useQuery({ queryKey: [...TEAMS, 'coaches'], queryFn: teamService.coaches, enabled, staleTime: 5 * 60_000 })
+
+export const useRoster = (teamId: string, enabled = true) =>
+  useQuery({ queryKey: [...TEAMS, 'roster', teamId], queryFn: () => teamService.roster(teamId), enabled })
+
+export const useTeamEvents = (teamId: string, fromUtc: string, toUtc: string) =>
+  useQuery({ queryKey: [...EVENTS, 'team', teamId, fromUtc, toUtc], queryFn: () => eventService.forTeam(teamId, fromUtc, toUtc) })
+
+export const useMyEvents = (fromUtc: string, toUtc: string) =>
+  useQuery({ queryKey: [...EVENTS, 'mine', fromUtc, toUtc], queryFn: () => eventService.mine(fromUtc, toUtc) })
+
+export const useEventRsvps = (eventId: string | null) =>
+  useQuery({ queryKey: [...EVENTS, 'rsvps', eventId], queryFn: () => eventService.rsvps(eventId ?? ''), enabled: eventId !== null })
+
+export const useTeamMessages = (teamId: string) =>
+  useQuery({ queryKey: [...MESSAGES, 'team', teamId], queryFn: () => messageService.list(teamId) })
+
+/** Delivery runs in the background outbox, so the report polls every few seconds until nothing is queued. */
+export const useMessageRecipients = (messageId: string | null) =>
+  useQuery({
+    queryKey: [...MESSAGES, 'recipients', messageId],
+    queryFn: () => messageService.recipients(messageId ?? ''),
+    enabled: messageId !== null,
+    refetchInterval: (query) => (query.state.data?.some((r) => r.status === 'Queued' || r.status === 'Sending') ? 3000 : false),
+  })
+
+export const useInbox = () => useQuery({ queryKey: [...MESSAGES, 'inbox'], queryFn: messageService.inbox, refetchInterval: 60_000 })
+
+function useInvalidating<TVariables, TResult>(
+  roots: readonly (readonly string[])[],
+  mutationFn: (variables: TVariables) => Promise<TResult>,
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn,
+    onSuccess: () => Promise.all(roots.map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
+  })
+}
+
+export const useSaveTeam = () =>
+  useInvalidating([TEAMS, ['bookings']], ({ id, request }: { id: string | null; request: UpsertTeamRequest }) =>
+    id ? teamService.update(id, request) : teamService.create(request),
+  )
+
+export const useAddPlayer = () =>
+  useInvalidating([TEAMS, EVENTS], ({ teamId, request }: { teamId: string; request: AddPlayerRequest }) =>
+    teamService.addPlayer(teamId, request),
+  )
+
+export const useUpdatePlayer = () =>
+  useInvalidating(
+    [TEAMS],
+    ({
+      teamId,
+      playerId,
+      details,
+      membership,
+    }: {
+      teamId: string
+      playerId: string
+      details: UpdatePlayerRequest
+      membership: UpdateMembershipRequest
+    }) => teamService.updatePlayer(teamId, playerId, details).then(() => teamService.updateMembership(teamId, playerId, membership)),
+  )
+
+export const useRemovePlayer = () =>
+  useInvalidating([TEAMS, EVENTS], ({ teamId, playerId }: { teamId: string; playerId: string }) =>
+    teamService.removePlayer(teamId, playerId),
+  )
+
+export const useSaveEvent = () =>
+  useInvalidating([EVENTS], ({ teamId, eventId, request }: { teamId: string; eventId: string | null; request: UpsertTeamEventRequest }) =>
+    eventId ? eventService.update(eventId, request) : eventService.create(teamId, request),
+  )
+
+export const useCancelEvent = () => useInvalidating([EVENTS], (eventId: string) => eventService.cancel(eventId))
+
+export const useRsvp = () =>
+  useInvalidating([EVENTS], ({ eventId, status }: { eventId: string; status: RsvpStatus }) => eventService.rsvp(eventId, status))
+
+export const useSendMessage = () => useInvalidating([MESSAGES], (request: SendMessageRequest) => messageService.send(request))
+
+export const useMarkRead = () => useInvalidating([MESSAGES], (id: string) => messageService.markRead(id))

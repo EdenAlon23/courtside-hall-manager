@@ -1,0 +1,224 @@
+using Courtside.Core.Abstractions;
+using Courtside.Core.Abstractions.Repositories;
+using Courtside.Core.Dtos;
+using Courtside.Core.Entities;
+using Courtside.Core.Exceptions;
+using Courtside.Services.Validation;
+
+using FluentValidation;
+
+namespace Courtside.Services.Teams;
+
+public interface IRosterService
+{
+    Task<IReadOnlyList<RosterEntryDto>> GetRosterAsync(CurrentUser user, Guid teamId, CancellationToken ct);
+    Task<RosterEntryDto> AddPlayerAsync(CurrentUser user, Guid teamId, AddPlayerToTeamRequest request, CancellationToken ct);
+    Task<RosterEntryDto> UpdateMembershipAsync(CurrentUser user, Guid teamId, Guid playerId, UpdateMembershipRequest request, CancellationToken ct);
+    Task RemovePlayerAsync(CurrentUser user, Guid teamId, Guid playerId, CancellationToken ct);
+    Task<RosterEntryDto> UpdatePlayerAsync(CurrentUser user, Guid teamId, Guid playerId, UpdatePlayerRequest request, CancellationToken ct);
+}
+
+/// <summary>
+/// Rosters hold phone numbers of minors and their parents, so only the team's coach and the hall admin can read or change them.
+/// Everyone else gets 404, which does not reveal that the team or player exists.
+/// </summary>
+internal sealed class RosterService(
+    ITeamRepository teams,
+    IPlayerRepository players,
+    IUnitOfWork unitOfWork,
+    IClock clock,
+    IValidator<AddPlayerToTeamRequest> addValidator,
+    IValidator<UpdatePlayerRequest> updateValidator) : IRosterService
+{
+    public async Task<IReadOnlyList<RosterEntryDto>> GetRosterAsync(CurrentUser user, Guid teamId, CancellationToken ct)
+    {
+        await GetManagedTeamAsync(user, teamId, ct);
+        return [.. (await players.GetRosterAsync(teamId, ct)).Select(m => ToDto(m, m.Player!))];
+    }
+
+    public async Task<RosterEntryDto> AddPlayerAsync(CurrentUser user, Guid teamId, AddPlayerToTeamRequest request, CancellationToken ct)
+    {
+        await addValidator.EnsureValidAsync(request, ct);
+        var team = await GetManagedTeamAsync(user, teamId, ct);
+        var now = clock.UtcNow;
+
+        Player player;
+        if (request.PlayerId is { } existingId)
+        {
+            // C5: the same person on several teams is one record. A coach may only link players already on one of their teams.
+            player = await players.GetByIdAsync(existingId, ct) ?? throw new NotFoundException(nameof(Player), existingId);
+            if (!user.IsAdmin && !player.Memberships.Any(m => m.Team?.CoachUserId == user.UserId))
+            {
+                throw new NotFoundException(nameof(Player), existingId);
+            }
+            if (player.Memberships.Any(m => m.TeamId == teamId))
+            {
+                throw new ConflictException("The player is already on this team.");
+            }
+        }
+        else
+        {
+            player = new Player
+            {
+                Id = Guid.CreateVersion7(),
+                FullName = request.FullName!.Trim(),
+                PhoneE164 = PhoneNumbers.NormalizeIsraeli(request.Phone)!,
+                CreatedAt = now,
+            };
+            ApplyContactDetails(player, request.Email, request.BirthDate, request.GuardianName, request.GuardianPhone, request.ConsentMessaging, now);
+            players.Add(player);
+        }
+
+        await EnsureJerseyFreeAsync(teamId, request.JerseyNumber, player.Id, ct);
+        var membership = new TeamMember
+        {
+            TeamId = team.Id,
+            Team = team,
+            PlayerId = player.Id,
+            Player = player,
+            JerseyNumber = request.JerseyNumber,
+            Role = request.Role,
+            JoinedAt = now,
+        };
+        players.AddMembership(membership);
+        await unitOfWork.SaveChangesAsync(ct);
+        return ToDto(membership, player);
+    }
+
+    public async Task<RosterEntryDto> UpdateMembershipAsync(
+        CurrentUser user, Guid teamId, Guid playerId, UpdateMembershipRequest request, CancellationToken ct)
+    {
+        if (request.JerseyNumber is < 0 or > 99 || !Enum.IsDefined(request.Role))
+        {
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["jerseyNumber"] = ["Jersey number must be 0-99."] });
+        }
+        await GetManagedTeamAsync(user, teamId, ct);
+        var membership = await players.GetMembershipAsync(teamId, playerId, ct) ?? throw new NotFoundException(nameof(Player), playerId);
+        await EnsureJerseyFreeAsync(teamId, request.JerseyNumber, playerId, ct);
+
+        membership.JerseyNumber = request.JerseyNumber;
+        membership.Role = request.Role;
+        await unitOfWork.SaveChangesAsync(ct);
+        return await ReloadEntryAsync(teamId, playerId, ct);
+    }
+
+    public async Task RemovePlayerAsync(CurrentUser user, Guid teamId, Guid playerId, CancellationToken ct)
+    {
+        await GetManagedTeamAsync(user, teamId, ct);
+        var membership = await players.GetMembershipAsync(teamId, playerId, ct) ?? throw new NotFoundException(nameof(Player), playerId);
+        // Only the roster link is removed; the player record (and message history) stays for other teams and audits.
+        players.RemoveMembership(membership);
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    public async Task<RosterEntryDto> UpdatePlayerAsync(CurrentUser user, Guid teamId, Guid playerId, UpdatePlayerRequest request, CancellationToken ct)
+    {
+        await updateValidator.EnsureValidAsync(request, ct);
+        await GetManagedTeamAsync(user, teamId, ct);
+        var player = await players.GetByIdAsync(playerId, ct);
+        if (player is null || !player.Memberships.Any(m => m.TeamId == teamId))
+        {
+            throw new NotFoundException(nameof(Player), playerId);
+        }
+
+        var now = clock.UtcNow;
+        player.FullName = request.FullName.Trim();
+        player.PhoneE164 = PhoneNumbers.NormalizeIsraeli(request.Phone)!;
+        ApplyContactDetails(player, request.Email, request.BirthDate, request.GuardianName, request.GuardianPhone, request.ConsentMessaging, now);
+        await unitOfWork.SaveChangesAsync(ct);
+        return await ReloadEntryAsync(teamId, playerId, ct);
+    }
+
+    private async Task<Team> GetManagedTeamAsync(CurrentUser user, Guid teamId, CancellationToken ct)
+    {
+        var team = await teams.GetByIdAsync(teamId, ct);
+        if (team is null || !user.CanManage(team))
+        {
+            throw new NotFoundException(nameof(Team), teamId);
+        }
+        return team;
+    }
+
+    private async Task EnsureJerseyFreeAsync(Guid teamId, short? jersey, Guid playerId, CancellationToken ct)
+    {
+        if (jersey is { } number && await players.JerseyTakenAsync(teamId, number, playerId, ct))
+        {
+            throw new ConflictException("This jersey number is already taken in the team.");
+        }
+    }
+
+    private async Task<RosterEntryDto> ReloadEntryAsync(Guid teamId, Guid playerId, CancellationToken ct)
+    {
+        var entry = (await players.GetRosterAsync(teamId, ct)).Single(m => m.PlayerId == playerId);
+        return ToDto(entry, entry.Player!);
+    }
+
+    private static void ApplyContactDetails(
+        Player player, string? email, DateOnly? birthDate, string? guardianName, string? guardianPhone, bool consent, DateTimeOffset now)
+    {
+        player.Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToLowerInvariant();
+        player.BirthDate = birthDate;
+        player.GuardianName = string.IsNullOrWhiteSpace(guardianName) ? null : guardianName.Trim();
+        player.GuardianPhoneE164 = PhoneNumbers.NormalizeIsraeli(guardianPhone);
+
+        // Record when consent was given (proof under the anti-spam law); withdrawing it clears the timestamp.
+        if (consent && !player.ConsentMessaging)
+        {
+            player.ConsentAt = now;
+        }
+        else if (!consent)
+        {
+            player.ConsentAt = null;
+        }
+        player.ConsentMessaging = consent;
+        player.UpdatedAt = now;
+    }
+
+    private static RosterEntryDto ToDto(TeamMember membership, Player p) =>
+        new(
+            p.Id,
+            p.FullName,
+            p.PhoneE164,
+            p.Email,
+            membership.JerseyNumber,
+            membership.Role,
+            p.ConsentMessaging,
+            p.UserId.HasValue,
+            p.GuardianName,
+            p.GuardianPhoneE164,
+            p.BirthDate,
+            [.. p.Memberships.Where(m => m.TeamId != membership.TeamId && m.Team is not null).Select(m => m.Team!.Name)]);
+}
+
+internal sealed class AddPlayerToTeamRequestValidator : AbstractValidator<AddPlayerToTeamRequest>
+{
+    public AddPlayerToTeamRequestValidator()
+    {
+        When(r => r.PlayerId is null, () =>
+        {
+            RuleFor(r => r.FullName).NotEmpty().MaximumLength(100);
+            RuleFor(r => r.Phone).NotEmpty().Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null).WithMessage("Enter a valid Israeli phone number.");
+            RuleFor(r => r.Email).EmailAddress().MaximumLength(254).When(r => !string.IsNullOrWhiteSpace(r.Email));
+            RuleFor(r => r.GuardianName).MaximumLength(100);
+            RuleFor(r => r.GuardianPhone)
+                .Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null).WithMessage("Enter a valid Israeli phone number.")
+                .When(r => !string.IsNullOrWhiteSpace(r.GuardianPhone));
+        });
+        RuleFor(r => r.JerseyNumber).InclusiveBetween((short)0, (short)99).When(r => r.JerseyNumber.HasValue);
+        RuleFor(r => r.Role).IsInEnum();
+    }
+}
+
+internal sealed class UpdatePlayerRequestValidator : AbstractValidator<UpdatePlayerRequest>
+{
+    public UpdatePlayerRequestValidator()
+    {
+        RuleFor(r => r.FullName).NotEmpty().MaximumLength(100);
+        RuleFor(r => r.Phone).NotEmpty().Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null).WithMessage("Enter a valid Israeli phone number.");
+        RuleFor(r => r.Email).EmailAddress().MaximumLength(254).When(r => !string.IsNullOrWhiteSpace(r.Email));
+        RuleFor(r => r.GuardianName).MaximumLength(100);
+        RuleFor(r => r.GuardianPhone)
+            .Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null).WithMessage("Enter a valid Israeli phone number.")
+            .When(r => !string.IsNullOrWhiteSpace(r.GuardianPhone));
+    }
+}

@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import type { Court } from '../models/court'
 import type { BookingAlternative, CreateBookingRequest, IsoDate, TeamSummary } from '../models/booking'
 import { bookingSchema, type BookingForm, type BookingFormInput } from '../schemas/bookingSchemas'
@@ -44,7 +44,7 @@ export function BookingFormDialog({
   onSubmit,
   onClose,
 }: BookingFormDialogProps) {
-  const { register, handleSubmit, setValue, formState } = useForm<BookingFormInput, unknown, BookingForm>({
+  const { register, handleSubmit, setValue, control, formState } = useForm<BookingFormInput, unknown, BookingForm>({
     resolver: zodResolver(bookingSchema),
     defaultValues: {
       courtId: draft.courtId,
@@ -53,8 +53,10 @@ export function BookingFormDialog({
       startTime: draft.startTime,
       durationMinutes: durations.includes(120) ? 120 : (durations[0] ?? 60),
       notes: '',
+      createTeamEvent: true,
     },
   })
+  const teamId = useWatch({ control, name: 'teamId' })
 
   const submit = (values: BookingForm) =>
     onSubmit({
@@ -63,6 +65,7 @@ export function BookingFormDialog({
       startLocal: toLocalDateTime(values.date, values.startTime),
       durationMinutes: values.durationMinutes,
       notes: values.notes.trim() || null,
+      createTeamEvent: Boolean(values.teamId) && values.createTeamEvent,
     })
 
   const alternatives = getBookingAlternatives(error)
@@ -129,6 +132,15 @@ export function BookingFormDialog({
           {...register('durationMinutes')}
         />
         <FormField label="הערות" maxLength={500} error={formState.errors.notes?.message} {...register('notes')} />
+        {teamId ? (
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5 size-5 accent-brand-600" {...register('createTeamEvent')} />
+            <span>
+              צור אימון לקבוצה
+              <span className="block text-xs text-slate-500">השחקנים יראו את האימון בלו״ז שלהם ויוכלו לאשר הגעה.</span>
+            </span>
+          </label>
+        ) : null}
         <p className="text-xs text-slate-500">המחיר מחושב בשרת לפי תעריף המגרש ושעות השיא.</p>
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="ghost" onClick={onClose}>

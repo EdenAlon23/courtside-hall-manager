@@ -315,7 +315,9 @@ public sealed class BookingEndpointsTests(CourtsideApiFactory factory)
         var teams = await coach.GetFromJsonAsync<List<TeamBody>>(new Uri("/api/v1/teams", UriKind.Relative));
         var bookings = await coach.GetFromJsonAsync<List<BookingBody>>(new Uri("/api/v1/bookings", UriKind.Relative));
 
-        Assert.Equal(2, teams!.Count);
+        // Other tests in the shared database create more teams for this coach, so assert on the seeded ones.
+        Assert.Contains(teams!, t => t.Name == "הפועל נוער (דמו)");
+        Assert.Contains(teams!, t => t.Name == "מכבי בוגרים (דמו)");
         Assert.NotEmpty(bookings!);
     }
 }

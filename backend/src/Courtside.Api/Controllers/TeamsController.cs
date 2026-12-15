@@ -1,0 +1,125 @@
+using Courtside.Api.Infrastructure.Auth;
+using Courtside.Core.Dtos;
+using Courtside.Services.Events;
+using Courtside.Services.Teams;
+
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Courtside.Api.Controllers;
+
+/// <summary>Teams, rosters and team events. Ownership (coach of the team, or admin) is enforced in the services.</summary>
+[ApiController]
+[Route("api/v1/teams")]
+[Authorize]
+public sealed class TeamsController(ITeamService teamService, IRosterService rosterService, IEventService eventService) : ControllerBase
+{
+    /// <summary>Active teams the caller can book for (booking form).</summary>
+    [HttpGet]
+    public Task<IReadOnlyList<TeamSummaryDto>> List(CancellationToken ct) => teamService.ListForAsync(User.ToCurrentUser(), ct);
+
+    /// <summary>Teams page: admin all, coach own, player the teams they play in.</summary>
+    [HttpGet("details")]
+    public Task<IReadOnlyList<TeamDetailsDto>> ListDetails([FromQuery] bool includeInactive = false, CancellationToken ct = default) =>
+        teamService.ListDetailsAsync(User.ToCurrentUser(), includeInactive, ct);
+
+    [HttpGet("{id:guid}")]
+    public Task<TeamDetailsDto> Get(Guid id, CancellationToken ct) => teamService.GetAsync(User.ToCurrentUser(), id, ct);
+
+    [HttpPost]
+    [Authorize(Policy = Policies.CoachOrAdmin)]
+    [ProducesResponseType<TeamDetailsDto>(StatusCodes.Status201Created)]
+    public async Task<ActionResult<TeamDetailsDto>> Create(UpsertTeamRequest request, CancellationToken ct)
+    {
+        var team = await teamService.CreateAsync(User.ToCurrentUser(), request, ct);
+        return CreatedAtAction(nameof(Get), new { id = team.Id }, team);
+    }
+
+    /// <summary>Edit, or deactivate with isActive=false (teams with history are never hard-deleted).</summary>
+    [HttpPut("{id:guid}")]
+    [Authorize(Policy = Policies.CoachOrAdmin)]
+    public Task<TeamDetailsDto> Update(Guid id, UpsertTeamRequest request, CancellationToken ct) =>
+        teamService.UpdateAsync(User.ToCurrentUser(), id, request, ct);
+
+    /// <summary>Users who can coach a team (for the admin's "coach" picker).</summary>
+    [HttpGet("coaches")]
+    [Authorize(Policy = Policies.Admin)]
+    public Task<IReadOnlyList<CoachOptionDto>> Coaches(CancellationToken ct) => teamService.ListCoachesAsync(ct);
+
+    [HttpGet("{id:guid}/players")]
+    [Authorize(Policy = Policies.CoachOrAdmin)]
+    public Task<IReadOnlyList<RosterEntryDto>> Roster(Guid id, CancellationToken ct) => rosterService.GetRosterAsync(User.ToCurrentUser(), id, ct);
+
+    /// <summary>Adds a new player (name + phone) or links an existing one (playerId) to the team.</summary>
+    [HttpPost("{id:guid}/players")]
+    [Authorize(Policy = Policies.CoachOrAdmin)]
+    [ProducesResponseType<RosterEntryDto>(StatusCodes.Status201Created)]
+    public async Task<ActionResult<RosterEntryDto>> AddPlayer(Guid id, AddPlayerToTeamRequest request, CancellationToken ct)
+    {
+        var entry = await rosterService.AddPlayerAsync(User.ToCurrentUser(), id, request, ct);
+        return CreatedAtAction(nameof(Roster), new { id }, entry);
+    }
+
+    [HttpPut("{id:guid}/players/{playerId:guid}")]
+    [Authorize(Policy = Policies.CoachOrAdmin)]
+    public Task<RosterEntryDto> UpdatePlayer(Guid id, Guid playerId, UpdatePlayerRequest request, CancellationToken ct) =>
+        rosterService.UpdatePlayerAsync(User.ToCurrentUser(), id, playerId, request, ct);
+
+    [HttpPatch("{id:guid}/players/{playerId:guid}/membership")]
+    [Authorize(Policy = Policies.CoachOrAdmin)]
+    public Task<RosterEntryDto> UpdateMembership(Guid id, Guid playerId, UpdateMembershipRequest request, CancellationToken ct) =>
+        rosterService.UpdateMembershipAsync(User.ToCurrentUser(), id, playerId, request, ct);
+
+    /// <summary>Removes the player from this team only (the player record stays).</summary>
+    [HttpDelete("{id:guid}/players/{playerId:guid}")]
+    [Authorize(Policy = Policies.CoachOrAdmin)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> RemovePlayer(Guid id, Guid playerId, CancellationToken ct)
+    {
+        await rosterService.RemovePlayerAsync(User.ToCurrentUser(), id, playerId, ct);
+        return NoContent();
+    }
+
+    [HttpGet("{id:guid}/events")]
+    public Task<IReadOnlyList<TeamEventDto>> Events(Guid id, [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, CancellationToken ct) =>
+        eventService.ListForTeamAsync(User.ToCurrentUser(), id, from, to, ct);
+
+    [HttpPost("{id:guid}/events")]
+    [Authorize(Policy = Policies.CoachOrAdmin)]
+    [ProducesResponseType<TeamEventDto>(StatusCodes.Status201Created)]
+    public async Task<ActionResult<TeamEventDto>> CreateEvent(Guid id, UpsertTeamEventRequest request, CancellationToken ct)
+    {
+        var created = await eventService.CreateAsync(User.ToCurrentUser(), id, request, ct);
+        return CreatedAtAction(nameof(Events), new { id }, created);
+    }
+}
+
+[ApiController]
+[Route("api/v1/events")]
+[Authorize]
+public sealed class EventsController(IEventService eventService) : ControllerBase
+{
+    /// <summary>My upcoming events (player: teams I play in, with my RSVP).</summary>
+    [HttpGet("mine")]
+    public Task<IReadOnlyList<TeamEventDto>> Mine([FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, CancellationToken ct) =>
+        eventService.ListMineAsync(User.ToCurrentUser(), from, to, ct);
+
+    [HttpPut("{id:guid}")]
+    [Authorize(Policy = Policies.CoachOrAdmin)]
+    public Task<TeamEventDto> Update(Guid id, UpsertTeamEventRequest request, CancellationToken ct) =>
+        eventService.UpdateAsync(User.ToCurrentUser(), id, request, ct);
+
+    [HttpPost("{id:guid}/cancel")]
+    [Authorize(Policy = Policies.CoachOrAdmin)]
+    public Task<TeamEventDto> Cancel(Guid id, CancellationToken ct) => eventService.CancelAsync(User.ToCurrentUser(), id, ct);
+
+    /// <summary>Going / NotGoing / Maybe. Only rostered players with an app account, until the event starts.</summary>
+    [HttpPut("{id:guid}/rsvp")]
+    public Task<TeamEventDto> Rsvp(Guid id, RsvpRequest request, CancellationToken ct) =>
+        eventService.RsvpAsync(User.ToCurrentUser(), id, request.Status, ct);
+
+    /// <summary>Every roster player with their answer (null = no answer yet).</summary>
+    [HttpGet("{id:guid}/rsvps")]
+    [Authorize(Policy = Policies.CoachOrAdmin)]
+    public Task<IReadOnlyList<EventRsvpRowDto>> Rsvps(Guid id, CancellationToken ct) => eventService.GetRsvpsAsync(User.ToCurrentUser(), id, ct);
+}

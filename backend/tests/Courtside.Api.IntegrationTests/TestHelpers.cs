@@ -32,3 +32,29 @@ internal static class TestHelpers
 
     public static string CookieValue(string setCookie) => setCookie.Split(';')[0];
 }
+
+internal static class StaffHelpers
+{
+    private sealed record PagedUsers(List<TestHelpers.UserBody> Items);
+
+    /// <summary>Registers a fresh user and promotes them to Coach through the admin API (a second coach for ownership tests).</summary>
+    public static async Task<HttpClient> NewCoachAsync(this CourtsideApiFactory factory)
+    {
+        var email = $"coach-{Guid.NewGuid():N}@courtside.test";
+        const string password = "Another!Coach2026";
+        var anonymous = factory.CreateClient();
+        (await anonymous.PostAsJsonAsync("/api/v1/auth/register", new { fullName = "Second Coach", email, password })).EnsureSuccessStatusCode();
+
+        var admin = await factory.LoginAsAsync("Admin");
+        var users = await admin.GetFromJsonAsync<PagedUsers>(new Uri($"/api/v1/users?search={email}", UriKind.Relative));
+        var id = users!.Items.Single().Id;
+        (await admin.PatchAsJsonAsync($"/api/v1/users/{id}/role", new { role = "Coach" })).EnsureSuccessStatusCode();
+
+        var coach = factory.CreateClient();
+        var login = await coach.PostAsJsonAsync("/api/v1/auth/login", new { email, password });
+        login.EnsureSuccessStatusCode();
+        var body = await login.Content.ReadFromJsonAsync<TestHelpers.AuthBody>();
+        coach.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body!.AccessToken);
+        return coach;
+    }
+}

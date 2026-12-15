@@ -1,7 +1,6 @@
 using Courtside.Api.Infrastructure.Auth;
 using Courtside.Core.Dtos;
 using Courtside.Services.Bookings;
-using Courtside.Services.Teams;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -89,14 +88,4 @@ public sealed class ReportsController(IPaymentService paymentService) : Controll
     /// <summary>Bookings whose price is not fully paid (including late cancellations).</summary>
     [HttpGet("outstanding-payments")]
     public Task<OutstandingPaymentsReportDto> OutstandingPayments(CancellationToken ct) => paymentService.GetOutstandingAsync(ct);
-}
-
-[ApiController]
-[Route("api/v1/teams")]
-[Authorize]
-public sealed class TeamsController(ITeamService teamService) : ControllerBase
-{
-    /// <summary>Active teams the caller can book for (admin: all, coach: own).</summary>
-    [HttpGet]
-    public Task<IReadOnlyList<TeamSummaryDto>> List(CancellationToken ct) => teamService.ListForAsync(User.ToCurrentUser(), ct);
 }

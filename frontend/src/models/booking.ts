@@ -58,6 +58,8 @@ export interface CreateBookingRequest {
   startLocal: LocalDateTime
   durationMinutes: number
   notes: string | null
+  /** Also create a "practice" team event players can RSVP to (cancelled together with the booking). */
+  createTeamEvent?: boolean
 }
 
 export type DayOfWeek = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'

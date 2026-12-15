@@ -49,6 +49,7 @@ describe('BookingFormDialog', () => {
       startLocal: '2027-01-12T20:00',
       durationMinutes: 120,
       notes: null,
+      createTeamEvent: false,
     })
   })
 

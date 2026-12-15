@@ -198,6 +198,15 @@ CREATE INDEX "IX_Bookings_Team_Start"  ON "Bookings" ("TeamId","StartUtc");
 > - בדיקת החפיפה בקוד היא רק לנוחות (כדי להחזיר חלופות). מי שמכריע הוא ה-Constraint: שגיאת `23P01` מתורגמת ב-`UnitOfWork` ל-`BookingConflictException`, ושינוי מקביל של אותה שורה (`xmin`) ל-`409` של "השתנה על ידי מישהו אחר".
 > - `GET /bookings/{id}` מחזיר `404` (לא `403`) להזמנה שאינה של המשתמש, כדי לא לאשר שמזהה קיים.
 > - ביטול מאוחר (BR-07) נשאר לחיוב ומופיע בדוח החובות. ביטול של בקשה ממתינה לעולם אינו מאוחר.
+
+> **הערות מימוש (S3):**
+> - טבלאות חדשות: `Players`, `TeamMembers` (מפתח מורכב `TeamId+PlayerId`, מספר חולצה ייחודי בקבוצה עם אינדקס חלקי ו-CHECK 0–99), `TeamEvents`, `EventRsvps`, `Messages`, `MessageRecipients` (ייחודי `MessageId+PlayerId+Channel`, אינדקס `(Status, NextAttemptAt)` ל-Outbox).
+> - טלפונים נשמרים ב-E.164 אחרי נרמול בשרת (`PhoneNumbers.NormalizeIsraeli`); הלקוח מריץ את אותו כלל רק לחוויית משתמש. בדוח משלוח הטלפון ממוסך (`+97250***4567`).
+> - עדכון פרטי שחקן: `PUT /teams/{teamId}/players/{playerId}` (בהקשר של קבוצה, כדי שבדיקת ההרשאה תהיה פשוטה: מאמן הקבוצה או מנהל). שינוי מספר חולצה/תפקיד: `PATCH .../membership`. מאמן אחר מקבל `404`.
+> - Outbox: `POST /messages` מחזיר `202`. ה-`OutboxWorker` (BackgroundService) תופס עד 50 שורות עם `FOR UPDATE SKIP LOCKED` ו-lease של 2 דקות, כך ששני מופעים לא שולחים אותה שורה פעמיים. כישלון מתוזמן מחדש ב-`10s·2^attempts`, ואחרי 5 ניסיונות השורה `Failed`.
+> - BR-06 נאכף בזמן השליחה: בלי הסכמה, שורות SMS/WhatsApp נכתבות כ-`Skipped` עם סיבה ולא נשלחות לעולם. בדמו SMS/WhatsApp/Email עוברים דרך `SimulatedNotificationSender` (סטטוסים אמיתיים, בלי הודעה אמיתית); InApp נמסר מיד לתיבת הדואר של השחקן.
+> - הזמנה עם `createTeamEvent=true` יוצרת אימון מקושר (`TeamEvents.BookingId`), שמבוטל אוטומטית כשההזמנה מבוטלת או נדחית. RSVP אפשרי עד תחילת האירוע.
+> - ייבוא CSV של סגל נדחה לשלב מאוחר יותר (לא נדרש לתרחיש הדמו).
 > - תשלום שגדול מהיתרה נדחה (`400`). רישום תשלום מעדכן גם את ההזמנה, כך ש-`xmin` מונע מצב שבו שני מנהלים רושמים תשלום במקביל ועוברים את היתרה.
 
 **TeamEvents**: `Id, TeamId FK, BookingId FK null, Type (Practice/Game/Other), Title, StartUtc, EndUtc, Location null, CreatedByUserId`. אינדקס `(TeamId, StartUtc)`.
