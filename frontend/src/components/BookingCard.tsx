@@ -18,7 +18,7 @@ export function BookingCard({ booking, isAdmin, onCancel, onApprove, onReject, o
   const isChargeable = booking.status !== 'Cancelled' || booking.isLateCancellation
 
   return (
-    <li className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:flex-row sm:items-center">
+    <li className="flex flex-col gap-3 card rounded-2xl p-4 shadow-sm ring-1 ring-slate-200 sm:flex-row sm:items-center">
       <span
         aria-hidden="true"
         className="hidden h-12 w-1.5 rounded-full sm:block"

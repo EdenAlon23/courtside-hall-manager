@@ -3,6 +3,7 @@ import type { Message } from '../models/team'
 import { CHANNEL_LABELS, DELIVERY_LABELS, DELIVERY_STYLES } from '../utils/teamLabels'
 import { Button } from './Button'
 import { Modal } from './Modal'
+import { BallLoader } from './BallLoader'
 
 /** Delivery report per player and channel. Refreshes on its own while rows are still queued in the outbox. */
 export function RecipientsDialog({ message, onClose }: { message: Message; onClose: () => void }) {
@@ -11,7 +12,7 @@ export function RecipientsDialog({ message, onClose }: { message: Message; onClo
   return (
     <Modal title="סטטוס משלוח" onClose={onClose}>
       <p className="line-clamp-3 rounded-xl bg-slate-50 p-3 text-sm whitespace-pre-line">{message.body}</p>
-      {recipients.isPending ? <p className="text-sm text-slate-600">טוען…</p> : null}
+      {recipients.isPending ? <BallLoader label="טוען…" /> : null}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>

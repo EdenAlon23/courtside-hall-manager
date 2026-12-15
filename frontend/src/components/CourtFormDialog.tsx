@@ -49,7 +49,7 @@ export function CourtFormDialog({ court, isSaving, error, onSave, onClose }: Cou
       ref={dialogRef}
       onClose={onClose}
       aria-labelledby="court-dialog-title"
-      className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-2xl p-0 shadow-xl backdrop:bg-ink/50"
+      className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-2xl bg-white p-0 text-ink shadow-xl ring-1 ring-slate-200 backdrop:bg-night/70 backdrop:backdrop-blur-sm animate-pop"
     >
       <form noValidate onSubmit={(e) => void handleSubmit(submit)(e)} className="space-y-4 p-5">
         <h2 id="court-dialog-title" className="text-lg font-bold">
@@ -59,10 +59,30 @@ export function CourtFormDialog({ court, isSaving, error, onSave, onClose }: Cou
         <FormField label="שם" error={formState.errors.name?.message} {...register('name')} />
         <FormField label="תיאור" error={formState.errors.description?.message} {...register('description')} />
         <div className="grid grid-cols-2 gap-3">
-          <FormField label="תעריף לשעה (₪)" type="number" inputMode="decimal" min={1} error={formState.errors.hourlyRate?.message} {...register('hourlyRate')} />
-          <FormField label="תעריף שיא (₪)" type="number" inputMode="decimal" error={formState.errors.peakHourlyRate?.message} {...register('peakHourlyRate')} />
+          <FormField
+            label="תעריף לשעה (₪)"
+            type="number"
+            inputMode="decimal"
+            min={1}
+            error={formState.errors.hourlyRate?.message}
+            {...register('hourlyRate')}
+          />
+          <FormField
+            label="תעריף שיא (₪)"
+            type="number"
+            inputMode="decimal"
+            error={formState.errors.peakHourlyRate?.message}
+            {...register('peakHourlyRate')}
+          />
         </div>
-        <FormField label="סדר תצוגה" type="number" inputMode="numeric" min={0} error={formState.errors.sortOrder?.message} {...register('sortOrder')} />
+        <FormField
+          label="סדר תצוגה"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          error={formState.errors.sortOrder?.message}
+          {...register('sortOrder')}
+        />
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" className="size-5 accent-brand-600" {...register('isActive')} />
           מגרש פעיל

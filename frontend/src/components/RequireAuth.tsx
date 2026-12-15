@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { useAuth } from '../hooks/useAuth'
 import type { UserRole } from '../models/auth'
+import { BallLoader } from './BallLoader'
 
 interface RequireAuthProps {
   children: ReactNode
@@ -14,13 +15,17 @@ export function RequireAuth({ children, roles }: RequireAuthProps) {
   const location = useLocation()
 
   if (status === 'loading') {
-    return <p role="status" className="text-slate-500">טוען…</p>
+    return <BallLoader label="טוען…" />
   }
   if (!user) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
   if (roles && !roles.includes(user.role)) {
-    return <p role="alert" className="text-red-700">אין לך הרשאה לדף הזה.</p>
+    return (
+      <p role="alert" className="text-red-700">
+        אין לך הרשאה לדף הזה.
+      </p>
+    )
   }
   return <>{children}</>
 }

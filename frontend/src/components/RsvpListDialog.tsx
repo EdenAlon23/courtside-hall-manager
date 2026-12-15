@@ -3,6 +3,7 @@ import type { TeamEvent } from '../models/team'
 import { RSVP_LABELS, RSVP_STYLES } from '../utils/teamLabels'
 import { Button } from './Button'
 import { Modal } from './Modal'
+import { BallLoader } from './BallLoader'
 
 /** Who answered what, with non-responders first so the coach sees who to chase. */
 export function RsvpListDialog({ event, onClose }: { event: TeamEvent; onClose: () => void }) {
@@ -10,7 +11,7 @@ export function RsvpListDialog({ event, onClose }: { event: TeamEvent; onClose: 
 
   return (
     <Modal title={`מי מגיע · ${event.title}`} onClose={onClose}>
-      {rsvps.isPending ? <p className="text-sm text-slate-600">טוען…</p> : null}
+      {rsvps.isPending ? <BallLoader label="טוען…" /> : null}
       {rsvps.isError ? <p className="text-sm text-red-700">לא הצלחנו לטעון את התשובות.</p> : null}
       <ul className="divide-y divide-slate-100">
         {rsvps.data?.map((row) => (

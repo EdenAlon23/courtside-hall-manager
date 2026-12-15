@@ -8,6 +8,7 @@ import { useApproveBooking, useBookingsInRange, useCancelBooking, useRecordPayme
 import { useHallSettings } from '../hooks/useCourts'
 import type { Booking, IsoDate } from '../models/booking'
 import { addDays, dateOf, formatDayHeading, todayInHall, utcRangeAround } from '../utils/hallTime'
+import { BallLoader } from '../components/BallLoader'
 
 type Action = { kind: 'cancel' | 'reject' | 'pay'; booking: Booking }
 
@@ -57,7 +58,7 @@ export function BookingsPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold">{isAdmin ? 'כל ההזמנות' : 'ההזמנות שלי'}</h1>
-        <Link to="/calendar" className="rounded-xl bg-brand-600 px-4 py-2.5 font-semibold text-white hover:bg-brand-700">
+        <Link to="/calendar" className="rounded-xl bg-brand-600 px-4 py-2.5 font-semibold text-snow hover:bg-brand-500">
           הזמנה ביומן
         </Link>
       </div>
@@ -69,7 +70,7 @@ export function BookingsPage() {
             type="button"
             aria-pressed={r.key === rangeKey}
             onClick={() => setRangeKey(r.key)}
-            className={`min-h-11 rounded-full px-4 text-sm font-semibold ${r.key === rangeKey ? 'bg-ink text-white' : 'bg-white ring-1 ring-slate-300'}`}
+            className={`min-h-11 rounded-full px-4 text-sm font-semibold ${r.key === rangeKey ? 'bg-brand-600 text-snow shadow-glow' : 'bg-white ring-1 ring-slate-300'}`}
           >
             {r.label}
           </button>
@@ -90,7 +91,7 @@ export function BookingsPage() {
           האישור נכשל. ייתכן שההזמנה כבר טופלה.
         </p>
       ) : null}
-      {bookings.isPending ? <p role="status">טוען הזמנות…</p> : null}
+      {bookings.isPending ? <BallLoader label="טוען הזמנות…" /> : null}
       {bookings.isError ? (
         <p role="alert" className="text-red-700">
           לא הצלחנו לטעון את ההזמנות.

@@ -15,7 +15,7 @@ const linkClass = 'inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-
 /** One roster row: tap-to-call and WhatsApp links are plain URLs, so they work on any phone without integration. */
 export function PlayerCard({ player, canManage, onEdit, onRemove }: PlayerCardProps) {
   return (
-    <li className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:flex-row sm:items-center">
+    <li className="flex flex-col gap-3 card rounded-2xl p-4 shadow-sm ring-1 ring-slate-200 sm:flex-row sm:items-center">
       <span
         className="grid size-11 shrink-0 place-items-center rounded-full bg-slate-100 font-bold tabular-nums text-slate-700"
         aria-hidden="true"
