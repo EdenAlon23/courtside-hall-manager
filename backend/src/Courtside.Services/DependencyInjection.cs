@@ -1,8 +1,10 @@
 using Courtside.Core.Abstractions;
 using Courtside.Core.Abstractions.Security;
 using Courtside.Services.Auth;
+using Courtside.Services.Bookings;
 using Courtside.Services.Courts;
 using Courtside.Services.Security;
+using Courtside.Services.Teams;
 using Courtside.Services.Time;
 using Courtside.Services.Users;
 
@@ -27,6 +29,10 @@ public static class DependencyInjection
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<ICourtService, CourtService>();
         services.AddScoped<IHallSettingsService, HallSettingsService>();
+        services.AddScoped<ITeamService, TeamService>();
+        services.AddScoped<IBookingService, BookingService>();
+        services.AddScoped<IAvailabilityService, AvailabilityService>();
+        services.AddScoped<IPaymentService, PaymentService>();
         return services;
     }
 }

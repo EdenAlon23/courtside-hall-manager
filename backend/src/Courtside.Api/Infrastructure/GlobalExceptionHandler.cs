@@ -21,7 +21,7 @@ internal sealed partial class GlobalExceptionHandler(
             AuthenticationFailedException => (StatusCodes.Status401Unauthorized, exception.Message),
             ForbiddenException => (StatusCodes.Status403Forbidden, exception.Message),
             NotFoundException => (StatusCodes.Status404NotFound, exception.Message),
-            ConflictException => (StatusCodes.Status409Conflict, exception.Message),
+            ConflictException or BookingConflictException or ConcurrencyConflictException => (StatusCodes.Status409Conflict, exception.Message),
             AccountLockedException => (StatusCodes.Status423Locked, exception.Message),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred."),
         };
@@ -36,6 +36,13 @@ internal sealed partial class GlobalExceptionHandler(
         if (exception is RequestValidationException validation)
         {
             problem.Extensions["errors"] = validation.Errors;
+        }
+        if (exception is BookingConflictException bookingConflict)
+        {
+            // Stable machine-readable type so the client can show "taken" + the suggested alternatives.
+            problem.Type = "https://courtside-hall-manager.vercel.app/problems/booking-conflict";
+            problem.Extensions["conflicts"] = bookingConflict.Conflicts;
+            problem.Extensions["alternatives"] = bookingConflict.Alternatives;
         }
         if (exception is AccountLockedException locked)
         {

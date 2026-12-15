@@ -1,0 +1,461 @@
+using Courtside.Core.Abstractions;
+using Courtside.Core.Abstractions.Repositories;
+using Courtside.Core.Dtos;
+using Courtside.Core.Entities;
+using Courtside.Core.Enums;
+using Courtside.Core.Exceptions;
+using Courtside.Services.Validation;
+
+using FluentValidation;
+
+namespace Courtside.Services.Bookings;
+
+public interface IBookingService
+{
+    Task<IReadOnlyList<BookingDto>> ListAsync(CurrentUser user, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, Guid? courtId, Guid? teamId, CancellationToken ct);
+    Task<BookingDetailsDto> GetAsync(CurrentUser user, Guid id, CancellationToken ct);
+    Task<BookingDto> CreateAsync(CurrentUser user, CreateBookingRequest request, CancellationToken ct);
+    Task<SeriesResultDto> CreateSeriesAsync(CurrentUser user, CreateSeriesRequest request, bool dryRun, CancellationToken ct);
+    Task<BookingDto> UpdateAsync(CurrentUser user, Guid id, UpdateBookingRequest request, CancellationToken ct);
+    Task<BookingDto> CancelAsync(CurrentUser user, Guid id, CancelBookingRequest request, CancellationToken ct);
+    Task<BookingDto> ApproveAsync(CurrentUser user, Guid id, CancellationToken ct);
+    Task<BookingDto> RejectAsync(CurrentUser user, Guid id, CancelBookingRequest request, CancellationToken ct);
+}
+
+internal sealed class BookingService(
+    IBookingRepository bookings,
+    ICourtRepository courts,
+    ITeamRepository teams,
+    IHallSettingsRepository hallSettings,
+    IUnitOfWork unitOfWork,
+    IClock clock,
+    IValidator<CreateBookingRequest> createValidator,
+    IValidator<UpdateBookingRequest> updateValidator,
+    IValidator<CancelBookingRequest> cancelValidator,
+    IValidator<CreateSeriesRequest> seriesValidator) : IBookingService
+{
+    private const int DefaultRangeDays = 7;
+    private const int MaxRangeDays = 62;
+    private const int MaxAlternatives = 3;
+
+    private TimeZoneInfo Tz => clock.HallTimeZone;
+
+    public async Task<IReadOnlyList<BookingDto>> ListAsync(
+        CurrentUser user, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, Guid? courtId, Guid? teamId, CancellationToken ct)
+    {
+        // Players see only the anonymous availability grid until team membership arrives (S3).
+        if (user.Role == UserRole.Player)
+        {
+            return [];
+        }
+
+        var now = clock.UtcNow;
+        var from = fromUtc ?? now.AddDays(-1);
+        var to = toUtc ?? from.AddDays(DefaultRangeDays);
+        if (to <= from || (to - from).TotalDays > MaxRangeDays)
+        {
+            throw new RequestValidationException(new Dictionary<string, string[]>
+            {
+                ["to"] = [$"'to' must be after 'from' and the range can be at most {MaxRangeDays} days."],
+            });
+        }
+
+        var query = new BookingQuery(from, to, courtId, teamId, user.IsAdmin ? null : user.UserId);
+        return [.. (await bookings.ListAsync(query, ct)).Select(b => b.ToDto(user, now, Tz))];
+    }
+
+    public async Task<BookingDetailsDto> GetAsync(CurrentUser user, Guid id, CancellationToken ct)
+    {
+        var booking = await LoadManageableAsync(user, id, ct);
+        return new BookingDetailsDto(
+            booking.ToDto(user, clock.UtcNow, Tz),
+            [.. booking.Payments.OrderBy(p => p.PaidAt).Select(p => p.ToDto())]);
+    }
+
+    public async Task<BookingDto> CreateAsync(CurrentUser user, CreateBookingRequest request, CancellationToken ct)
+    {
+        await createValidator.EnsureValidAsync(request, ct);
+        var settings = await hallSettings.GetAsync(ct);
+        var now = clock.UtcNow;
+        ThrowIfInvalid(BookingRules.ValidateWindow(request.StartLocal, request.DurationMinutes, settings, now, Tz));
+
+        var court = await GetActiveCourtAsync(request.CourtId, ct);
+        var team = request.TeamId is { } teamId ? await GetTeamForAsync(user, teamId, ct) : null;
+        var (startUtc, endUtc) = ToUtcRange(request.StartLocal, request.DurationMinutes);
+
+        await EnsureFreeAsync(court.Id, startUtc, endUtc, null, settings, request.StartLocal, request.DurationMinutes, ct);
+
+        var booking = new Booking
+        {
+            Id = Guid.CreateVersion7(),
+            CourtId = court.Id,
+            Court = court,
+            TeamId = team?.Id,
+            Team = team,
+            BookedByUserId = user.UserId,
+            StartUtc = startUtc,
+            EndUtc = endUtc,
+            Status = InitialStatus(user, settings),
+            Price = BookingRules.CalculatePrice(court, settings, request.StartLocal, request.DurationMinutes),
+            Notes = Clean(request.Notes),
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        bookings.Add(booking);
+        await unitOfWork.SaveChangesAsync(ct);
+        return await ReloadDtoAsync(user, booking.Id, ct);
+    }
+
+    public async Task<SeriesResultDto> CreateSeriesAsync(CurrentUser user, CreateSeriesRequest request, bool dryRun, CancellationToken ct)
+    {
+        await seriesValidator.EnsureValidAsync(request, ct);
+        var settings = await hallSettings.GetAsync(ct);
+        var now = clock.UtcNow;
+        var court = await GetActiveCourtAsync(request.CourtId, ct);
+        var team = request.TeamId is { } teamId ? await GetTeamForAsync(user, teamId, ct) : null;
+
+        var dates = EnumerateDates(request.FromDate, request.ToDate, request.DayOfWeek).ToList();
+        if (dates.Count == 0)
+        {
+            throw new RequestValidationException(new Dictionary<string, string[]>
+            {
+                ["dayOfWeek"] = ["The selected range does not contain this day of the week."],
+            });
+        }
+
+        // Time of day and length are identical for every occurrence, so validate the grid/hours once (without the "past" rule).
+        var firstStart = dates[0].ToDateTime(request.StartTime);
+        ThrowIfInvalid(BookingRules.ValidateWindow(firstStart, request.DurationMinutes, settings, now, Tz, checkPast: false));
+
+        var spanStart = ToUtcRange(firstStart, request.DurationMinutes).StartUtc;
+        var spanEnd = ToUtcRange(dates[^1].ToDateTime(request.StartTime), request.DurationMinutes).EndUtc;
+        var busy = await bookings.GetBusyRangesAsync([court.Id], spanStart, spanEnd, null, ct);
+
+        var occurrences = new List<(SeriesOccurrenceDto Dto, DateTimeOffset StartUtc, DateTimeOffset EndUtc)>();
+        foreach (var date in dates)
+        {
+            var startLocal = date.ToDateTime(request.StartTime);
+            var endLocal = startLocal.AddMinutes(request.DurationMinutes);
+            if (BookingRules.TryToUtc(startLocal, Tz) is not { } startUtc)
+            {
+                continue;
+            }
+            var endUtc = startUtc.AddMinutes(request.DurationMinutes);
+            var state = startUtc <= now
+                ? SeriesOccurrenceState.Past
+                : busy.Any(b => BookingRules.Overlaps(b.StartUtc, b.EndUtc, startUtc, endUtc))
+                    ? SeriesOccurrenceState.Conflict
+                    : SeriesOccurrenceState.Available;
+            occurrences.Add((new SeriesOccurrenceDto(date, startLocal, endLocal, state), startUtc, endUtc));
+        }
+
+        var price = BookingRules.CalculatePrice(court, settings, firstStart, request.DurationMinutes);
+        var occurrenceDtos = occurrences.Select(o => o.Dto).ToList();
+        if (dryRun)
+        {
+            return new SeriesResultDto(null, true, price, occurrenceDtos, []);
+        }
+
+        var available = occurrences.Where(o => o.Dto.State == SeriesOccurrenceState.Available).ToList();
+        if (available.Count == 0)
+        {
+            throw new ConflictException("None of the dates in this series are available.");
+        }
+
+        var series = new RecurringSeries
+        {
+            Id = Guid.CreateVersion7(),
+            CourtId = court.Id,
+            TeamId = team?.Id,
+            DayOfWeek = request.DayOfWeek,
+            LocalStartTime = request.StartTime,
+            DurationMinutes = request.DurationMinutes,
+            FromDate = request.FromDate,
+            ToDate = request.ToDate,
+            CreatedByUserId = user.UserId,
+            CreatedAt = now,
+        };
+        bookings.AddSeries(series);
+
+        var status = InitialStatus(user, settings);
+        var created = new List<Booking>();
+        foreach (var (_, startUtc, endUtc) in available)
+        {
+            var booking = new Booking
+            {
+                Id = Guid.CreateVersion7(),
+                CourtId = court.Id,
+                TeamId = team?.Id,
+                BookedByUserId = user.UserId,
+                SeriesId = series.Id,
+                StartUtc = startUtc,
+                EndUtc = endUtc,
+                Status = status,
+                Price = price,
+                Notes = Clean(request.Notes),
+                CreatedAt = now,
+                UpdatedAt = now,
+            };
+            bookings.Add(booking);
+            created.Add(booking);
+        }
+
+        // One SaveChanges = one transaction: if a concurrent booking grabbed any date, the whole series is rolled back (409).
+        await unitOfWork.SaveChangesAsync(ct);
+
+        var createdDtos = new List<BookingDto>(created.Count);
+        foreach (var booking in created)
+        {
+            createdDtos.Add(await ReloadDtoAsync(user, booking.Id, ct));
+        }
+        return new SeriesResultDto(series.Id, false, price, occurrenceDtos, createdDtos);
+    }
+
+    public async Task<BookingDto> UpdateAsync(CurrentUser user, Guid id, UpdateBookingRequest request, CancellationToken ct)
+    {
+        await updateValidator.EnsureValidAsync(request, ct);
+        var booking = await LoadManageableAsync(user, id, ct);
+        var now = clock.UtcNow;
+        EnsureChangeable(booking, now);
+
+        var settings = await hallSettings.GetAsync(ct);
+        ThrowIfInvalid(BookingRules.ValidateWindow(request.StartLocal, request.DurationMinutes, settings, now, Tz));
+        var court = booking.CourtId == request.CourtId ? booking.Court! : await GetActiveCourtAsync(request.CourtId, ct);
+        if (!court.IsActive)
+        {
+            throw new ConflictException("This court is not active.");
+        }
+
+        var (startUtc, endUtc) = ToUtcRange(request.StartLocal, request.DurationMinutes);
+        await EnsureFreeAsync(court.Id, startUtc, endUtc, booking.Id, settings, request.StartLocal, request.DurationMinutes, ct);
+
+        booking.CourtId = court.Id;
+        booking.Court = court;
+        booking.StartUtc = startUtc;
+        booking.EndUtc = endUtc;
+        booking.Price = BookingRules.CalculatePrice(court, settings, request.StartLocal, request.DurationMinutes);
+        booking.Notes = Clean(request.Notes);
+        booking.UpdatedAt = now;
+        await unitOfWork.SaveChangesAsync(ct);
+        return booking.ToDto(user, now, Tz);
+    }
+
+    public async Task<BookingDto> CancelAsync(CurrentUser user, Guid id, CancelBookingRequest request, CancellationToken ct)
+    {
+        await cancelValidator.EnsureValidAsync(request, ct);
+        var booking = await LoadManageableAsync(user, id, ct);
+        var now = clock.UtcNow;
+        if (!booking.IsActive)
+        {
+            throw new ConflictException("This booking is already cancelled or completed.");
+        }
+        if (booking.StartUtc <= now && !user.IsAdmin)
+        {
+            throw new ConflictException("A booking that has started can only be cancelled by the hall manager.");
+        }
+
+        var settings = await hallSettings.GetAsync(ct);
+        // A pending request was never confirmed, so withdrawing it is never "late".
+        booking.IsLateCancellation = booking.Status == BookingStatus.Confirmed
+            && BookingRules.IsLateCancellation(booking.StartUtc, now, settings.CancellationHours);
+        booking.Status = BookingStatus.Cancelled;
+        booking.CancellationReason = Clean(request.Reason);
+        booking.CancelledAt = now;
+        booking.UpdatedAt = now;
+        await unitOfWork.SaveChangesAsync(ct);
+        return booking.ToDto(user, now, Tz);
+    }
+
+    public async Task<BookingDto> ApproveAsync(CurrentUser user, Guid id, CancellationToken ct)
+    {
+        var booking = await LoadPendingForAdminAsync(user, id, ct);
+        var now = clock.UtcNow;
+        booking.Status = BookingStatus.Confirmed;
+        booking.UpdatedAt = now;
+        await unitOfWork.SaveChangesAsync(ct);
+        return booking.ToDto(user, now, Tz);
+    }
+
+    public async Task<BookingDto> RejectAsync(CurrentUser user, Guid id, CancelBookingRequest request, CancellationToken ct)
+    {
+        await cancelValidator.EnsureValidAsync(request, ct);
+        var booking = await LoadPendingForAdminAsync(user, id, ct);
+        var now = clock.UtcNow;
+        booking.Status = BookingStatus.Cancelled;
+        booking.CancellationReason = Clean(request.Reason);
+        booking.CancelledAt = now;
+        booking.UpdatedAt = now;
+        await unitOfWork.SaveChangesAsync(ct);
+        return booking.ToDto(user, now, Tz);
+    }
+
+    private async Task<Booking> LoadPendingForAdminAsync(CurrentUser user, Guid id, CancellationToken ct)
+    {
+        if (!user.IsAdmin)
+        {
+            throw new ForbiddenException();
+        }
+        var booking = await bookings.GetByIdAsync(id, ct) ?? throw new NotFoundException(nameof(Booking), id);
+        if (booking.Status != BookingStatus.Pending)
+        {
+            throw new ConflictException("Only pending bookings can be approved or rejected.");
+        }
+        return booking;
+    }
+
+    /// <summary>
+    /// Returns 404 (not 403) for bookings the caller may not see, so the endpoint does not confirm which ids exist.
+    /// </summary>
+    private async Task<Booking> LoadManageableAsync(CurrentUser user, Guid id, CancellationToken ct)
+    {
+        var booking = await bookings.GetByIdAsync(id, ct);
+        if (booking is null || !BookingMappings.CanManage(booking, user))
+        {
+            throw new NotFoundException(nameof(Booking), id);
+        }
+        return booking;
+    }
+
+    private static void EnsureChangeable(Booking booking, DateTimeOffset now)
+    {
+        if (!booking.IsActive)
+        {
+            throw new ConflictException("Cancelled or completed bookings cannot be changed.");
+        }
+        if (booking.StartUtc <= now)
+        {
+            throw new ConflictException("A booking that has started cannot be moved.");
+        }
+    }
+
+    private async Task<Court> GetActiveCourtAsync(Guid courtId, CancellationToken ct)
+    {
+        var court = await courts.GetByIdAsync(courtId, ct);
+        if (court is null || !court.IsActive)
+        {
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["courtId"] = ["Court not found or inactive."] });
+        }
+        return court;
+    }
+
+    /// <summary>BR-05: a coach may book only for teams they coach; admins for any active team.</summary>
+    private async Task<Team> GetTeamForAsync(CurrentUser user, Guid teamId, CancellationToken ct)
+    {
+        var team = await teams.GetByIdAsync(teamId, ct);
+        if (team is null || !team.IsActive || (!user.IsAdmin && team.CoachUserId != user.UserId))
+        {
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["teamId"] = ["Team not found or not yours."] });
+        }
+        return team;
+    }
+
+    /// <summary>
+    /// Friendly pre-check that returns the clashing ranges and concrete alternatives. It is not the guarantee:
+    /// two requests can both pass it, and then the exclusion constraint rejects the second one on insert.
+    /// </summary>
+    private async Task EnsureFreeAsync(
+        Guid courtId, DateTimeOffset startUtc, DateTimeOffset endUtc, Guid? excludeBookingId,
+        HallSettings settings, DateTime startLocal, int durationMinutes, CancellationToken ct)
+    {
+        var clashes = await bookings.GetBusyRangesAsync([courtId], startUtc, endUtc, excludeBookingId, ct);
+        if (clashes.Count == 0)
+        {
+            return;
+        }
+
+        var alternatives = await FindAlternativesAsync(courtId, startLocal, durationMinutes, excludeBookingId, settings, ct);
+        throw new BookingConflictException(clashes, alternatives);
+    }
+
+    /// <summary>Same time on another court first (keeps the team's schedule), then the nearest free start on the same court that day.</summary>
+    private async Task<IReadOnlyList<BookingAlternativeDto>> FindAlternativesAsync(
+        Guid courtId, DateTime startLocal, int durationMinutes, Guid? excludeBookingId, HallSettings settings, CancellationToken ct)
+    {
+        var activeCourts = await courts.ListAsync(includeInactive: false, ct);
+        var day = DateOnly.FromDateTime(startLocal);
+        var (dayStartUtc, _) = ToUtcRange(day.ToDateTime(settings.OpenTime), 0);
+        var (_, dayEndUtc) = ToUtcRange(day.ToDateTime(settings.CloseTime), 0);
+        var busy = await bookings.GetBusyRangesAsync([.. activeCourts.Select(c => c.Id)], dayStartUtc, dayEndUtc, excludeBookingId, ct);
+        var now = clock.UtcNow;
+
+        bool IsFree(Guid court, DateTime candidateLocal)
+        {
+            if (BookingRules.ValidateWindow(candidateLocal, durationMinutes, settings, now, Tz).Count > 0)
+            {
+                return false;
+            }
+            var (s, e) = ToUtcRange(candidateLocal, durationMinutes);
+            return !busy.Any(b => b.CourtId == court && BookingRules.Overlaps(b.StartUtc, b.EndUtc, s, e));
+        }
+
+        var result = new List<BookingAlternativeDto>();
+        foreach (var other in activeCourts.Where(c => c.Id != courtId && IsFree(c.Id, startLocal)))
+        {
+            result.Add(new BookingAlternativeDto(other.Id, other.Name, startLocal, startLocal.AddMinutes(durationMinutes)));
+            if (result.Count >= MaxAlternatives - 1)
+            {
+                break;
+            }
+        }
+
+        var sameCourt = activeCourts.FirstOrDefault(c => c.Id == courtId);
+        if (sameCourt is not null)
+        {
+            // Walk outward from the requested start: +1 slot, -1 slot, +2, -2 ... so the nearest free time wins.
+            var maxSteps = (int)((settings.CloseTime - settings.OpenTime).TotalMinutes / settings.SlotMinutes);
+            for (var step = 1; step <= maxSteps && result.Count < MaxAlternatives; step++)
+            {
+                foreach (var candidate in new[] { startLocal.AddMinutes(step * settings.SlotMinutes), startLocal.AddMinutes(-step * settings.SlotMinutes) })
+                {
+                    if (result.Count < MaxAlternatives && DateOnly.FromDateTime(candidate) == day && IsFree(courtId, candidate))
+                    {
+                        result.Add(new BookingAlternativeDto(courtId, sameCourt.Name, candidate, candidate.AddMinutes(durationMinutes)));
+                        break;
+                    }
+                }
+                if (result.Any(r => r.CourtId == courtId))
+                {
+                    break;
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private async Task<BookingDto> ReloadDtoAsync(CurrentUser user, Guid id, CancellationToken ct)
+    {
+        var booking = await bookings.GetByIdAsync(id, ct) ?? throw new NotFoundException(nameof(Booking), id);
+        return booking.ToDto(user, clock.UtcNow, Tz);
+    }
+
+    private (DateTimeOffset StartUtc, DateTimeOffset EndUtc) ToUtcRange(DateTime startLocal, int durationMinutes)
+    {
+        var startUtc = BookingRules.TryToUtc(startLocal, Tz)
+            ?? throw new RequestValidationException(new Dictionary<string, string[]> { ["startLocal"] = ["This local time does not exist."] });
+        var endUtc = BookingRules.TryToUtc(startLocal.AddMinutes(durationMinutes), Tz) ?? startUtc.AddMinutes(durationMinutes);
+        return (startUtc, endUtc);
+    }
+
+    private static BookingStatus InitialStatus(CurrentUser user, HallSettings settings) =>
+        settings.RequiresApproval && !user.IsAdmin ? BookingStatus.Pending : BookingStatus.Confirmed;
+
+    private static IEnumerable<DateOnly> EnumerateDates(DateOnly from, DateOnly to, DayOfWeek dayOfWeek)
+    {
+        var first = from.AddDays(((int)dayOfWeek - (int)from.DayOfWeek + 7) % 7);
+        for (var date = first; date <= to; date = date.AddDays(7))
+        {
+            yield return date;
+        }
+    }
+
+    private static void ThrowIfInvalid(Dictionary<string, string[]> errors)
+    {
+        if (errors.Count > 0)
+        {
+            throw new RequestValidationException(errors);
+        }
+    }
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}

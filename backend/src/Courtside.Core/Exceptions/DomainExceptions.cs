@@ -24,3 +24,20 @@ public sealed class RequestValidationException(IReadOnlyDictionary<string, strin
 {
     public IReadOnlyDictionary<string, string[]> Errors { get; } = errors;
 }
+
+/// <summary>
+/// The requested time overlaps an active booking (BR-01). Raised both by the friendly pre-check and when the
+/// database exclusion constraint rejects a concurrent insert, so clients always get the same 409 shape.
+/// </summary>
+public sealed class BookingConflictException(
+    IReadOnlyList<Dtos.BusyRangeDto> conflicts,
+    IReadOnlyList<Dtos.BookingAlternativeDto> alternatives)
+    : DomainException("The court is already booked at the selected time.")
+{
+    public IReadOnlyList<Dtos.BusyRangeDto> Conflicts { get; } = conflicts;
+    public IReadOnlyList<Dtos.BookingAlternativeDto> Alternatives { get; } = alternatives;
+}
+
+/// <summary>Someone else changed the row since it was read (optimistic concurrency on xmin).</summary>
+public sealed class ConcurrencyConflictException()
+    : DomainException("The booking was changed by someone else. Reload and try again.");

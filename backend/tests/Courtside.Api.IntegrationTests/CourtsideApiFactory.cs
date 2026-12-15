@@ -38,6 +38,7 @@ public sealed class CourtsideApiFactory : WebApplicationFactory<Program>, IAsync
         builder.UseSetting("Cors:AllowedOrigins:0", AllowedOrigin);
         // Every test client shares one IP; the production limit (10/min) is covered by its own config default.
         builder.UseSetting("RateLimiting:AuthPermitPerMinute", "1000");
+        builder.UseSetting("RateLimiting:GlobalPermitPerMinute", "100000");
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
