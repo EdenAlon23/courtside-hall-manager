@@ -84,23 +84,25 @@ internal sealed class BookingService(
         ThrowIfInvalid(BookingRules.ValidateWindow(request.StartLocal, request.DurationMinutes, settings, now, Tz));
 
         var court = await GetActiveCourtAsync(request.CourtId, ct);
+        EnsureAreaAllowed(court, request.Area);
         var team = request.TeamId is { } teamId ? await GetTeamForAsync(user, teamId, ct) : null;
         var (startUtc, endUtc) = ToUtcRange(request.StartLocal, request.DurationMinutes);
 
-        await EnsureFreeAsync(court.Id, startUtc, endUtc, null, settings, request.StartLocal, request.DurationMinutes, ct);
+        await EnsureFreeAsync(court.Id, request.Area, startUtc, endUtc, null, settings, request.StartLocal, request.DurationMinutes, ct);
 
         var booking = new Booking
         {
             Id = Guid.CreateVersion7(),
             CourtId = court.Id,
             Court = court,
+            Area = request.Area,
             TeamId = team?.Id,
             Team = team,
             BookedByUserId = user.UserId,
             StartUtc = startUtc,
             EndUtc = endUtc,
             Status = InitialStatus(user, settings),
-            Price = BookingRules.CalculatePrice(court, settings, request.StartLocal, request.DurationMinutes),
+            Price = BookingRules.CalculatePrice(court, settings, request.StartLocal, request.DurationMinutes, request.Area),
             Notes = Clean(request.Notes),
             CreatedAt = now,
             UpdatedAt = now,
@@ -136,23 +138,25 @@ internal sealed class BookingService(
         ThrowIfInvalid(BookingRules.ValidateWindow(request.StartLocal, request.DurationMinutes, settings, clock.UtcNow, Tz));
 
         var court = await GetActiveCourtAsync(request.CourtId, ct);
+        EnsureAreaAllowed(court, request.Area);
         var team = request.TeamId is { } teamId ? await GetTeamForAsync(user, teamId, ct) : null;
         var (startUtc, endUtc) = ToUtcRange(request.StartLocal, request.DurationMinutes);
 
-        var clashes = await bookings.GetBusyRangesAsync([court.Id], startUtc, endUtc, null, ct);
+        var clashes = await GetClashesAsync(court.Id, request.Area, startUtc, endUtc, null, ct);
         var alternatives = clashes.Count == 0
             ? []
-            : await FindAlternativesAsync(court.Id, request.StartLocal, request.DurationMinutes, null, settings, ct);
+            : await FindAlternativesAsync(court.Id, request.Area, request.StartLocal, request.DurationMinutes, null, settings, ct);
 
         return new BookingPreviewDto(
             court.Id,
             court.Name,
+            request.Area,
             team?.Id,
             team?.Name,
             request.StartLocal,
             request.StartLocal.AddMinutes(request.DurationMinutes),
             request.DurationMinutes,
-            BookingRules.CalculatePrice(court, settings, request.StartLocal, request.DurationMinutes),
+            BookingRules.CalculatePrice(court, settings, request.StartLocal, request.DurationMinutes, request.Area),
             InitialStatus(user, settings),
             clashes.Count == 0,
             alternatives);
@@ -164,6 +168,7 @@ internal sealed class BookingService(
         var settings = await hallSettings.GetAsync(ct);
         var now = clock.UtcNow;
         var court = await GetActiveCourtAsync(request.CourtId, ct);
+        EnsureAreaAllowed(court, request.Area);
         var team = request.TeamId is { } teamId ? await GetTeamForAsync(user, teamId, ct) : null;
 
         var dates = EnumerateDates(request.FromDate, request.ToDate, request.DayOfWeek).ToList();
@@ -195,13 +200,13 @@ internal sealed class BookingService(
             var endUtc = startUtc.AddMinutes(request.DurationMinutes);
             var state = startUtc <= now
                 ? SeriesOccurrenceState.Past
-                : busy.Any(b => BookingRules.Overlaps(b.StartUtc, b.EndUtc, startUtc, endUtc))
+                : busy.Any(b => BookingRules.Clashes(b, court.Id, request.Area, startUtc, endUtc))
                     ? SeriesOccurrenceState.Conflict
                     : SeriesOccurrenceState.Available;
             occurrences.Add((new SeriesOccurrenceDto(date, startLocal, endLocal, state), startUtc, endUtc));
         }
 
-        var price = BookingRules.CalculatePrice(court, settings, firstStart, request.DurationMinutes);
+        var price = BookingRules.CalculatePrice(court, settings, firstStart, request.DurationMinutes, request.Area);
         var occurrenceDtos = occurrences.Select(o => o.Dto).ToList();
         if (dryRun)
         {
@@ -222,6 +227,7 @@ internal sealed class BookingService(
             DayOfWeek = request.DayOfWeek,
             LocalStartTime = request.StartTime,
             DurationMinutes = request.DurationMinutes,
+            Area = request.Area,
             FromDate = request.FromDate,
             ToDate = request.ToDate,
             CreatedByUserId = user.UserId,
@@ -237,6 +243,7 @@ internal sealed class BookingService(
             {
                 Id = Guid.CreateVersion7(),
                 CourtId = court.Id,
+                Area = request.Area,
                 TeamId = team?.Id,
                 BookedByUserId = user.UserId,
                 SeriesId = series.Id,
@@ -277,15 +284,17 @@ internal sealed class BookingService(
         {
             throw new ConflictException("This court is not active.");
         }
+        EnsureAreaAllowed(court, request.Area);
 
         var (startUtc, endUtc) = ToUtcRange(request.StartLocal, request.DurationMinutes);
-        await EnsureFreeAsync(court.Id, startUtc, endUtc, booking.Id, settings, request.StartLocal, request.DurationMinutes, ct);
+        await EnsureFreeAsync(court.Id, request.Area, startUtc, endUtc, booking.Id, settings, request.StartLocal, request.DurationMinutes, ct);
 
         booking.CourtId = court.Id;
         booking.Court = court;
+        booking.Area = request.Area;
         booking.StartUtc = startUtc;
         booking.EndUtc = endUtc;
-        booking.Price = BookingRules.CalculatePrice(court, settings, request.StartLocal, request.DurationMinutes);
+        booking.Price = BookingRules.CalculatePrice(court, settings, request.StartLocal, request.DurationMinutes, request.Area);
         booking.Notes = Clean(request.Notes);
         booking.UpdatedAt = now;
         await unitOfWork.SaveChangesAsync(ct);
@@ -412,27 +421,47 @@ internal sealed class BookingService(
         return team;
     }
 
+    /// <summary>A half can be booked only on a court that can be split (a half court is booked whole).</summary>
+    private static void EnsureAreaAllowed(Court court, CourtArea area)
+    {
+        if (area.IsHalf() && !court.AllowsHalfBooking)
+        {
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["area"] = ["This court can only be booked as a whole."] });
+        }
+    }
+
+    /// <summary>Busy ranges on the court that collide with the requested area (a half does not collide with the other half).</summary>
+    private async Task<IReadOnlyList<BusyRangeDto>> GetClashesAsync(
+        Guid courtId, CourtArea area, DateTimeOffset startUtc, DateTimeOffset endUtc, Guid? excludeBookingId, CancellationToken ct)
+    {
+        var busy = await bookings.GetBusyRangesAsync([courtId], startUtc, endUtc, excludeBookingId, ct);
+        return [.. busy.Where(b => BookingRules.Clashes(b, courtId, area, startUtc, endUtc))];
+    }
+
     /// <summary>
     /// Friendly pre-check that returns the clashing ranges and concrete alternatives. It is not the guarantee:
     /// two requests can both pass it, and then the exclusion constraint rejects the second one on insert.
     /// </summary>
     private async Task EnsureFreeAsync(
-        Guid courtId, DateTimeOffset startUtc, DateTimeOffset endUtc, Guid? excludeBookingId,
+        Guid courtId, CourtArea area, DateTimeOffset startUtc, DateTimeOffset endUtc, Guid? excludeBookingId,
         HallSettings settings, DateTime startLocal, int durationMinutes, CancellationToken ct)
     {
-        var clashes = await bookings.GetBusyRangesAsync([courtId], startUtc, endUtc, excludeBookingId, ct);
+        var clashes = await GetClashesAsync(courtId, area, startUtc, endUtc, excludeBookingId, ct);
         if (clashes.Count == 0)
         {
             return;
         }
 
-        var alternatives = await FindAlternativesAsync(courtId, startLocal, durationMinutes, excludeBookingId, settings, ct);
+        var alternatives = await FindAlternativesAsync(courtId, area, startLocal, durationMinutes, excludeBookingId, settings, ct);
         throw new BookingConflictException(clashes, alternatives);
     }
 
-    /// <summary>Same time on another court first (keeps the team's schedule), then the nearest free start on the same court that day.</summary>
+    /// <summary>
+    /// Alternatives in order of "least change for the team": the other half of the same court at the same time (for a half),
+    /// then the same time on another court, then the nearest free start on the same court that day.
+    /// </summary>
     private async Task<IReadOnlyList<BookingAlternativeDto>> FindAlternativesAsync(
-        Guid courtId, DateTime startLocal, int durationMinutes, Guid? excludeBookingId, HallSettings settings, CancellationToken ct)
+        Guid courtId, CourtArea area, DateTime startLocal, int durationMinutes, Guid? excludeBookingId, HallSettings settings, CancellationToken ct)
     {
         var activeCourts = await courts.ListAsync(includeInactive: false, ct);
         var day = DateOnly.FromDateTime(startLocal);
@@ -441,27 +470,41 @@ internal sealed class BookingService(
         var busy = await bookings.GetBusyRangesAsync([.. activeCourts.Select(c => c.Id)], dayStartUtc, dayEndUtc, excludeBookingId, ct);
         var now = clock.UtcNow;
 
-        bool IsFree(Guid court, DateTime candidateLocal)
+        bool IsFree(Guid court, CourtArea candidateArea, DateTime candidateLocal)
         {
             if (BookingRules.ValidateWindow(candidateLocal, durationMinutes, settings, now, Tz).Count > 0)
             {
                 return false;
             }
             var (s, e) = ToUtcRange(candidateLocal, durationMinutes);
-            return !busy.Any(b => b.CourtId == court && BookingRules.Overlaps(b.StartUtc, b.EndUtc, s, e));
+            return !busy.Any(b => BookingRules.Clashes(b, court, candidateArea, s, e));
         }
 
         var result = new List<BookingAlternativeDto>();
-        foreach (var other in activeCourts.Where(c => c.Id != courtId && IsFree(c.Id, startLocal)))
+        var sameCourt = activeCourts.FirstOrDefault(c => c.Id == courtId);
+        void Offer(Court court, CourtArea offeredArea, DateTime offeredStart) =>
+            result.Add(new BookingAlternativeDto(court.Id, court.Name, offeredStart, offeredStart.AddMinutes(durationMinutes), offeredArea));
+
+        if (sameCourt is not null && area.IsHalf() && IsFree(courtId, area.Other(), startLocal))
         {
-            result.Add(new BookingAlternativeDto(other.Id, other.Name, startLocal, startLocal.AddMinutes(durationMinutes)));
+            Offer(sameCourt, area.Other(), startLocal);
+        }
+
+        foreach (var other in activeCourts.Where(c => c.Id != courtId))
+        {
             if (result.Count >= MaxAlternatives - 1)
             {
                 break;
             }
+            // A half request may move to a half (or, on a court that cannot be split, the whole small court) elsewhere.
+            var candidates = area.IsHalf() && other.AllowsHalfBooking ? new[] { CourtArea.HalfA, CourtArea.HalfB } : [area.IsHalf() ? CourtArea.Full : area];
+            var free = candidates.Where(a => IsFree(other.Id, a, startLocal)).Cast<CourtArea?>().FirstOrDefault();
+            if (free is { } freeArea)
+            {
+                Offer(other, freeArea, startLocal);
+            }
         }
 
-        var sameCourt = activeCourts.FirstOrDefault(c => c.Id == courtId);
         if (sameCourt is not null)
         {
             // Walk outward from the requested start: +1 slot, -1 slot, +2, -2 ... so the nearest free time wins.
@@ -470,13 +513,13 @@ internal sealed class BookingService(
             {
                 foreach (var candidate in new[] { startLocal.AddMinutes(step * settings.SlotMinutes), startLocal.AddMinutes(-step * settings.SlotMinutes) })
                 {
-                    if (result.Count < MaxAlternatives && DateOnly.FromDateTime(candidate) == day && IsFree(courtId, candidate))
+                    if (result.Count < MaxAlternatives && DateOnly.FromDateTime(candidate) == day && IsFree(courtId, area, candidate))
                     {
-                        result.Add(new BookingAlternativeDto(courtId, sameCourt.Name, candidate, candidate.AddMinutes(durationMinutes)));
+                        Offer(sameCourt, area, candidate);
                         break;
                     }
                 }
-                if (result.Any(r => r.CourtId == courtId))
+                if (result.Any(r => r.CourtId == courtId && r.StartLocal != startLocal))
                 {
                     break;
                 }

@@ -7,9 +7,9 @@ namespace Courtside.Core.Dtos;
 /// the server owns the conversion to UTC (BR-09). Responses carry both, so clients never do time-zone math.
 /// </summary>
 /// <param name="CreateTeamEvent">D2: also add a practice to the team's calendar (players can RSVP to it).</param>
-public sealed record CreateBookingRequest(Guid CourtId, Guid? TeamId, DateTime StartLocal, int DurationMinutes, string? Notes, bool CreateTeamEvent = false);
+public sealed record CreateBookingRequest(Guid CourtId, Guid? TeamId, DateTime StartLocal, int DurationMinutes, string? Notes, bool CreateTeamEvent = false, CourtArea Area = CourtArea.Full);
 
-public sealed record UpdateBookingRequest(Guid CourtId, DateTime StartLocal, int DurationMinutes, string? Notes);
+public sealed record UpdateBookingRequest(Guid CourtId, DateTime StartLocal, int DurationMinutes, string? Notes, CourtArea Area = CourtArea.Full);
 
 public sealed record CancelBookingRequest(string? Reason);
 
@@ -21,12 +21,14 @@ public sealed record CreateSeriesRequest(
     int DurationMinutes,
     DateOnly FromDate,
     DateOnly ToDate,
-    string? Notes);
+    string? Notes,
+    CourtArea Area = CourtArea.Full);
 
 public sealed record BookingDto(
     Guid Id,
     Guid CourtId,
     string CourtName,
+    CourtArea Area,
     Guid? TeamId,
     string? TeamName,
     string? TeamColor,
@@ -49,10 +51,10 @@ public sealed record BookingDto(
 public sealed record BookingDetailsDto(BookingDto Booking, IReadOnlyList<PaymentDto> Payments);
 
 /// <summary>A slot that is taken, without any personal details (safe for the public availability endpoint).</summary>
-public sealed record BusyRangeDto(Guid CourtId, DateTimeOffset StartUtc, DateTimeOffset EndUtc);
+public sealed record BusyRangeDto(Guid CourtId, DateTimeOffset StartUtc, DateTimeOffset EndUtc, CourtArea Area = CourtArea.Full);
 
 /// <summary>A concrete alternative offered when the requested slot is taken.</summary>
-public sealed record BookingAlternativeDto(Guid CourtId, string CourtName, DateTime StartLocal, DateTime EndLocal);
+public sealed record BookingAlternativeDto(Guid CourtId, string CourtName, DateTime StartLocal, DateTime EndLocal, CourtArea Area = CourtArea.Full);
 
 public enum SeriesOccurrenceState
 {
@@ -70,9 +72,11 @@ public sealed record SeriesResultDto(
     IReadOnlyList<SeriesOccurrenceDto> Occurrences,
     IReadOnlyList<BookingDto> Created);
 
-public sealed record AvailabilitySlotDto(DateTime StartLocal, DateTime EndLocal, bool IsAvailable);
+/// <param name="IsAvailable">The whole court is free.</param>
+/// <param name="HalfAAvailable">Half A is free (always false on a court that cannot be split).</param>
+public sealed record AvailabilitySlotDto(DateTime StartLocal, DateTime EndLocal, bool IsAvailable, bool HalfAAvailable, bool HalfBAvailable);
 
-public sealed record CourtAvailabilityDto(Guid CourtId, string CourtName, IReadOnlyList<AvailabilitySlotDto> Slots);
+public sealed record CourtAvailabilityDto(Guid CourtId, string CourtName, bool AllowsHalfBooking, IReadOnlyList<AvailabilitySlotDto> Slots);
 
 public sealed record AvailabilityDto(DateOnly Date, int SlotMinutes, int MinBookingMinutes, IReadOnlyList<CourtAvailabilityDto> Courts);
 

@@ -65,7 +65,7 @@ internal sealed partial class RuleBasedAiAssistant : IAiAssistant
             found++;
         }
 
-        var intent = new BookingIntent(court, team, date, start, duration, found / 4.0, question);
+        var intent = new BookingIntent(court, team, date, start, duration, found / 4.0, question, HalfCourt: text.Contains("חצי מגרש", StringComparison.Ordinal));
         return Task.FromResult(new AiResult<BookingIntent>(intent, 0, 0));
     }
 

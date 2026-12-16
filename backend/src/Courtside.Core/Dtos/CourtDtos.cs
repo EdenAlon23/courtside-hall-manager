@@ -7,7 +7,8 @@ public sealed record CourtDto(
     decimal HourlyRate,
     decimal? PeakHourlyRate,
     bool IsActive,
-    int SortOrder);
+    int SortOrder,
+    bool AllowsHalfBooking);
 
 public sealed record UpsertCourtRequest(
     string Name,
@@ -15,7 +16,8 @@ public sealed record UpsertCourtRequest(
     decimal HourlyRate,
     decimal? PeakHourlyRate,
     bool IsActive,
-    int SortOrder);
+    int SortOrder,
+    bool AllowsHalfBooking = true);
 
 public sealed record HallSettingsDto(
     string Name,

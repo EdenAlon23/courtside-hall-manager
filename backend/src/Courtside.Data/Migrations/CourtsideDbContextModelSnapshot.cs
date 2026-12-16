@@ -65,6 +65,9 @@ namespace Courtside.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<short>("Area")
+                        .HasColumnType("smallint");
+
                     b.Property<Guid>("BookedByUserId")
                         .HasColumnType("uuid");
 
@@ -128,6 +131,8 @@ namespace Courtside.Data.Migrations
 
                     b.ToTable("Bookings", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Bookings_Area", "\"Area\" IN (0, 1, 2)");
+
                             t.HasCheckConstraint("CK_Bookings_Price", "\"Price\" >= 0");
 
                             t.HasCheckConstraint("CK_Bookings_Range", "\"EndUtc\" > \"StartUtc\"");
@@ -139,6 +144,11 @@ namespace Courtside.Data.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("AllowsHalfBooking")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -461,6 +471,9 @@ namespace Courtside.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<short>("Area")
+                        .HasColumnType("smallint");
+
                     b.Property<Guid>("CourtId")
                         .HasColumnType("uuid");
 
@@ -498,6 +511,8 @@ namespace Courtside.Data.Migrations
 
                     b.ToTable("RecurringSeries", null, t =>
                         {
+                            t.HasCheckConstraint("CK_RecurringSeries_Area", "\"Area\" IN (0, 1, 2)");
+
                             t.HasCheckConstraint("CK_RecurringSeries_Dates", "\"ToDate\" >= \"FromDate\"");
 
                             t.HasCheckConstraint("CK_RecurringSeries_Duration", "\"DurationMinutes\" > 0");

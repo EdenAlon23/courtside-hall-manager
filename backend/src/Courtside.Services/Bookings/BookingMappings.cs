@@ -10,6 +10,7 @@ internal static class BookingMappings
             b.Id,
             b.CourtId,
             b.Court?.Name ?? string.Empty,
+            b.Area,
             b.TeamId,
             b.Team?.Name,
             b.Team?.Color,

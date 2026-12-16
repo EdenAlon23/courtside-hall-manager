@@ -79,6 +79,7 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
                     HourlyRate = rate,
                     PeakHourlyRate = peak,
                     SortOrder = order,
+                    AllowsHalfBooking = !description.StartsWith("חצי מגרש", StringComparison.Ordinal),
                     CreatedAt = now,
                     UpdatedAt = now,
                 });

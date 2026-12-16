@@ -1,4 +1,6 @@
+using Courtside.Core.Dtos;
 using Courtside.Core.Entities;
+using Courtside.Core.Enums;
 
 namespace Courtside.Services.Bookings;
 
@@ -79,6 +81,10 @@ public static class BookingRules
     /// BR-04: hourly rate × length, where each minute inside the peak window uses the peak rate (when the court has one).
     /// Rounded to agorot with AwayFromZero, the convention for prices shown to customers.
     /// </summary>
+    /// <summary>BR-04 for a court area: a half court costs half the full-court price.</summary>
+    public static decimal CalculatePrice(Court court, HallSettings settings, DateTime startLocal, int durationMinutes, CourtArea area) =>
+        Math.Round(CalculatePrice(court, settings, startLocal, durationMinutes) * area.PriceShare(), 2, MidpointRounding.AwayFromZero);
+
     public static decimal CalculatePrice(Court court, HallSettings settings, DateTime startLocal, int durationMinutes)
     {
         var peakMinutes = 0;
@@ -105,4 +111,8 @@ public static class BookingRules
 
     public static bool Overlaps(DateTimeOffset startA, DateTimeOffset endA, DateTimeOffset startB, DateTimeOffset endB) =>
         startA < endB && startB < endA;
+
+    /// <summary>BR-01 per area: same court, overlapping time and overlapping area (full vs anything, or the same half).</summary>
+    public static bool Clashes(BusyRangeDto busy, Guid courtId, CourtArea area, DateTimeOffset startUtc, DateTimeOffset endUtc) =>
+        busy.CourtId == courtId && CourtAreas.Overlap(busy.Area, area) && Overlaps(busy.StartUtc, busy.EndUtc, startUtc, endUtc);
 }
