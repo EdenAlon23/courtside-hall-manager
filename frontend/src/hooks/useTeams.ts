@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo } from 'react'
 import type {
   AddPlayerRequest,
   RsvpStatus,
@@ -25,6 +24,18 @@ export const useTeamList = () => useQuery({ queryKey: [...TEAMS, 'details'], que
 
 export const useTeam = (id: string) => useQuery({ queryKey: [...TEAMS, 'one', id], queryFn: () => teamService.get(id) })
 
+// One object URL per downloaded image Blob, made on first use. Team images are few and small (<= 512px), and the query
+// cache keeps one Blob per team version, so this stays tiny; it avoids revoking a URL that a remounted <img> still shows.
+const objectUrls = new WeakMap<Blob, string>()
+function objectUrlFor(blob: Blob): string {
+  let url = objectUrls.get(blob)
+  if (!url) {
+    url = URL.createObjectURL(blob)
+    objectUrls.set(blob, url)
+  }
+  return url
+}
+
 /** The team image as an object URL; cached per version, so a new upload is fetched once and old URLs are released. */
 export function useTeamImage(teamId: string, version: string | null | undefined) {
   const query = useQuery({
@@ -34,9 +45,7 @@ export function useTeamImage(teamId: string, version: string | null | undefined)
     staleTime: Infinity,
     gcTime: 10 * 60_000,
   })
-  const blob = query.data
-  const url = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob])
-  useEffect(() => () => (url ? URL.revokeObjectURL(url) : undefined), [url])
+  const url = query.data ? objectUrlFor(query.data) : null
   return version ? url : null
 }
 

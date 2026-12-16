@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { AiBookingBox } from '../components/AiBookingBox'
 import { BookingFormDialog, type BookingDraft } from '../components/BookingFormDialog'
 import { Button } from '../components/Button'
@@ -67,7 +67,12 @@ export function CalendarPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-black sm:text-3xl">יומן האולם</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-black sm:text-3xl">יומן האולם</h1>
+          <Link to="/hall" className="rounded-full px-3 py-1 text-sm font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50">
+            🏟️ מפת האולם עכשיו
+          </Link>
+        </div>
         {canBook ? (
           <div className="flex gap-2">
             <Button
