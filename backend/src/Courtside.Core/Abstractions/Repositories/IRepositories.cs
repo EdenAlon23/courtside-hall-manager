@@ -75,6 +75,10 @@ public interface ITeamRepository
     Task<Dictionary<Guid, int>> CountMembersAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken ct);
     Task<bool> NameExistsAsync(string name, Guid? excludeId, CancellationToken ct);
     void Add(Team team);
+
+    Task<TeamImage?> GetImageAsync(Guid teamId, CancellationToken ct);
+    void AddImage(TeamImage image);
+    void RemoveImage(TeamImage image);
 }
 
 public interface IPlayerRepository

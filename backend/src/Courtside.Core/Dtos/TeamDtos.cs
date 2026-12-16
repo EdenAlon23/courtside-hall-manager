@@ -11,7 +11,8 @@ public sealed record TeamDetailsDto(
     Guid CoachUserId,
     string CoachName,
     int PlayerCount,
-    bool CanManage);
+    bool CanManage,
+    DateTimeOffset? ImageUpdatedAt = null);
 
 public sealed record UpsertTeamRequest(string Name, string? AgeGroup, string Color, bool IsActive, Guid? CoachUserId);
 

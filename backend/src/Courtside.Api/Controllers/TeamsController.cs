@@ -1,5 +1,7 @@
 using Courtside.Api.Infrastructure.Auth;
 using Courtside.Core.Dtos;
+using Courtside.Core.Entities;
+using Courtside.Core.Exceptions;
 using Courtside.Services.Events;
 using Courtside.Services.Teams;
 
@@ -12,7 +14,11 @@ namespace Courtside.Api.Controllers;
 [ApiController]
 [Route("api/v1/teams")]
 [Authorize]
-public sealed class TeamsController(ITeamService teamService, IRosterService rosterService, IEventService eventService) : ControllerBase
+public sealed class TeamsController(
+    ITeamService teamService,
+    ITeamImageService imageService,
+    IRosterService rosterService,
+    IEventService eventService) : ControllerBase
 {
     /// <summary>Active teams the caller can book for (booking form).</summary>
     [HttpGet]
@@ -42,6 +48,44 @@ public sealed class TeamsController(ITeamService teamService, IRosterService ros
         teamService.UpdateAsync(User.ToCurrentUser(), id, request, ct);
 
     /// <summary>Users who can coach a team (for the admin's "coach" picker).</summary>
+    /// <summary>The team image. Private cache: the URL carries ?v={imageUpdatedAt}, so a new upload gets a new URL.</summary>
+    [HttpGet("{id:guid}/image")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetImage(Guid id, CancellationToken ct)
+    {
+        var image = await imageService.GetAsync(User.ToCurrentUser(), id, ct);
+        Response.Headers.CacheControl = "private, max-age=604800";
+        return File(image.Content, image.ContentType);
+    }
+
+    /// <summary>Uploads or replaces the team image (multipart field "file"; PNG, JPEG or WebP, up to 1 MB).</summary>
+    [HttpPut("{id:guid}/image")]
+    [Authorize(Policy = Policies.CoachOrAdmin)]
+    [RequestSizeLimit(TeamImage.MaxBytes + 64 * 1024)]
+    [ProducesResponseType<TeamImageResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<TeamImageResponse> SetImage(Guid id, IFormFile file, CancellationToken ct)
+    {
+        if (file.Length > TeamImage.MaxBytes)
+        {
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["file"] = ["The image must be 1 MB or smaller."] });
+        }
+        using var buffer = new MemoryStream((int)file.Length);
+        await file.CopyToAsync(buffer, ct);
+        return new TeamImageResponse(await imageService.SetAsync(User.ToCurrentUser(), id, buffer.ToArray(), ct));
+    }
+
+    [HttpDelete("{id:guid}/image")]
+    [Authorize(Policy = Policies.CoachOrAdmin)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeleteImage(Guid id, CancellationToken ct)
+    {
+        await imageService.DeleteAsync(User.ToCurrentUser(), id, ct);
+        return NoContent();
+    }
+
     [HttpGet("coaches")]
     [Authorize(Policy = Policies.Admin)]
     public Task<IReadOnlyList<CoachOptionDto>> Coaches(CancellationToken ct) => teamService.ListCoachesAsync(ct);
@@ -123,3 +167,5 @@ public sealed class EventsController(IEventService eventService) : ControllerBas
     [Authorize(Policy = Policies.CoachOrAdmin)]
     public Task<IReadOnlyList<EventRsvpRowDto>> Rsvps(Guid id, CancellationToken ct) => eventService.GetRsvpsAsync(User.ToCurrentUser(), id, ct);
 }
+
+public sealed record TeamImageResponse(DateTimeOffset ImageUpdatedAt);

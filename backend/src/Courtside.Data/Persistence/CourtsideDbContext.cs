@@ -11,6 +11,7 @@ public sealed class CourtsideDbContext(DbContextOptions<CourtsideDbContext> opti
     public DbSet<Court> Courts => Set<Court>();
     public DbSet<HallSettings> HallSettings => Set<HallSettings>();
     public DbSet<Team> Teams => Set<Team>();
+    public DbSet<TeamImage> TeamImages => Set<TeamImage>();
     public DbSet<RecurringSeries> RecurringSeries => Set<RecurringSeries>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<Payment> Payments => Set<Payment>();

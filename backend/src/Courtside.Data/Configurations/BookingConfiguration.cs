@@ -22,6 +22,22 @@ internal sealed class TeamConfiguration : IEntityTypeConfiguration<Team>
     }
 }
 
+internal sealed class TeamImageConfiguration : IEntityTypeConfiguration<TeamImage>
+{
+    public void Configure(EntityTypeBuilder<TeamImage> builder)
+    {
+        builder.ToTable("TeamImages", t =>
+        {
+            t.HasCheckConstraint("CK_TeamImages_ContentType", "\"ContentType\" IN ('image/png', 'image/jpeg', 'image/webp')");
+            t.HasCheckConstraint("CK_TeamImages_Size", $"octet_length(\"Content\") <= {TeamImage.MaxBytes}");
+        });
+        builder.HasKey(i => i.TeamId);
+        builder.Property(i => i.Content).IsRequired();
+        builder.Property(i => i.ContentType).HasMaxLength(20).IsRequired();
+        builder.HasOne<Team>().WithOne().HasForeignKey<TeamImage>(i => i.TeamId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class RecurringSeriesConfiguration : IEntityTypeConfiguration<RecurringSeries>
 {
     public void Configure(EntityTypeBuilder<RecurringSeries> builder)
