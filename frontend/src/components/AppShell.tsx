@@ -63,9 +63,16 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="ms-auto flex items-center gap-3 text-sm">
             {user ? (
               <>
-                <span className="hidden sm:inline">
-                  {user.fullName} · <span className="text-brand-300">{ROLE_LABELS[user.role]}</span>
-                </span>
+                <Link
+                  to="/profile"
+                  aria-label={`הפרופיל שלי: ${user.fullName}`}
+                  className="rounded-lg px-2 py-1.5 hover:bg-snow/10 hover:text-snow"
+                >
+                  <span className="hidden sm:inline">
+                    {user.fullName} · <span className="text-brand-300">{ROLE_LABELS[user.role]}</span>
+                  </span>
+                  <span className="sm:hidden">פרופיל</span>
+                </Link>
                 <button type="button" onClick={() => void logout()} className="rounded-lg px-3 py-1.5 hover:bg-snow/10">
                   יציאה
                 </button>

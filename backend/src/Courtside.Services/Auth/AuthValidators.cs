@@ -16,6 +16,8 @@ internal sealed class RegisterRequestValidator : AbstractValidator<RegisterReque
         "qwerty1234", "iloveyou12", "abcdefghij", "0123456789", "1111111111", "aaaaaaaaaa",
     };
 
+    internal static bool IsCommon(string? password) => password is not null && CommonPasswords.Contains(password);
+
     public RegisterRequestValidator()
     {
         RuleFor(r => r.FullName).NotEmpty().MaximumLength(100);
@@ -24,7 +26,7 @@ internal sealed class RegisterRequestValidator : AbstractValidator<RegisterReque
             .NotEmpty()
             .MinimumLength(MinPasswordLength)
             .MaximumLength(128)
-            .Must(p => !CommonPasswords.Contains(p)).WithMessage("Password is too common.");
+            .Must(p => !IsCommon(p)).WithMessage("Password is too common.");
         RuleFor(r => r.Phone)
             .Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null)
             .When(r => !string.IsNullOrWhiteSpace(r.Phone))
@@ -38,5 +40,31 @@ internal sealed class LoginRequestValidator : AbstractValidator<LoginRequest>
     {
         RuleFor(r => r.Email).NotEmpty().MaximumLength(254);
         RuleFor(r => r.Password).NotEmpty().MaximumLength(128);
+    }
+}
+
+internal sealed class UpdateProfileRequestValidator : AbstractValidator<UpdateProfileRequest>
+{
+    public UpdateProfileRequestValidator()
+    {
+        RuleFor(r => r.FullName).NotEmpty().MaximumLength(100);
+        RuleFor(r => r.Phone)
+            .Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null)
+            .When(r => !string.IsNullOrWhiteSpace(r.Phone))
+            .WithMessage("Phone must be a valid Israeli number.");
+    }
+}
+
+internal sealed class ChangePasswordRequestValidator : AbstractValidator<ChangePasswordRequest>
+{
+    public ChangePasswordRequestValidator()
+    {
+        RuleFor(r => r.CurrentPassword).NotEmpty().MaximumLength(128);
+        RuleFor(r => r.NewPassword)
+            .NotEmpty()
+            .MinimumLength(RegisterRequestValidator.MinPasswordLength)
+            .MaximumLength(128)
+            .Must(p => !RegisterRequestValidator.IsCommon(p)).WithMessage("Password is too common.")
+            .NotEqual(r => r.CurrentPassword).WithMessage("The new password must be different from the current one.");
     }
 }

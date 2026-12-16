@@ -6,6 +6,11 @@ public sealed record RegisterRequest(string FullName, string Email, string Passw
 
 public sealed record LoginRequest(string Email, string Password);
 
+/// <summary>What a signed-in user may change about themselves. E-mail and role are not here on purpose.</summary>
+public sealed record UpdateProfileRequest(string FullName, string? Phone);
+
+public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+
 public sealed record UserDto(Guid Id, string FullName, string Email, string? Phone, UserRole Role, bool IsActive);
 
 /// <summary>Body returned to the client. The refresh token is never in the body; it travels in an HttpOnly cookie.</summary>
