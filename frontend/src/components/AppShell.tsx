@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth'
 import type { UserRole } from '../models/auth'
 import { ROLE_LABELS } from '../utils/roles'
 import { BallIcon } from './BallLoader'
+import { ServerWakeBanner } from './ServerWakeBanner'
 import { CourtBackdrop } from './CourtBackdrop'
 
 interface NavItem {
@@ -78,6 +79,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
+      <ServerWakeBanner />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:py-8">{children}</main>
 
       <footer className="hidden px-4 py-6 text-center text-xs text-slate-500 sm:block">

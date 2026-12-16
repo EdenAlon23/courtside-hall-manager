@@ -9,9 +9,11 @@ COPY src/Courtside.Core/Courtside.Core.csproj src/Courtside.Core/
 COPY src/Courtside.Data/Courtside.Data.csproj src/Courtside.Data/
 COPY src/Courtside.Services/Courtside.Services.csproj src/Courtside.Services/
 COPY src/Courtside.Api/Courtside.Api.csproj src/Courtside.Api/
-RUN dotnet restore src/Courtside.Api/Courtside.Api.csproj
+RUN dotnet restore src/Courtside.Api/Courtside.Api.csproj -r linux-x64
 COPY src/ src/
-RUN dotnet publish src/Courtside.Api/Courtside.Api.csproj -c Release -o /app --no-restore
+# ReadyToRun: methods are precompiled to native code, so a cold start (the free plan sleeps when idle) spends
+# less time in the JIT before the first request is answered.
+RUN dotnet publish src/Courtside.Api/Courtside.Api.csproj -c Release -r linux-x64 --self-contained false -p:PublishReadyToRun=true -o /app --no-restore
 
 # ---- runtime ----
 # Full aspnet image (not chiseled/extra) because the hall time zone needs tzdata and ICU for he-IL formatting.
