@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import type { RosterEntry, TeamEvent } from '../models/team'
 import { EventCard } from './EventCard'
 import { PlayerCard } from './PlayerCard'
@@ -40,6 +42,13 @@ const event: TeamEvent = {
   myRsvp: 'Maybe',
 }
 
+/** EventCard reads the hall settings (for the share links); seed them so no request is made. */
+function withHall(node: ReactNode) {
+  const client = new QueryClient()
+  client.setQueryData(['hall-settings'], { name: 'אולם הדמו', address: 'ראשון לציון' })
+  return <QueryClientProvider client={client}>{node}</QueryClientProvider>
+}
+
 const BEFORE_EVENT = Date.parse('2027-01-01T00:00:00Z')
 
 describe('PlayerCard', () => {
@@ -62,9 +71,11 @@ describe('EventCard', () => {
   it('lets a player answer and marks the current answer as pressed', async () => {
     const onRsvp = vi.fn()
     render(
-      <ul>
-        <EventCard event={event} now={BEFORE_EVENT} canManage={false} onRsvp={onRsvp} />
-      </ul>,
+      withHall(
+        <ul>
+          <EventCard event={event} now={BEFORE_EVENT} canManage={false} onRsvp={onRsvp} />
+        </ul>,
+      ),
     )
     expect(screen.getByRole('button', { name: 'אולי' })).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(screen.getByRole('button', { name: 'מגיע/ה' }))
@@ -73,9 +84,11 @@ describe('EventCard', () => {
 
   it('shows the coach counts including players who have not answered', () => {
     render(
-      <ul>
-        <EventCard event={event} now={BEFORE_EVENT} canManage />
-      </ul>,
+      withHall(
+        <ul>
+          <EventCard event={event} now={BEFORE_EVENT} canManage />
+        </ul>,
+      ),
     )
     expect(screen.getByText('4 לא ענו')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'תזכורת למי שלא ענה' })).toBeInTheDocument()
@@ -83,11 +96,29 @@ describe('EventCard', () => {
 
   it('hides RSVP buttons once the event started', () => {
     render(
-      <ul>
-        <EventCard event={event} now={Date.parse('2027-01-13T00:00:00Z')} canManage={false} />
-      </ul>,
+      withHall(
+        <ul>
+          <EventCard event={event} now={Date.parse('2027-01-13T00:00:00Z')} canManage={false} />
+        </ul>,
+      ),
     )
     expect(screen.queryByRole('button', { name: 'מגיע/ה' })).not.toBeInTheDocument()
     expect(screen.getByText('אולי')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'הוספה ליומן ושיתוף' })).not.toBeInTheDocument()
+  })
+
+  it('offers Google Calendar and WhatsApp links with the hall address for an upcoming event', () => {
+    render(
+      withHall(
+        <ul>
+          <EventCard event={event} now={BEFORE_EVENT} canManage={false} />
+        </ul>,
+      ),
+    )
+    const calendar = new URL(screen.getByRole('link', { name: /ליומן Google/ }).getAttribute('href')!)
+    expect(calendar.searchParams.get('location')).toContain('ראשון לציון')
+    const whatsApp = screen.getByRole('link', { name: /שיתוף בוואטסאפ/ })
+    expect(whatsApp).toHaveAttribute('target', '_blank')
+    expect(decodeURIComponent(whatsApp.getAttribute('href')!)).toContain('google.com/maps')
   })
 })

@@ -4,6 +4,7 @@ import { AiBookingBox } from '../components/AiBookingBox'
 import { BookingFormDialog, type BookingDraft } from '../components/BookingFormDialog'
 import { Button } from '../components/Button'
 import { DayNavigator } from '../components/DayNavigator'
+import { HolidayBadges } from '../components/HolidayBadges'
 import { SeriesDialog } from '../components/SeriesDialog'
 import { SuccessNotice } from '../components/SuccessNotice'
 import { useAuth } from '../hooks/useAuth'
@@ -105,6 +106,7 @@ export function CalendarPage() {
       ) : null}
 
       <DayNavigator date={date} onChange={setDate} />
+      <HolidayBadges date={date} />
 
       {!user ? (
         <p className="text-sm text-slate-600">

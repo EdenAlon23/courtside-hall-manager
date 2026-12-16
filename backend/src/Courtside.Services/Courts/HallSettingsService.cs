@@ -35,13 +35,14 @@ internal sealed class HallSettingsService(
         entity.RequiresApproval = request.RequiresApproval;
         entity.PeakStart = request.PeakStart;
         entity.PeakEnd = request.PeakEnd;
+        entity.Address = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim();
         entity.UpdatedAt = clock.UtcNow;
         await unitOfWork.SaveChangesAsync(ct);
         return ToDto(entity);
     }
 
     private static HallSettingsDto ToDto(HallSettings s) =>
-        new(s.Name, s.TimeZoneId, s.OpenTime, s.CloseTime, s.SlotMinutes, s.MinBookingMinutes, s.CancellationHours, s.RequiresApproval, s.PeakStart, s.PeakEnd);
+        new(s.Name, s.TimeZoneId, s.OpenTime, s.CloseTime, s.SlotMinutes, s.MinBookingMinutes, s.CancellationHours, s.RequiresApproval, s.PeakStart, s.PeakEnd, s.Address);
 }
 
 internal sealed class UpdateHallSettingsRequestValidator : AbstractValidator<UpdateHallSettingsRequest>
@@ -51,6 +52,7 @@ internal sealed class UpdateHallSettingsRequestValidator : AbstractValidator<Upd
     public UpdateHallSettingsRequestValidator()
     {
         RuleFor(r => r.Name).NotEmpty().MaximumLength(100);
+        RuleFor(r => r.Address).MaximumLength(200);
         RuleFor(r => r.CloseTime).GreaterThan(r => r.OpenTime).WithMessage("Closing time must be after opening time.");
         RuleFor(r => r.SlotMinutes).Must(m => AllowedSlotMinutes.Contains(m)).WithMessage("Slot must be 15, 30 or 60 minutes.");
         RuleFor(r => r.MinBookingMinutes)

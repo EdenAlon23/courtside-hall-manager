@@ -218,6 +218,10 @@ namespace Courtside.Data.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Address")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<int>("CancellationHours")
                         .HasColumnType("integer");
 
@@ -266,6 +270,7 @@ namespace Courtside.Data.Migrations
                         new
                         {
                             Id = 1,
+                            Address = "ראשון לציון",
                             CancellationHours = 24,
                             CloseTime = new TimeOnly(23, 0, 0),
                             MinBookingMinutes = 60,

@@ -34,4 +34,20 @@ export interface HallSettings {
   requiresApproval: boolean
   peakStart: string | null
   peakEnd: string | null
+  /** Street address for the Maps/Waze links; null until the admin sets it. */
+  address?: string | null
+}
+
+/** Mirrors Courtside.Core.Dtos.UpdateHallSettingsRequest. Times are "HH:mm:ss". */
+export type UpdateHallSettingsRequest = Omit<HallSettings, 'timeZoneId'>
+
+/** Mirrors Courtside.Core.Dtos.HolidayDto (data from Hebcal). */
+export interface Holiday {
+  /** "YYYY-MM-DD" */
+  date: string
+  title: string
+  /** Hebcal subcategory: "major", "minor", "modern", "fast", ... */
+  category: string
+  /** A day of rest: most halls are closed or run short hours. */
+  isYomTov: boolean
 }

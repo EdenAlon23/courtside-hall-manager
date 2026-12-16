@@ -1,8 +1,9 @@
 import type { Booking } from '../models/booking'
 import { STATUS_LABELS, STATUS_STYLES, courtWithArea } from '../utils/bookingLabels'
 import { formatShekels } from '../utils/currency'
-import { timeRangeOf } from '../utils/hallTime'
+import { dateOf, formatDayHeading, timeOf, timeRangeOf } from '../utils/hallTime'
 import { Button } from './Button'
+import { ShareActions } from './ExternalLinks'
 
 interface BookingCardProps {
   booking: Booking
@@ -45,6 +46,21 @@ export function BookingCard({ booking, isAdmin, onCancel, onApprove, onReject, o
             {isChargeable && booking.paidAmount > 0 ? ` · שולם ${formatShekels(booking.paidAmount)}` : ''}
           </span>
         </p>
+        {booking.status === 'Confirmed' || booking.status === 'Pending' ? (
+          <div className="pt-1">
+            <ShareActions
+              entry={{
+                id: booking.id,
+                title: `🏀 ${booking.teamName ?? 'משחק'} · ${courtWithArea(booking.courtName, booking.area)}`,
+                startUtc: booking.startUtc,
+                endUtc: booking.endUtc,
+              }}
+              place={courtWithArea(booking.courtName, booking.area)}
+              heading={`${booking.teamName ?? 'משחק'} באולם`}
+              when={`${formatDayHeading(dateOf(booking.startLocal))} · ${timeOf(booking.startLocal)}–${timeOf(booking.endLocal)}`}
+            />
+          </div>
+        ) : null}
       </div>
       <div className="flex flex-wrap gap-2">
         {isAdmin && booking.status === 'Pending' ? (
