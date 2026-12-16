@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'נא לבחור תאריך')
 const time = z.string().regex(/^\d{2}:\d{2}$/, 'נא לבחור שעה')
+export const courtAreaSchema = z.enum(['Full', 'HalfA', 'HalfB'])
 const duration = z.coerce.number<string | number>().int().min(30, 'משך מינימלי 30 דקות').max(480, 'משך מקסימלי 8 שעות')
 
 /** Client-side mirror of the server's shape rules. Hours, grid and overlap are still decided by the server (BR-01/02). */
@@ -13,6 +14,7 @@ export const bookingSchema = z.object({
   durationMinutes: duration,
   notes: z.string().max(500, 'עד 500 תווים'),
   createTeamEvent: z.boolean(),
+  area: courtAreaSchema,
 })
 
 export type BookingFormInput = z.input<typeof bookingSchema>
@@ -27,6 +29,7 @@ export const seriesSchema = z
     fromDate: isoDate,
     toDate: isoDate,
     notes: z.string().max(500),
+    area: courtAreaSchema,
   })
   .refine((s) => s.toDate >= s.fromDate, { path: ['toDate'], message: 'תאריך הסיום חייב להיות אחרי תאריך ההתחלה' })
 

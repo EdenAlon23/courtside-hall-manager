@@ -52,6 +52,8 @@ internal sealed class CourtConfiguration : IEntityTypeConfiguration<Court>
         builder.Property(c => c.Name).HasMaxLength(60).IsRequired();
         builder.HasIndex(c => c.Name).IsUnique();
         builder.Property(c => c.Description).HasMaxLength(300);
+        // Existing courts become splittable; the default also covers rows inserted by older code.
+        builder.Property(c => c.AllowsHalfBooking).HasDefaultValue(true);
         builder.Property(c => c.HourlyRate).HasPrecision(10, 2);
         builder.Property(c => c.PeakHourlyRate).HasPrecision(10, 2);
     }

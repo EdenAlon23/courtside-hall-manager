@@ -26,7 +26,8 @@ public sealed record BookingIntent(
     TimeOnly? StartTime,
     int? DurationMinutes,
     double Confidence,
-    string? ClarificationQuestion);
+    string? ClarificationQuestion,
+    bool HalfCourt = false);
 
 public sealed record MessageDraftContext(string? TeamName, string Intent, MessageTone Tone);
 

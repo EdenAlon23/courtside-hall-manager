@@ -156,7 +156,7 @@ internal sealed class BookingRepository(CourtsideDbContext db) : IBookingReposit
                 && b.StartUtc < toUtc && b.EndUtc > fromUtc
                 && (excludeBookingId == null || b.Id != excludeBookingId))
             .OrderBy(b => b.StartUtc)
-            .Select(b => new BusyRangeDto(b.CourtId, b.StartUtc, b.EndUtc))
+            .Select(b => new BusyRangeDto(b.CourtId, b.StartUtc, b.EndUtc, b.Area))
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<Booking>> ListWithOutstandingBalanceAsync(CancellationToken ct) =>

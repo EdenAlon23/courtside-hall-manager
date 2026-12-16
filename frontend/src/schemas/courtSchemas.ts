@@ -7,6 +7,7 @@ export const courtSchema = z
     hourlyRate: z.coerce.number<string | number>().positive('התעריף חייב להיות חיובי').max(10_000),
     peakHourlyRate: z.union([z.literal(''), z.coerce.number<string | number>().positive().max(10_000)]).optional(),
     isActive: z.boolean(),
+    allowsHalfBooking: z.boolean(),
     sortOrder: z.coerce.number<string | number>().int().min(0).max(1000),
   })
   .refine((c) => c.peakHourlyRate === undefined || c.peakHourlyRate === '' || c.peakHourlyRate >= c.hourlyRate, {

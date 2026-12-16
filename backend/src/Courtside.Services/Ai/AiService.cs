@@ -76,10 +76,19 @@ internal sealed class AiService(
         var startLocal = intent.Date!.Value.ToDateTime(intent.StartTime!.Value);
         try
         {
-            var preview = await bookingService.PreviewAsync(
-                user,
-                new CreateBookingRequest(intent.CourtId!.Value, intent.TeamId, startLocal, intent.DurationMinutes!.Value, null),
-                ct);
+            // "Half court" without a side: try half A, and take half B instead when only B is free at that time.
+            var court = activeCourts.First(c => c.Id == intent.CourtId);
+            var area = intent.HalfCourt && court.AllowsHalfBooking ? CourtArea.HalfA : CourtArea.Full;
+            var bookingRequest = new CreateBookingRequest(intent.CourtId!.Value, intent.TeamId, startLocal, intent.DurationMinutes!.Value, null, Area: area);
+            var preview = await bookingService.PreviewAsync(user, bookingRequest, ct);
+            if (area == CourtArea.HalfA && !preview.IsAvailable)
+            {
+                var otherHalf = await bookingService.PreviewAsync(user, bookingRequest with { Area = CourtArea.HalfB }, ct);
+                if (otherHalf.IsAvailable)
+                {
+                    preview = otherHalf;
+                }
+            }
             return ToProposal(intent, isComplete: true, intent.ClarificationQuestion, preview, [], quota);
         }
         catch (RequestValidationException ex)

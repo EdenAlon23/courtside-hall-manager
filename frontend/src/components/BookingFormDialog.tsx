@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
 import type { Court } from '../models/court'
-import type { BookingAlternative, CreateBookingRequest, IsoDate, TeamSummary } from '../models/booking'
+import type { BookingAlternative, CourtArea, CourtAvailability, CreateBookingRequest, IsoDate, TeamSummary } from '../models/booking'
 import { bookingSchema, type BookingForm, type BookingFormInput } from '../schemas/bookingSchemas'
 import { getBookingAlternatives } from '../utils/bookingConflict'
 import { dateOf, formatDuration, minutesBetween, timeOf, timeRangeOf, toLocalDateTime } from '../utils/hallTime'
@@ -10,6 +10,9 @@ import { FormAlert } from './FormAlert'
 import { FormField } from './FormField'
 import { Modal } from './Modal'
 import { SelectField } from './SelectField'
+import { courtWithArea } from '../utils/bookingLabels'
+import { CourtAreaPicker } from './CourtAreaPicker'
+import { takenAreasAt } from '../utils/courtAreas'
 
 export interface BookingDraft {
   courtId: string
@@ -18,6 +21,7 @@ export interface BookingDraft {
   /** Set when the draft comes from the AI proposal; undefined means "use the form defaults". */
   durationMinutes?: number | undefined
   teamId?: string | null | undefined
+  area?: CourtArea | undefined
 }
 
 interface BookingFormDialogProps {
@@ -26,6 +30,8 @@ interface BookingFormDialogProps {
   teams: TeamSummary[]
   startTimes: string[]
   durations: number[]
+  /** Availability of the day on screen; used to grey out halves that are already taken. */
+  availability?: { date: IsoDate; courts: CourtAvailability[] } | undefined
   isSaving: boolean
   error: unknown
   onSubmit: (request: CreateBookingRequest) => void
@@ -42,6 +48,7 @@ export function BookingFormDialog({
   teams,
   startTimes,
   durations,
+  availability,
   isSaving,
   error,
   onSubmit,
@@ -62,9 +69,24 @@ export function BookingFormDialog({
             : (durations[0] ?? 60),
       notes: '',
       createTeamEvent: true,
+      area: draft.area ?? 'Full',
     },
   })
-  const teamId = useWatch({ control, name: 'teamId' })
+  const [teamId, courtId, date, startTime, durationMinutes, area] = useWatch({
+    control,
+    name: ['teamId', 'courtId', 'date', 'startTime', 'durationMinutes', 'area'],
+  })
+  const selectedCourt = courts.find((c) => c.id === courtId)
+  const allowsHalf = selectedCourt?.allowsHalfBooking ?? false
+  const takenAreas =
+    availability && availability.date === date
+      ? takenAreasAt(
+          availability.courts.find((c) => c.courtId === courtId),
+          date,
+          startTime,
+          Number(durationMinutes),
+        )
+      : []
 
   const submit = (values: BookingForm) =>
     onSubmit({
@@ -74,12 +96,14 @@ export function BookingFormDialog({
       durationMinutes: values.durationMinutes,
       notes: values.notes.trim() || null,
       createTeamEvent: Boolean(values.teamId) && values.createTeamEvent,
+      area: allowsHalf ? values.area : 'Full',
     })
 
   const alternatives = getBookingAlternatives(error)
 
   const pickAlternative = (alternative: BookingAlternative) => {
     setValue('courtId', alternative.courtId)
+    setValue('area', alternative.area ?? 'Full')
     setValue('date', dateOf(alternative.startLocal))
     setValue('startTime', timeOf(alternative.startLocal))
     setValue('durationMinutes', minutesBetween(timeOf(alternative.startLocal), timeOf(alternative.endLocal)))
@@ -99,7 +123,7 @@ export function BookingFormDialog({
                   {alternatives.map((alt) => (
                     <li key={`${alt.courtId}-${alt.startLocal}`}>
                       <Button variant="secondary" className="min-h-9 px-3 py-1 text-sm" onClick={() => pickAlternative(alt)}>
-                        {alt.courtName} · {timeRangeOf(alt.startLocal, alt.endLocal)}
+                        {courtWithArea(alt.courtName, alt.area)} · {timeRangeOf(alt.startLocal, alt.endLocal)}
                       </Button>
                     </li>
                   ))}
@@ -138,6 +162,12 @@ export function BookingFormDialog({
           options={durations.map((d) => ({ value: String(d), label: formatDuration(d) }))}
           error={formState.errors.durationMinutes?.message}
           {...register('durationMinutes')}
+        />
+        <CourtAreaPicker
+          value={allowsHalf ? area : 'Full'}
+          onChange={(next) => setValue('area', next)}
+          allowsHalf={allowsHalf}
+          takenAreas={takenAreas}
         />
         <FormField label="הערות" maxLength={500} error={formState.errors.notes?.message} {...register('notes')} />
         {teamId ? (

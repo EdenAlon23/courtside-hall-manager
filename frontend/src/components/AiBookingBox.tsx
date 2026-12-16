@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import type { BookingProposal } from '../models/ai'
+import type { CourtArea } from '../models/booking'
 import { describeAiError } from '../services/aiService'
 import { useAiQuota, useParseBooking } from '../hooks/useAi'
-import { STATUS_LABELS } from '../utils/bookingLabels'
+import { STATUS_LABELS, courtWithArea } from '../utils/bookingLabels'
 import { formatShekels } from '../utils/currency'
 import { dateOf, formatDayHeading, formatDuration, minutesBetween, timeOf, timeRangeOf } from '../utils/hallTime'
 import type { BookingDraft } from './BookingFormDialog'
@@ -90,8 +91,9 @@ function ProposalView({ proposal, onUse }: { proposal: BookingProposal; onUse: (
   }
   if (!preview) return null
 
-  const toDraft = (courtId: string, startLocal: string, endLocal: string): BookingDraft => ({
+  const toDraft = (courtId: string, startLocal: string, endLocal: string, area: CourtArea): BookingDraft => ({
     courtId,
+    area,
     date: dateOf(startLocal),
     startTime: timeOf(startLocal),
     durationMinutes: minutesBetween(timeOf(startLocal), timeOf(endLocal)),
@@ -101,7 +103,7 @@ function ProposalView({ proposal, onUse }: { proposal: BookingProposal; onUse: (
   return (
     <div role="status" className="animate-rise space-y-3 rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-        <Item label="מגרש" value={preview.courtName} />
+        <Item label="מגרש" value={courtWithArea(preview.courtName, preview.area)} />
         <Item label="קבוצה" value={preview.teamName ?? 'פרטית'} />
         <Item label="מתי" value={`${formatDayHeading(dateOf(preview.startLocal))}, ${timeRangeOf(preview.startLocal, preview.endLocal)}`} />
         <Item label="מחיר" value={`${formatShekels(preview.price)} · ${formatDuration(preview.durationMinutes)}`} />
@@ -110,7 +112,7 @@ function ProposalView({ proposal, onUse }: { proposal: BookingProposal; onUse: (
         <p className="text-xs text-slate-600">ההזמנה תיכנס כ{STATUS_LABELS.Pending} עד אישור מנהל האולם.</p>
       ) : null}
       {preview.isAvailable ? (
-        <Button onClick={() => onUse(toDraft(preview.courtId, preview.startLocal, preview.endLocal))}>המשך לאישור</Button>
+        <Button onClick={() => onUse(toDraft(preview.courtId, preview.startLocal, preview.endLocal, preview.area))}>המשך לאישור</Button>
       ) : (
         <div className="space-y-2 text-sm">
           <p className="font-semibold text-amber-900">המגרש תפוס בזמן הזה.</p>
@@ -121,9 +123,9 @@ function ProposalView({ proposal, onUse }: { proposal: BookingProposal; onUse: (
                   <Button
                     variant="secondary"
                     className="min-h-9 px-3 py-1 text-sm"
-                    onClick={() => onUse(toDraft(alt.courtId, alt.startLocal, alt.endLocal))}
+                    onClick={() => onUse(toDraft(alt.courtId, alt.startLocal, alt.endLocal, alt.area))}
                   >
-                    {alt.courtName} · {timeRangeOf(alt.startLocal, alt.endLocal)}
+                    {courtWithArea(alt.courtName, alt.area)} · {timeRangeOf(alt.startLocal, alt.endLocal)}
                   </Button>
                 </li>
               ))}

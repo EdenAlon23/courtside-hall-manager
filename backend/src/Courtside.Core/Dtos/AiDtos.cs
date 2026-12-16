@@ -8,6 +8,7 @@ public sealed record ParseBookingRequest(string Text);
 public sealed record BookingPreviewDto(
     Guid CourtId,
     string CourtName,
+    CourtArea Area,
     Guid? TeamId,
     string? TeamName,
     DateTime StartLocal,

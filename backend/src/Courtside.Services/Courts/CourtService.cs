@@ -83,11 +83,12 @@ internal sealed class CourtService(
         court.PeakHourlyRate = request.PeakHourlyRate;
         court.IsActive = request.IsActive;
         court.SortOrder = request.SortOrder;
+        court.AllowsHalfBooking = request.AllowsHalfBooking;
         court.UpdatedAt = now;
     }
 
     private static CourtDto ToDto(Court c) =>
-        new(c.Id, c.Name, c.Description, c.HourlyRate, c.PeakHourlyRate, c.IsActive, c.SortOrder);
+        new(c.Id, c.Name, c.Description, c.HourlyRate, c.PeakHourlyRate, c.IsActive, c.SortOrder, c.AllowsHalfBooking);
 }
 
 internal sealed class UpsertCourtRequestValidator : AbstractValidator<UpsertCourtRequest>
