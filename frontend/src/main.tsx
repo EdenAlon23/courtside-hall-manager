@@ -8,6 +8,10 @@ import '@fontsource-variable/heebo'
 import '@fontsource-variable/rubik'
 import './index.css'
 
+// Start waking the API right away: on the free hosting plan it may be asleep, and this request overlaps the
+// boot with downloading and rendering the page instead of starting it only when the first screen asks for data.
+void fetch(`${import.meta.env.VITE_API_BASE ?? '/api/v1'}/health`, { cache: 'no-store' }).catch(() => undefined)
+
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false } },
 })

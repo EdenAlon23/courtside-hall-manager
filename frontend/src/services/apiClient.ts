@@ -6,6 +6,8 @@
  * cannot read it from storage). On a 401 the client asks the auth layer to refresh once via the
  * HttpOnly refresh cookie, then retries the request.
  */
+
+import { trackRequest } from './requestActivity'
 const API_BASE = import.meta.env.VITE_API_BASE ?? '/api/v1'
 
 export class ApiError extends Error {
@@ -77,7 +79,7 @@ function send(method: HttpMethod, path: string, { body, signal }: RequestOptions
   const init: RequestInit = { method, headers, credentials: 'same-origin' }
   if (body !== undefined) init.body = JSON.stringify(body)
   if (signal) init.signal = signal
-  return fetch(`${API_BASE}${path}`, init)
+  return trackRequest(() => fetch(`${API_BASE}${path}`, init))
 }
 
 async function parse<T>(response: Response): Promise<T> {
