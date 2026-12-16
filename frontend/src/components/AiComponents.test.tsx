@@ -36,6 +36,7 @@ const proposal: BookingProposal = {
   preview: {
     courtId: 'c2',
     courtName: 'מגרש 2',
+    area: 'Full',
     teamId: 't1',
     teamName: 'הפועל נוער (דמו)',
     startLocal: '2027-01-12T20:00:00',
@@ -61,7 +62,14 @@ describe('AiBookingBox', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'המשך לאישור' }))
 
     expect(screen.getByText(/440/)).toBeInTheDocument()
-    expect(onUse).toHaveBeenCalledWith({ courtId: 'c2', date: '2027-01-12', startTime: '20:00', durationMinutes: 120, teamId: 't1' })
+    expect(onUse).toHaveBeenCalledWith({
+      courtId: 'c2',
+      date: '2027-01-12',
+      startTime: '20:00',
+      durationMinutes: 120,
+      teamId: 't1',
+      area: 'Full',
+    })
   })
 
   it('asks the follow-up question when details are missing', async () => {

@@ -12,6 +12,7 @@ import { FormAlert } from './FormAlert'
 import { FormField } from './FormField'
 import { Modal } from './Modal'
 import { SelectField } from './SelectField'
+import { CourtAreaPicker } from './CourtAreaPicker'
 
 interface SeriesDialogProps {
   courts: Court[]
@@ -33,7 +34,7 @@ const STATE_STYLES = { Available: 'text-emerald-700', Conflict: 'text-red-700 fo
 export function SeriesDialog(props: SeriesDialogProps) {
   const { courts, teams, defaultDate, startTimes, durations, preview, isSaving, error, onPreview, onConfirm, onClose } = props
   const [request, setRequest] = useState<CreateSeriesRequest | null>(null)
-  const { register, handleSubmit, formState, control } = useForm<SeriesFormInput, unknown, SeriesForm>({
+  const { register, handleSubmit, formState, control, setValue } = useForm<SeriesFormInput, unknown, SeriesForm>({
     resolver: zodResolver(seriesSchema),
     defaultValues: {
       courtId: courts[0]?.id ?? '',
@@ -43,10 +44,12 @@ export function SeriesDialog(props: SeriesDialogProps) {
       fromDate: defaultDate,
       toDate: addDays(defaultDate, 8 * 7 - 1),
       notes: '',
+      area: 'Full',
     },
   })
 
-  const fromDate = useWatch({ control, name: 'fromDate' })
+  const [fromDate, courtId, area] = useWatch({ control, name: ['fromDate', 'courtId', 'area'] })
+  const allowsHalf = courts.find((c) => c.id === courtId)?.allowsHalfBooking ?? false
 
   const check = (values: SeriesForm) => {
     const built: CreateSeriesRequest = {
@@ -58,6 +61,7 @@ export function SeriesDialog(props: SeriesDialogProps) {
       fromDate: values.fromDate,
       toDate: values.toDate,
       notes: values.notes.trim() || null,
+      area: allowsHalf ? values.area : 'Full',
     }
     setRequest(built)
     onPreview(built)
@@ -93,6 +97,7 @@ export function SeriesDialog(props: SeriesDialogProps) {
             {...register('durationMinutes')}
           />
         </div>
+        <CourtAreaPicker value={allowsHalf ? area : 'Full'} onChange={(next) => setValue('area', next)} allowsHalf={allowsHalf} />
 
         {preview ? (
           <section aria-label="תצוגה מקדימה" className="space-y-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">

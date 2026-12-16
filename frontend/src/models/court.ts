@@ -7,6 +7,8 @@ export interface Court {
   peakHourlyRate: number | null
   isActive: boolean
   sortOrder: number
+  /** False for a court that is already small: it is booked whole. */
+  allowsHalfBooking: boolean
 }
 
 /** Mirrors Courtside.Core.Dtos.UpsertCourtRequest. */
@@ -17,6 +19,7 @@ export interface UpsertCourtRequest {
   peakHourlyRate?: number | null | undefined
   isActive: boolean
   sortOrder: number
+  allowsHalfBooking: boolean
 }
 
 /** Mirrors Courtside.Core.Dtos.HallSettingsDto. Times are "HH:mm:ss". */

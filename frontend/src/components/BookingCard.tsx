@@ -1,5 +1,5 @@
 import type { Booking } from '../models/booking'
-import { STATUS_LABELS, STATUS_STYLES } from '../utils/bookingLabels'
+import { STATUS_LABELS, STATUS_STYLES, courtWithArea } from '../utils/bookingLabels'
 import { formatShekels } from '../utils/currency'
 import { timeRangeOf } from '../utils/hallTime'
 import { Button } from './Button'
@@ -26,7 +26,8 @@ export function BookingCard({ booking, isAdmin, onCancel, onApprove, onReject, o
       />
       <div className="min-w-0 flex-1 space-y-1">
         <p className="font-bold">
-          <span className="tabular-nums">{timeRangeOf(booking.startLocal, booking.endLocal)}</span> · {booking.courtName}
+          <span className="tabular-nums">{timeRangeOf(booking.startLocal, booking.endLocal)}</span> ·{' '}
+          {courtWithArea(booking.courtName, booking.area)}
         </p>
         <p className="truncate text-sm text-slate-600">
           {booking.teamName ?? 'הזמנה פרטית'} · הוזמן ע"י {booking.bookedByName}

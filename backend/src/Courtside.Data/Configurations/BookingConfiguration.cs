@@ -30,9 +30,11 @@ internal sealed class RecurringSeriesConfiguration : IEntityTypeConfiguration<Re
         {
             t.HasCheckConstraint("CK_RecurringSeries_Dates", "\"ToDate\" >= \"FromDate\"");
             t.HasCheckConstraint("CK_RecurringSeries_Duration", "\"DurationMinutes\" > 0");
+            t.HasCheckConstraint("CK_RecurringSeries_Area", "\"Area\" IN (0, 1, 2)");
         });
         builder.HasKey(s => s.Id);
         builder.Property(s => s.DayOfWeek).HasConversion<short>();
+        builder.Property(s => s.Area).HasConversion<short>();
         builder.HasOne<Court>().WithMany().HasForeignKey(s => s.CourtId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Team>().WithMany().HasForeignKey(s => s.TeamId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<User>().WithMany().HasForeignKey(s => s.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
@@ -50,9 +52,11 @@ internal sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
         {
             t.HasCheckConstraint("CK_Bookings_Range", "\"EndUtc\" > \"StartUtc\"");
             t.HasCheckConstraint("CK_Bookings_Price", "\"Price\" >= 0");
+            t.HasCheckConstraint("CK_Bookings_Area", "\"Area\" IN (0, 1, 2)");
         });
         builder.HasKey(b => b.Id);
         builder.Property(b => b.Status).HasConversion<short>();
+        builder.Property(b => b.Area).HasConversion<short>();
         builder.Property(b => b.Price).HasPrecision(10, 2);
         builder.Property(b => b.Notes).HasMaxLength(500);
         builder.Property(b => b.CancellationReason).HasMaxLength(300);

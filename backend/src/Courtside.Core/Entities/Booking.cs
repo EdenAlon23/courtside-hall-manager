@@ -18,6 +18,10 @@ public sealed class Booking
     public DateTimeOffset StartUtc { get; set; }
 
     public DateTimeOffset EndUtc { get; set; }
+
+    /// <summary>Full court or one half (BR-01 applies per area: two halves can be booked at the same time).</summary>
+    public CourtArea Area { get; set; }
+
     public BookingStatus Status { get; set; }
 
     /// <summary>Snapshot computed by the server when the booking is created or moved (BR-04), so later rate changes do not rewrite history.</summary>

@@ -17,6 +17,9 @@ internal static class ApiServiceCollectionExtensions
     {
         services.AddControllers()
             .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+        // Problem Details bodies (e.g. booking alternatives with their court area) are written with the HTTP JSON options,
+        // not the MVC ones, so enums need the same string converter there.
+        services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
         services.AddCourtsideAuth(configuration);
         services.AddProblemDetails();
         services.AddExceptionHandler<GlobalExceptionHandler>();

@@ -1,6 +1,15 @@
 import { bookingSchema, seriesSchema } from './bookingSchemas'
 
-const valid = { courtId: 'c1', teamId: '', date: '2026-12-08', startTime: '20:00', durationMinutes: '120', notes: '', createTeamEvent: false }
+const valid = {
+  courtId: 'c1',
+  teamId: '',
+  date: '2026-12-08',
+  startTime: '20:00',
+  durationMinutes: '120',
+  notes: '',
+  createTeamEvent: false,
+  area: 'Full',
+}
 
 describe('bookingSchema', () => {
   it('accepts a valid booking and coerces the duration', () => {

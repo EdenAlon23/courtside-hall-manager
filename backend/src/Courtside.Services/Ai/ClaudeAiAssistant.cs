@@ -26,7 +26,7 @@ internal sealed partial class ClaudeAiAssistant : IAiAssistant, IDisposable
 
     private static readonly string[] NullableString = ["string", "null"];
     private static readonly string[] NullableInteger = ["integer", "null"];
-    private static readonly string[] BookingRequired = ["courtId", "teamId", "date", "startTime", "durationMinutes", "confidence", "clarificationQuestion"];
+    private static readonly string[] BookingRequired = ["courtId", "teamId", "date", "startTime", "durationMinutes", "halfCourt", "confidence", "clarificationQuestion"];
     private static readonly string[] DraftRequired = ["subject", "body"];
 
     private readonly AnthropicClient client;
@@ -79,7 +79,8 @@ internal sealed partial class ClaudeAiAssistant : IAiAssistant, IDisposable
             ReadString(input, "startTime") is { } s && TimeOnly.TryParseExact(s, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ? time : null,
             input.TryGetValue("durationMinutes", out var dur) && dur.ValueKind == JsonValueKind.Number && dur.TryGetInt32(out var minutes) ? minutes : null,
             input.TryGetValue("confidence", out var conf) && conf.ValueKind == JsonValueKind.Number ? conf.GetDouble() : 0,
-            ReadString(input, "clarificationQuestion"));
+            ReadString(input, "clarificationQuestion"),
+            input.TryGetValue("halfCourt", out var half) && half.ValueKind == JsonValueKind.True);
         return new AiResult<BookingIntent>(intent, (int)response.Usage.InputTokens, (int)response.Usage.OutputTokens);
     }
 
@@ -168,6 +169,7 @@ internal sealed partial class ClaudeAiAssistant : IAiAssistant, IDisposable
             Resolve relative dates ("מחר", "ביום חמישי", "שבוע הבא") to an exact date on or after today.
             An hour without a.m./p.m. between 1 and 6 means the afternoon/evening (e.g. "בשמונה בערב" = 20:00, "ב-6" = 18:00).
             "לשעתיים" = 120 minutes, "שעה וחצי" = 90, "עד 22:00" means the end time.
+            "חצי מגרש" (half a court) sets halfCourt to true; "שעה וחצי" is a duration, not half a court.
 
             Courts (name: id). Use only these ids:
             {courts}
@@ -201,6 +203,7 @@ internal sealed partial class ClaudeAiAssistant : IAiAssistant, IDisposable
                     ["date"] = new { type = NullableString, description = "yyyy-MM-dd" },
                     ["startTime"] = new { type = NullableString, description = "HH:mm, 24-hour" },
                     ["durationMinutes"] = new { type = NullableInteger },
+                    ["halfCourt"] = new { type = "boolean", description = "true only if the user asked for half a court (\"חצי מגרש\")" },
                     ["confidence"] = new { type = "number" },
                     ["clarificationQuestion"] = new { type = NullableString },
                 }),
