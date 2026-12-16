@@ -47,9 +47,9 @@ A basketball hall management system: court rentals, team & player management, ca
 | Provider | When | Notes |
 |---|---|---|
 | Claude (`claude-haiku-5-5`, tool use + structured output) | `Ai__AnthropicApiKey` is set on the API | Small, cheap model: the task is extraction, not reasoning. |
-| Rule-based Hebrew parser | No key (local dev, CI, demo until the key is added) | Deterministic regex parser for dates, times, durations, court and team names. |
+| Rule-based Hebrew parser | No key (local dev, CI) | Deterministic regex parser for dates, times, durations, court and team names. |
 
-`backend/tests/Courtside.Services.Tests/Ai/booking-eval-he.json` holds 30 Hebrew booking sentences with the expected fields (relative dates, "שעה וחצי", "בשמונה בערב", missing court, ...). Run it with `dotnet run --project backend/tools/Courtside.AiEval -- rules` or, with a key in `Ai__AnthropicApiKey`, against Claude. **Honest caveat:** the rule-based parser scores 30/30, but it was written against these same sentences, so that number only shows the plumbing works; the meaningful score is the Claude run, which needs the key.
+`backend/tests/Courtside.Services.Tests/Ai/booking-eval-he.json` holds 30 Hebrew booking sentences with the expected fields (relative dates, "שעה וחצי", "בשמונה בערב", missing court, ...). Run it with `dotnet run --project backend/tools/Courtside.AiEval -- rules` or, with a key in `Ai__AnthropicApiKey`, against Claude. The live Claude run is also a manual GitHub Actions workflow, [AI eval (Claude)](.github/workflows/ai-eval.yml), which prints the per-sentence results in the job summary. **Honest caveat:** the rule-based parser scores 30/30, but it was written against these same sentences, so that number only shows the plumbing works; the meaningful score is the Claude run, which needs the key.
 
 ## Quality and security
 

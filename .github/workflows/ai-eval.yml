@@ -1,0 +1,38 @@
+# Live run of the 30-sentence Hebrew booking eval against Claude (spec 05, S4: >= 24/30 fully correct).
+# Manual only: every run spends API tokens (about 30 short Haiku calls, well under one cent).
+# Needs the repository secret ANTHROPIC_API_KEY (Settings -> Secrets and variables -> Actions).
+name: AI eval (Claude)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Check the secret is set
+        env:
+          KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "::error::Add the ANTHROPIC_API_KEY repository secret first."; exit 1; fi
+      - name: Run the eval against Claude
+        env:
+          Ai__AnthropicApiKey: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set -o pipefail
+          dotnet run --project tools/Courtside.AiEval -c Release | tee eval.txt
+      - name: Write the job summary
+        if: always()
+        run: |
+          { echo '### Hebrew booking eval'; echo; echo '```'; cat eval.txt 2>/dev/null || echo 'no output'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
