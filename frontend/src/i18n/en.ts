@@ -210,6 +210,7 @@ export const en: Record<string, string> = {
   "כניסה": "Sign in",
   "פרויקט גמר · קורס LLM": "Final project · LLM course",
   "קוד מקור ב-GitHub": "Source code on GitHub",
+  "האתר של עדן אלון": "Eden Alon's website",
   "ניווט תחתון": "Bottom navigation",
   "כמה מהמגרש": "How much of the court",
   " · תפוס": " · taken",

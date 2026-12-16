@@ -97,6 +97,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         {t('פרויקט גמר · קורס LLM')} ·{' '}
         <a className="underline hover:text-brand-600" href="https://github.com/EdenAlon23/courtside-hall-manager">
           {t('קוד מקור ב-GitHub')}
+        </a>{' '}
+        ·{' '}
+        <a className="underline hover:text-brand-600" href="https://eden-alon.com/">
+          {t('האתר של עדן אלון')}
         </a>
       </footer>
 
