@@ -4,7 +4,7 @@
 
 A basketball hall management system: court rentals, team & player management, calendar with RSVP, player messaging, and a Hebrew natural-language AI booking assistant. Final project for an LLM course (HIT).
 
-Built by **Eden Alon** · [eden-alon.com](https://eden-alon.com/) · [GitHub](https://github.com/EdenAlon23)
+Built by **Eden Alon** · [eden-alon.com](https://eden-alon.com/) ([עברית](https://eden-alon.com/he/)) · [GitHub](https://github.com/EdenAlon23)
 
 [![CI](https://github.com/EdenAlon23/courtside-hall-manager/actions/workflows/ci.yml/badge.svg)](https://github.com/EdenAlon23/courtside-hall-manager/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/EdenAlon23/courtside-hall-manager/actions/workflows/codeql.yml/badge.svg)](https://github.com/EdenAlon23/courtside-hall-manager/actions/workflows/codeql.yml)

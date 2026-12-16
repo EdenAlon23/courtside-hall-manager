@@ -6,7 +6,7 @@ import { ROLE_LABELS } from '../utils/roles'
 import { BallIcon } from './BallLoader'
 import { ServerWakeBanner } from './ServerWakeBanner'
 import { CourtBackdrop } from './CourtBackdrop'
-import { t } from '../i18n'
+import { getLang, t } from '../i18n'
 import { LanguageToggle } from './LanguageToggle'
 
 interface NavItem {
@@ -99,7 +99,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {t('קוד מקור ב-GitHub')}
         </a>{' '}
         ·{' '}
-        <a className="underline hover:text-brand-600" href="https://eden-alon.com/">
+        <a className="underline hover:text-brand-600" href={getLang() === 'he' ? 'https://eden-alon.com/he/' : 'https://eden-alon.com/'}>
           {t('האתר של עדן אלון')}
         </a>
       </footer>
