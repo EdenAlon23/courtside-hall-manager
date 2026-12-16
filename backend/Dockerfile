@@ -9,7 +9,7 @@ COPY src/Courtside.Core/Courtside.Core.csproj src/Courtside.Core/
 COPY src/Courtside.Data/Courtside.Data.csproj src/Courtside.Data/
 COPY src/Courtside.Services/Courtside.Services.csproj src/Courtside.Services/
 COPY src/Courtside.Api/Courtside.Api.csproj src/Courtside.Api/
-RUN dotnet restore src/Courtside.Api/Courtside.Api.csproj -r linux-x64
+RUN dotnet restore src/Courtside.Api/Courtside.Api.csproj -r linux-x64 -p:PublishReadyToRun=true
 COPY src/ src/
 # ReadyToRun: methods are precompiled to native code, so a cold start (the free plan sleeps when idle) spends
 # less time in the JIT before the first request is answered.
