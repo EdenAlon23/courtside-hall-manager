@@ -16,7 +16,7 @@ const DEMO_ACCOUNTS = [
 ] as const
 
 export function LoginPage() {
-  const { login } = useAuth()
+  const { login, logout, user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [error, setError] = useState<unknown>(null)
@@ -27,6 +27,8 @@ export function LoginPage() {
   const signIn = async (values: LoginForm) => {
     setError(null)
     try {
+      // Switching accounts: end the old session first so its refresh token is revoked, not just overwritten.
+      if (user) await logout()
       await login(values)
       await navigate(from, { replace: true })
     } catch (e) {
@@ -37,6 +39,23 @@ export function LoginPage() {
   return (
     <div className="mx-auto max-w-sm space-y-6">
       <h1 className="text-2xl font-extrabold">כניסה</h1>
+
+      {user ? (
+        <section aria-label="החשבון המחובר" className="space-y-3 rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200">
+          <p className="text-sm">
+            מחובר/ת כ-<strong>{user.fullName}</strong>{' '}
+            <span dir="ltr" className="text-slate-500">
+              ({user.email})
+            </span>
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => void navigate(from, { replace: true })}>המשך</Button>
+            <Button variant="secondary" onClick={() => void logout()}>
+              החלפת חשבון
+            </Button>
+          </div>
+        </section>
+      ) : null}
 
       <section aria-labelledby="demo-heading" className="space-y-2 rounded-2xl bg-brand-50 p-4 ring-1 ring-brand-100">
         <h2 id="demo-heading" className="text-sm font-bold">
@@ -60,7 +79,14 @@ export function LoginPage() {
 
       <form noValidate onSubmit={(e) => void handleSubmit(signIn)(e)} className="space-y-4">
         <FormAlert error={error} />
-        <FormField label="מייל" type="email" autoComplete="email" dir="ltr" error={formState.errors.email?.message} {...register('email')} />
+        <FormField
+          label="מייל"
+          type="email"
+          autoComplete="email"
+          dir="ltr"
+          error={formState.errors.email?.message}
+          {...register('email')}
+        />
         <FormField
           label="סיסמה"
           type="password"

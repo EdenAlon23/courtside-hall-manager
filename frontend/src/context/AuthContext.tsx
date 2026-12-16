@@ -61,6 +61,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await authService.logout().catch(() => undefined)
         clearSession()
       },
+      updateProfile: async (request) => {
+        const updated = await authService.updateMe(request)
+        setUser(updated)
+        return updated
+      },
+      changePassword: async (request) => applySession(await authService.changePassword(request)),
     }),
     [user, status, applySession, clearSession],
   )
