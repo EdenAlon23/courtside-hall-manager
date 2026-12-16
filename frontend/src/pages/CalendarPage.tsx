@@ -202,6 +202,9 @@ export function CalendarPage() {
   )
 }
 
+/** Right half (A) first, so in RTL each half cell sits on its side of the court. */
+const HALF_ORDER: Record<CourtArea, string> = { Full: 'order-1', HalfA: 'order-1', HalfB: 'order-2' }
+
 function describeCreated(booking: Booking): string {
   const when = timeRangeOf(booking.startLocal, booking.endLocal)
   const status = booking.status === 'Pending' ? ` (${STATUS_LABELS.Pending})` : ''
@@ -242,6 +245,7 @@ function CourtColumn({ court, bookings, hiddenOnMobile, canBook, scrollToTime, o
             const takenHalves = slot.isAvailable ? 0 : freeHalf ? 1 : 2
             const visibleHalves = here.some((b) => b.area === 'Full') ? 2 : here.length
             const hiddenHalves = Math.max(0, takenHalves - visibleHalves)
+            const hiddenArea: CourtArea = here.some((b) => b.area === 'HalfA') || freeHalf === 'HalfA' ? 'HalfB' : 'HalfA'
             // A half-court slot shows what is on each half: the booking(s) we may see, and a button for the free half.
             return (
               <li key={time} data-time={time} className="flex min-h-9 items-stretch gap-1 text-sm">
@@ -249,7 +253,7 @@ function CourtColumn({ court, bookings, hiddenOnMobile, canBook, scrollToTime, o
                 {here.map((booking) => (
                   <span
                     key={booking.id}
-                    className="flex min-w-0 flex-1 items-center rounded-lg px-2 text-snow shadow-[inset_0_1px_0_rgb(255_255_255/0.15)]"
+                    className={`flex min-w-0 flex-1 items-center rounded-lg px-2 text-snow shadow-[inset_0_1px_0_rgb(255_255_255/0.15)] ${HALF_ORDER[booking.area]}`}
                     style={{ backgroundColor: booking.teamColor ?? '#475569' }}
                     title={courtWithArea(booking.teamName ?? 'הזמנה פרטית', booking.area)}
                   >
@@ -263,13 +267,15 @@ function CourtColumn({ court, bookings, hiddenOnMobile, canBook, scrollToTime, o
                   </span>
                 ))}
                 {hiddenHalves > 0 ? (
-                  <span className="flex flex-1 items-center rounded-lg bg-slate-100 px-2 text-slate-500">½ תפוס</span>
+                  <span className={`flex flex-1 items-center rounded-lg bg-slate-100 px-2 text-slate-500 ${HALF_ORDER[hiddenArea]}`}>
+                    ½ תפוס
+                  </span>
                 ) : null}
                 {freeHalf ? (
                   <button
                     type="button"
                     onClick={() => onPick(time, freeHalf)}
-                    className="flex flex-1 items-center rounded-lg px-2 text-start ring-1 ring-emerald-200/70 transition hover:bg-emerald-50 hover:ring-emerald-700/60 focus-visible:ring-2 focus-visible:ring-brand-500"
+                    className={`${HALF_ORDER[freeHalf]} flex flex-1 items-center rounded-lg px-2 text-start ring-1 ring-emerald-200/70 transition hover:bg-emerald-50 hover:ring-emerald-700/60 focus-visible:ring-2 focus-visible:ring-brand-500`}
                   >
                     <span className="truncate text-emerald-700">{canBook ? '½ פנוי · להזמנה' : '½ פנוי'}</span>
                   </button>
