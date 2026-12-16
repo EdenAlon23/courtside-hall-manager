@@ -183,8 +183,8 @@ internal sealed partial class ClaudeAiAssistant : IAiAssistant, IDisposable
 
     private static Tool BookingTool(BookingIntentContext c)
     {
-        string?[] courtIds = [.. c.Courts.Select(x => x.Id.ToString()), null];
-        string?[] teamIds = [.. c.Teams.Select(x => x.Id.ToString()), null];
+        string[] courtIds = [.. c.Courts.Select(x => x.Id.ToString())];
+        string[] teamIds = [.. c.Teams.Select(x => x.Id.ToString())];
         return new Tool
         {
             Name = ProposeBookingTool,
@@ -196,8 +196,8 @@ internal sealed partial class ClaudeAiAssistant : IAiAssistant, IDisposable
                 ["type"] = JsonSerializer.SerializeToElement("object"),
                 ["properties"] = JsonSerializer.SerializeToElement(new Dictionary<string, object>
                 {
-                    ["courtId"] = new { type = NullableString, @enum = courtIds },
-                    ["teamId"] = new { type = NullableString, @enum = teamIds },
+                    ["courtId"] = NullableEnum(courtIds),
+                    ["teamId"] = NullableEnum(teamIds),
                     ["date"] = new { type = NullableString, description = "yyyy-MM-dd" },
                     ["startTime"] = new { type = NullableString, description = "HH:mm, 24-hour" },
                     ["durationMinutes"] = new { type = NullableInteger },
@@ -209,6 +209,15 @@ internal sealed partial class ClaudeAiAssistant : IAiAssistant, IDisposable
             }),
         };
     }
+
+    /// <summary>
+    /// "One of these ids, or null". The API rejects an <c>enum</c> next to <c>type: ["string", "null"]</c>
+    /// ("Enum value ... does not match declared type"), so the choice is written as <c>anyOf</c> of a string enum and null.
+    /// With no ids at all (a coach without teams) the field can only be null.
+    /// </summary>
+    internal static object NullableEnum(string[] ids) => ids.Length == 0
+        ? new { type = "null" }
+        : new { anyOf = new object[] { new { type = "string", @enum = ids }, new { type = "null" } } };
 
     private static string? ReadString(IReadOnlyDictionary<string, JsonElement> input, string key) =>
         input.TryGetValue(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
