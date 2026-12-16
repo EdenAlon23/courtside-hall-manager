@@ -41,16 +41,21 @@ export function occupancyAt(court: CourtAvailability, bookings: Booking[], date:
   if (full)
     return { isFullCourt: true, halfA: { kind: 'booking', booking: full }, halfB: { kind: 'booking', booking: full }, isClosed: false }
 
-  const half = (area: 'HalfA' | 'HalfB', isFree: boolean): HalfOccupant => {
+  // "Booked" ignores time: the *Available flags are false for every past slot, which would paint the past (and the
+  // slot under way right now) as taken. Older API responses without the flags fall back to availability.
+  const bookedA = slot.halfABooked ?? !slot.halfAAvailable
+  const bookedB = slot.halfBBooked ?? !slot.halfBAvailable
+  const half = (area: 'HalfA' | 'HalfB', isBooked: boolean): HalfOccupant => {
     const booking = active.find((b) => b.area === area)
     if (booking) return { kind: 'booking', booking }
-    return isFree ? { kind: 'free' } : { kind: 'taken' }
+    return isBooked ? { kind: 'taken' } : { kind: 'free' }
   }
-  const halfA = half('HalfA', slot.halfAAvailable)
-  const halfB = half('HalfB', slot.halfBAvailable)
+  const halfA = half('HalfA', bookedA)
+  const halfB = half('HalfB', bookedB)
   // A court that cannot be split is always shown as one area.
   if (!court.allowsHalfBooking) {
-    const whole: HalfOccupant = slot.isAvailable ? { kind: 'free' } : { kind: 'taken' }
+    const isBooked = slot.halfABooked !== undefined ? bookedA || bookedB : !slot.isAvailable
+    const whole: HalfOccupant = isBooked ? { kind: 'taken' } : { kind: 'free' }
     return { isFullCourt: true, halfA: whole, halfB: whole, isClosed: false }
   }
   return { isFullCourt: false, halfA, halfB, isClosed: false }

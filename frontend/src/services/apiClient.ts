@@ -8,6 +8,7 @@
  */
 
 import { trackRequest } from './requestActivity'
+import { getLang } from '../i18n'
 const API_BASE = import.meta.env.VITE_API_BASE ?? '/api/v1'
 
 export class ApiError extends Error {
@@ -76,7 +77,8 @@ export const apiGet = <T>(path: string, signal?: AbortSignal) => apiRequest<T>('
 
 function send(method: HttpMethod, path: string, { body, signal }: RequestOptions): Promise<Response> {
   const isForm = body instanceof FormData
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  // Accept-Language makes the API answer validation messages in the UI's language.
+  const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': getLang() }
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`
 

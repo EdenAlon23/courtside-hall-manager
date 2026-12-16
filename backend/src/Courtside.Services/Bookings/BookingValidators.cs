@@ -1,4 +1,5 @@
 using Courtside.Core.Dtos;
+using Courtside.Services.Validation;
 
 using FluentValidation;
 
@@ -41,10 +42,10 @@ internal sealed class CreateSeriesRequestValidator : AbstractValidator<CreateSer
         RuleFor(r => r.TeamId).NotEqual(Guid.Empty).When(r => r.TeamId.HasValue);
         RuleFor(r => r.DayOfWeek).IsInEnum();
         RuleFor(r => r.DurationMinutes).InclusiveBetween(15, BookingRules.MaxBookingMinutes);
-        RuleFor(r => r.ToDate).GreaterThanOrEqualTo(r => r.FromDate).WithMessage("End date must be on or after the start date.");
+        RuleFor(r => r.ToDate).GreaterThanOrEqualTo(r => r.FromDate).WithMessage(_ => ServerText.Localize("End date must be on or after the start date."));
         RuleFor(r => r.ToDate)
             .Must((r, to) => to.DayNumber - r.FromDate.DayNumber <= MaxSeriesDays)
-            .WithMessage("A series can span at most 26 weeks.");
+            .WithMessage(_ => ServerText.Localize("A series can span at most 26 weeks."));
         RuleFor(r => r.Notes).MaximumLength(500);
     }
 }

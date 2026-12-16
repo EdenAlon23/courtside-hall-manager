@@ -6,6 +6,7 @@ import { FormAlert } from './FormAlert'
 import { FormField } from './FormField'
 import { Modal } from './Modal'
 import { courtWithArea } from '../utils/bookingLabels'
+import { t } from '../i18n'
 
 interface CancelBookingDialogProps {
   booking: Booking
@@ -20,7 +21,7 @@ interface CancelBookingDialogProps {
 
 /** In-app confirmation (not window.confirm) so it is styled, accessible and explains the late-cancellation rule (BR-07). */
 export function CancelBookingDialog(props: CancelBookingDialogProps) {
-  const { booking, cancellationHours, title = 'ביטול הזמנה', confirmLabel = 'ביטול ההזמנה', isSaving, error, onConfirm, onClose } = props
+  const { booking, cancellationHours, title = t('ביטול הזמנה'), confirmLabel = t('ביטול ההזמנה'), isSaving, error, onConfirm, onClose } = props
   const [reason, setReason] = useState('')
   // Evaluated once when the dialog opens (Date.now is impure, so it must not run on every render).
   const [isLate] = useState(
@@ -36,14 +37,14 @@ export function CancelBookingDialog(props: CancelBookingDialogProps) {
         </p>
         {isLate ? (
           <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950 ring-1 ring-amber-200">
-            נשארו פחות מ-{cancellationHours} שעות עד תחילת ההזמנה, ולכן הביטול יסומן כביטול מאוחר והתשלום עדיין יידרש.
+            {t('נשארו פחות מ-{hours} שעות עד תחילת ההזמנה, ולכן הביטול יסומן כביטול מאוחר והתשלום עדיין יידרש.', { hours: cancellationHours })}
           </p>
         ) : null}
         <FormAlert error={error} />
-        <FormField label="סיבה (לא חובה)" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <FormField label={t('סיבה (לא חובה)')} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
-            חזרה
+            {t('חזרה')}
           </Button>
           <Button variant="danger" isLoading={isSaving} onClick={() => onConfirm(reason.trim() || null)}>
             {confirmLabel}

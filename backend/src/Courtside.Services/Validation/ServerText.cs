@@ -1,0 +1,34 @@
+using System.Globalization;
+
+namespace Courtside.Services.Validation;
+
+/// <summary>
+/// Hebrew versions of the API's own validation messages. English is the source text (as in the code), and the request's
+/// culture, set from Accept-Language by the request-localization middleware, picks the language. FluentValidation's
+/// built-in messages ("must not be empty", lengths) already ship in Hebrew and follow the same culture.
+/// </summary>
+public static class ServerText
+{
+    internal static readonly IReadOnlyDictionary<string, string> Hebrew = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["Choose at least one channel."] = "יש לבחור לפחות ערוץ אחד.",
+        ["Choose a team or players."] = "יש לבחור קבוצה או שחקנים.",
+        ["At most 200 recipients."] = "עד 200 נמענים.",
+        ["Closing time must be after opening time."] = "שעת הסגירה חייבת להיות אחרי שעת הפתיחה.",
+        ["Slot must be 15, 30 or 60 minutes."] = "יחידת הזמן חייבת להיות 15, 30 או 60 דקות.",
+        ["Minimum booking must be a multiple of the slot length."] = "ההזמנה המינימלית חייבת להיות כפולה של יחידת הזמן.",
+        ["Peak end must be after peak start."] = "סוף שעות השיא חייב להיות אחרי ההתחלה.",
+        ["Peak rate must be at least the regular rate."] = "תעריף השיא חייב להיות לפחות כמו התעריף הרגיל.",
+        ["Password is too common."] = "הסיסמה נפוצה מדי.",
+        ["Phone must be a valid Israeli number."] = "מספר הטלפון חייב להיות מספר ישראלי תקין.",
+        ["The new password must be different from the current one."] = "הסיסמה החדשה חייבת להיות שונה מהנוכחית.",
+        ["End date must be on or after the start date."] = "תאריך הסיום חייב להיות באותו יום או אחרי תאריך ההתחלה.",
+        ["A series can span at most 26 weeks."] = "סדרה יכולה להימשך עד 26 שבועות.",
+        ["Enter a valid Israeli phone number."] = "נא להזין מספר טלפון ישראלי תקין.",
+        ["Color must be #RRGGBB."] = "הצבע חייב להיות בפורמט ‎#RRGGBB.",
+    };
+
+    /// <summary>The message in the current UI culture: Hebrew for "he", the English source otherwise.</summary>
+    public static string Localize(string english) =>
+        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "he" && Hebrew.TryGetValue(english, out var hebrew) ? hebrew : english;
+}

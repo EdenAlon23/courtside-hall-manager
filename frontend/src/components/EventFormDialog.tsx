@@ -9,6 +9,7 @@ import { FormAlert } from './FormAlert'
 import { FormField } from './FormField'
 import { Modal } from './Modal'
 import { SelectField } from './SelectField'
+import { t } from '../i18n'
 
 interface EventFormDialogProps {
   event: TeamEvent | null
@@ -44,39 +45,39 @@ export function EventFormDialog({ event, isSaving, error, onSave, onClose }: Eve
     })
 
   return (
-    <Modal title={event ? 'עריכת אירוע' : 'אירוע חדש'} onClose={onClose}>
+    <Modal title={event ? t('עריכת אירוע') : t('אירוע חדש')} onClose={onClose}>
       <form noValidate onSubmit={(e) => void handleSubmit(submit)(e)} className="space-y-4">
         <FormAlert error={error} />
         <div className="grid grid-cols-2 gap-3">
           <SelectField
-            label="סוג"
+            label={t('סוג')}
             options={Object.entries(EVENT_TYPE_LABELS).map(([value, label]) => ({ value, label }))}
             {...register('type')}
           />
           <SelectField
-            label="משך"
-            options={DURATIONS.map((m) => ({ value: String(m), label: `${m} דק׳` }))}
+            label={t('משך')}
+            options={DURATIONS.map((m) => ({ value: String(m), label: t('{count} דק׳', { count: m }) }))}
             error={formState.errors.durationMinutes?.message}
             {...register('durationMinutes')}
           />
         </div>
-        <FormField label="כותרת" placeholder="למשל: משחק ליגה נגד מכבי" error={formState.errors.title?.message} {...register('title')} />
+        <FormField label={t('כותרת')} placeholder={t('למשל: משחק ליגה נגד מכבי')} error={formState.errors.title?.message} {...register('title')} />
         <div className="grid grid-cols-2 gap-3">
-          <FormField label="תאריך" type="date" error={formState.errors.date?.message} {...register('date')} />
-          <FormField label="שעה" type="time" step={900} error={formState.errors.startTime?.message} {...register('startTime')} />
+          <FormField label={t('תאריך')} type="date" error={formState.errors.date?.message} {...register('date')} />
+          <FormField label={t('שעה')} type="time" step={900} error={formState.errors.startTime?.message} {...register('startTime')} />
         </div>
         <FormField
-          label="מיקום"
-          placeholder="האולם / כתובת משחק חוץ"
+          label={t('מיקום')}
+          placeholder={t('האולם / כתובת משחק חוץ')}
           error={formState.errors.location?.message}
           {...register('location')}
         />
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="ghost" onClick={onClose}>
-            ביטול
+            {t('ביטול')}
           </Button>
           <Button type="submit" isLoading={isSaving}>
-            שמירה
+            {t('שמירה')}
           </Button>
         </div>
       </form>

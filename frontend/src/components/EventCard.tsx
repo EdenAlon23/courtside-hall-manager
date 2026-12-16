@@ -3,6 +3,7 @@ import { dateOf, formatDayHeading, timeOf, timeRangeOf } from '../utils/hallTime
 import { EVENT_TYPE_LABELS, RSVP_LABELS, RSVP_STYLES } from '../utils/teamLabels'
 import { Button } from './Button'
 import { ShareActions } from './ExternalLinks'
+import { t } from '../i18n'
 
 interface EventCardProps {
   event: TeamEvent
@@ -51,7 +52,7 @@ export function EventCard({
             <span className="tabular-nums">{timeRangeOf(event.startLocal, event.endLocal)}</span>
             {event.location ? ` · ${event.location}` : ''}
           </p>
-          {event.isCancelled ? <p className="text-sm font-semibold text-red-700">האירוע בוטל</p> : null}
+          {event.isCancelled ? <p className="text-sm font-semibold text-red-700">{t('האירוע בוטל')}</p> : null}
         </div>
       </div>
 
@@ -74,32 +75,32 @@ export function EventCard({
             type="button"
             onClick={() => onShowRsvps?.(event)}
             className="flex flex-wrap gap-1.5 rounded-xl p-1 hover:bg-slate-50"
-            aria-label="מי מגיע"
+            aria-label={t('מי מגיע')}
           >
-            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${RSVP_STYLES.Going}`}>{event.goingCount} מגיעים</span>
-            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${RSVP_STYLES.Maybe}`}>{event.maybeCount} אולי</span>
-            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${RSVP_STYLES.NotGoing}`}>{event.notGoingCount} לא</span>
-            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${RSVP_STYLES.None}`}>{noAnswer} לא ענו</span>
+            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${RSVP_STYLES.Going}`}>{t('{count} מגיעים', { count: event.goingCount })}</span>
+            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${RSVP_STYLES.Maybe}`}>{t('{count} אולי', { count: event.maybeCount })}</span>
+            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${RSVP_STYLES.NotGoing}`}>{t('{count} לא', { count: event.notGoingCount })}</span>
+            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${RSVP_STYLES.None}`}>{t('{count} לא ענו', { count: noAnswer })}</span>
           </button>
           {!event.isCancelled && !isPast ? (
             <div className="ms-auto flex flex-wrap gap-2">
               {noAnswer > 0 ? (
                 <Button variant="secondary" onClick={() => onRemind?.(event)}>
-                  תזכורת למי שלא ענה
+                  {t('תזכורת למי שלא ענה')}
                 </Button>
               ) : null}
               <Button variant="ghost" onClick={() => onEdit?.(event)}>
-                עריכה
+                {t('עריכה')}
               </Button>
               <Button variant="ghost" onClick={() => onCancel?.(event)}>
-                ביטול אירוע
+                {t('ביטול אירוע')}
               </Button>
             </div>
           ) : null}
         </div>
       ) : !event.isCancelled && !isPast ? (
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">מגיע/ה?</legend>
+          <legend className="text-sm font-medium">{t('מגיע/ה?')}</legend>
           <div className="grid grid-cols-3 gap-2">
             {RSVP_CHOICES.map((status) => (
               <button
@@ -119,7 +120,7 @@ export function EventCard({
         </fieldset>
       ) : event.myRsvp ? (
         <p className="text-sm">
-          ענית:{' '}
+          {t('ענית:')}{' '}
           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${RSVP_STYLES[event.myRsvp]}`}>{RSVP_LABELS[event.myRsvp]}</span>
         </p>
       ) : null}

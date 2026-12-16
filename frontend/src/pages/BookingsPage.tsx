@@ -9,12 +9,13 @@ import { useHallSettings } from '../hooks/useCourts'
 import type { Booking, IsoDate } from '../models/booking'
 import { addDays, dateOf, formatDayHeading, todayInHall, utcRangeAround } from '../utils/hallTime'
 import { BallLoader } from '../components/BallLoader'
+import { t } from '../i18n'
 
 type Action = { kind: 'cancel' | 'reject' | 'pay'; booking: Booking }
 
 const RANGES = [
-  { key: 'upcoming', label: '30 הימים הקרובים', from: 0, days: 30 },
-  { key: 'past', label: '30 הימים האחרונים', from: -30, days: 30 },
+  { key: 'upcoming', label: t('30 הימים הקרובים'), from: 0, days: 30 },
+  { key: 'past', label: t('30 הימים האחרונים'), from: -30, days: 30 },
 ] as const
 
 /** Coach: own and own-team bookings. Admin: everything, plus approve/reject and payments. */
@@ -57,9 +58,9 @@ export function BookingsPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">{isAdmin ? 'כל ההזמנות' : 'ההזמנות שלי'}</h1>
+        <h1 className="text-2xl font-extrabold">{isAdmin ? t('כל ההזמנות') : t('ההזמנות שלי')}</h1>
         <Link to="/calendar" className="rounded-xl bg-brand-600 px-4 py-2.5 font-semibold text-snow hover:bg-brand-500">
-          הזמנה ביומן
+          {t('הזמנה ביומן')}
         </Link>
       </div>
 
@@ -82,22 +83,22 @@ export function BookingsPage() {
             checked={showCancelled}
             onChange={(e) => setShowCancelled(e.target.checked)}
           />
-          הצגת מבוטלות
+          {t('הצגת מבוטלות')}
         </label>
       </div>
 
       {approve.error ? (
         <p role="alert" className="text-sm text-red-700">
-          האישור נכשל. ייתכן שההזמנה כבר טופלה.
+          {t('האישור נכשל. ייתכן שההזמנה כבר טופלה.')}
         </p>
       ) : null}
-      {bookings.isPending ? <BallLoader label="טוען הזמנות…" /> : null}
+      {bookings.isPending ? <BallLoader label={t('טוען הזמנות…')} /> : null}
       {bookings.isError ? (
         <p role="alert" className="text-red-700">
-          לא הצלחנו לטעון את ההזמנות.
+          {t('לא הצלחנו לטעון את ההזמנות.')}
         </p>
       ) : null}
-      {bookings.isSuccess && groups.length === 0 ? <p className="text-slate-600">אין הזמנות בטווח הזה.</p> : null}
+      {bookings.isSuccess && groups.length === 0 ? <p className="text-slate-600">{t('אין הזמנות בטווח הזה.')}</p> : null}
 
       {groups.map(([day, items]) => (
         <section key={day} aria-labelledby={`day-${day}`} className="space-y-2">
@@ -134,8 +135,8 @@ export function BookingsPage() {
         <CancelBookingDialog
           booking={action.booking}
           cancellationHours={0}
-          title="דחיית בקשת הזמנה"
-          confirmLabel="דחייה"
+          title={t('דחיית בקשת הזמנה')}
+          confirmLabel={t('דחייה')}
           isSaving={reject.isPending}
           error={reject.error}
           onConfirm={(reason) => reject.mutate({ id: action.booking.id, reason }, { onSuccess: () => setAction(null) })}
@@ -144,7 +145,7 @@ export function BookingsPage() {
       ) : null}
       {action?.kind === 'pay' ? (
         <PaymentDialog
-          title={`תשלום · ${action.booking.courtName} ${formatDayHeading(dateOf(action.booking.startLocal))}`}
+          title={`${t('תשלום')} · ${action.booking.courtName} ${formatDayHeading(dateOf(action.booking.startLocal))}`}
           outstanding={action.booking.price - action.booking.paidAmount}
           isSaving={pay.isPending}
           error={pay.error}

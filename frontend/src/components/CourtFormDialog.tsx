@@ -6,6 +6,7 @@ import { courtSchema, type CourtForm, type CourtFormInput } from '../schemas/cou
 import { Button } from './Button'
 import { FormAlert } from './FormAlert'
 import { FormField } from './FormField'
+import { t } from '../i18n'
 
 interface CourtFormDialogProps {
   court: Court | null
@@ -55,14 +56,14 @@ export function CourtFormDialog({ court, isSaving, error, onSave, onClose }: Cou
     >
       <form noValidate onSubmit={(e) => void handleSubmit(submit)(e)} className="space-y-4 p-5">
         <h2 id="court-dialog-title" className="text-lg font-bold">
-          {court ? `עריכת ${court.name}` : 'מגרש חדש'}
+          {court ? t('עריכת {name}', { name: court.name }) : t('מגרש חדש')}
         </h2>
         <FormAlert error={error} />
-        <FormField label="שם" error={formState.errors.name?.message} {...register('name')} />
-        <FormField label="תיאור" error={formState.errors.description?.message} {...register('description')} />
+        <FormField label={t('שם')} error={formState.errors.name?.message} {...register('name')} />
+        <FormField label={t('תיאור')} error={formState.errors.description?.message} {...register('description')} />
         <div className="grid grid-cols-2 gap-3">
           <FormField
-            label="תעריף לשעה (₪)"
+            label={t('תעריף לשעה (₪)')}
             type="number"
             inputMode="decimal"
             min={1}
@@ -70,7 +71,7 @@ export function CourtFormDialog({ court, isSaving, error, onSave, onClose }: Cou
             {...register('hourlyRate')}
           />
           <FormField
-            label="תעריף שיא (₪)"
+            label={t('תעריף שיא (₪)')}
             type="number"
             inputMode="decimal"
             error={formState.errors.peakHourlyRate?.message}
@@ -78,7 +79,7 @@ export function CourtFormDialog({ court, isSaving, error, onSave, onClose }: Cou
           />
         </div>
         <FormField
-          label="סדר תצוגה"
+          label={t('סדר תצוגה')}
           type="number"
           inputMode="numeric"
           min={0}
@@ -87,21 +88,21 @@ export function CourtFormDialog({ court, isSaving, error, onSave, onClose }: Cou
         />
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" className="size-5 accent-brand-600" {...register('isActive')} />
-          מגרש פעיל
+          {t('מגרש פעיל')}
         </label>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-0.5 size-5 accent-brand-600" {...register('allowsHalfBooking')} />
           <span>
-            אפשר להזמין חצי מגרש
-            <span className="block text-xs text-slate-500">שתי קבוצות יכולות להתאמן במקביל, כל אחת בחצי ובחצי מחיר.</span>
+            {t('אפשר להזמין חצי מגרש')}
+            <span className="block text-xs text-slate-500">{t('שתי קבוצות יכולות להתאמן במקביל, כל אחת בחצי ובחצי מחיר.')}</span>
           </span>
         </label>
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="ghost" onClick={() => dialogRef.current?.close()}>
-            ביטול
+            {t('ביטול')}
           </Button>
           <Button type="submit" isLoading={isSaving}>
-            שמירה
+            {t('שמירה')}
           </Button>
         </div>
       </form>

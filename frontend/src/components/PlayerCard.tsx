@@ -2,6 +2,7 @@ import type { RosterEntry } from '../models/team'
 import { formatPhone, telHref, whatsAppHref } from '../utils/phone'
 import { MEMBER_ROLE_LABELS } from '../utils/teamLabels'
 import { Button } from './Button'
+import { t } from '../i18n'
 
 interface PlayerCardProps {
   player: RosterEntry
@@ -31,40 +32,41 @@ export function PlayerCard({ player, canManage, onEdit, onRemove }: PlayerCardPr
             </span>
           ) : null}
         </p>
-        <p className="text-sm text-slate-600" dir="ltr" style={{ textAlign: 'right' }}>
-          {formatPhone(player.phoneE164)}
+        <p className="text-sm text-slate-600">
+          {/* The number reads left-to-right in both languages; the paragraph keeps the page's alignment. */}
+          <span dir="ltr">{formatPhone(player.phoneE164)}</span>
         </p>
         <p className="flex flex-wrap gap-1.5 text-xs">
-          {!player.consentMessaging ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">ללא הסכמה ל-SMS</span> : null}
-          {player.hasAppAccount ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800">מחובר לאפליקציה</span> : null}
+          {!player.consentMessaging ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">{t('ללא הסכמה ל-SMS')}</span> : null}
+          {player.hasAppAccount ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800">{t('מחובר לאפליקציה')}</span> : null}
           {player.guardianName ? (
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">הורה: {player.guardianName}</span>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">{t('הורה: {name}', { name: player.guardianName ?? '' })}</span>
           ) : null}
           {player.otherTeams.length > 0 ? (
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">גם ב: {player.otherTeams.join(', ')}</span>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">{t('גם ב: {teams}', { teams: player.otherTeams.join(', ') })}</span>
           ) : null}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <a className={linkClass} href={telHref(player.phoneE164)} aria-label={`התקשרות ל${player.fullName}`}>
-          📞 חיוג
+        <a className={linkClass} href={telHref(player.phoneE164)} aria-label={t('התקשרות ל{name}', { name: player.fullName })}>
+          {t('📞 חיוג')}
         </a>
         <a
           className={linkClass}
           href={whatsAppHref(player.phoneE164)}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`WhatsApp ל${player.fullName}`}
+          aria-label={t('WhatsApp ל{name}', { name: player.fullName })}
         >
           💬 WhatsApp
         </a>
         {canManage ? (
           <>
             <Button variant="secondary" onClick={() => onEdit(player)}>
-              עריכה
+              {t('עריכה')}
             </Button>
             <Button variant="ghost" onClick={() => onRemove(player)}>
-              הסרה
+              {t('הסרה')}
             </Button>
           </>
         ) : null}

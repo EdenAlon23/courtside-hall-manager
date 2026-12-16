@@ -6,6 +6,8 @@ import { ROLE_LABELS } from '../utils/roles'
 import { BallIcon } from './BallLoader'
 import { ServerWakeBanner } from './ServerWakeBanner'
 import { CourtBackdrop } from './CourtBackdrop'
+import { t } from '../i18n'
+import { LanguageToggle } from './LanguageToggle'
 
 interface NavItem {
   to: string
@@ -19,16 +21,16 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: '/', label: 'בית', icon: '🏠', guestOnly: true },
-  { to: '/calendar', label: 'יומן', icon: '📅' },
-  { to: '/hall', label: 'האולם', icon: '🏟️', desktopOnlyWhenLoggedIn: true },
-  { to: '/bookings', label: 'הזמנות', icon: '📋', roles: ['Admin', 'Coach'] },
-  { to: '/teams', label: 'קבוצות', icon: '👥', roles: ['Admin', 'Coach'] },
-  { to: '/schedule', label: 'הלו״ז שלי', icon: '🗓️', roles: ['Player'] },
-  { to: '/inbox', label: 'הודעות', icon: '✉️', roles: ['Player'] },
-  { to: '/courts', label: 'מגרשים', icon: '🏀', desktopOnlyWhenLoggedIn: true },
-  { to: '/admin/payments', label: 'תשלומים', icon: '💰', roles: ['Admin'] },
-  { to: '/admin/settings', label: 'הגדרות', icon: '⚙️', roles: ['Admin'] },
+  { to: '/', label: t('בית'), icon: '🏠', guestOnly: true },
+  { to: '/calendar', label: t('יומן'), icon: '📅' },
+  { to: '/hall', label: t('האולם'), icon: '🏟️', desktopOnlyWhenLoggedIn: true },
+  { to: '/bookings', label: t('הזמנות'), icon: '📋', roles: ['Admin', 'Coach'] },
+  { to: '/teams', label: t('קבוצות'), icon: '👥', roles: ['Admin', 'Coach'] },
+  { to: '/schedule', label: t('הלו״ז שלי'), icon: '🗓️', roles: ['Player'] },
+  { to: '/inbox', label: t('הודעות'), icon: '✉️', roles: ['Player'] },
+  { to: '/courts', label: t('מגרשים'), icon: '🏀', desktopOnlyWhenLoggedIn: true },
+  { to: '/admin/payments', label: t('תשלומים'), icon: '💰', roles: ['Admin'] },
+  { to: '/admin/settings', label: t('הגדרות'), icon: '⚙️', roles: ['Admin'] },
 ]
 
 /** Mobile-first layout: bottom navigation on phones, inline nav in the header from sm and up. */
@@ -47,7 +49,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               Court<span className="text-brand-500">side</span>
             </span>
           </Link>
-          <nav aria-label="ניווט ראשי" className="ms-6 hidden gap-1 sm:flex">
+          <nav aria-label={t('ניווט ראשי')} className="ms-6 hidden gap-1 sm:flex">
             {items.map((item) => (
               <NavLink
                 key={item.to}
@@ -62,25 +64,26 @@ export function AppShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="ms-auto flex items-center gap-3 text-sm">
+            <LanguageToggle />
             {user ? (
               <>
                 <Link
                   to="/profile"
-                  aria-label={`הפרופיל שלי: ${user.fullName}`}
+                  aria-label={t('הפרופיל שלי: {name}', { name: user.fullName })}
                   className="rounded-lg px-2 py-1.5 hover:bg-snow/10 hover:text-snow"
                 >
                   <span className="hidden sm:inline">
                     {user.fullName} · <span className="text-brand-300">{ROLE_LABELS[user.role]}</span>
                   </span>
-                  <span className="sm:hidden">פרופיל</span>
+                  <span className="sm:hidden">{t('פרופיל')}</span>
                 </Link>
                 <button type="button" onClick={() => void logout()} className="rounded-lg px-3 py-1.5 hover:bg-snow/10">
-                  יציאה
+                  {t('יציאה')}
                 </button>
               </>
             ) : (
               <Link to="/login" className="rounded-lg bg-brand-600 px-3 py-1.5 font-semibold hover:bg-brand-500">
-                כניסה
+                {t('כניסה')}
               </Link>
             )}
           </div>
@@ -91,14 +94,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:py-8">{children}</main>
 
       <footer className="hidden px-4 py-6 text-center text-xs text-slate-500 sm:block">
-        פרויקט גמר · קורס LLM ·{' '}
+        {t('פרויקט גמר · קורס LLM')} ·{' '}
         <a className="underline hover:text-brand-600" href="https://github.com/EdenAlon23/courtside-hall-manager">
-          קוד מקור ב-GitHub
+          {t('קוד מקור ב-GitHub')}
         </a>
       </footer>
 
       <nav
-        aria-label="ניווט תחתון"
+        aria-label={t('ניווט תחתון')}
         className="fixed inset-x-0 bottom-0 z-20 flex border-t border-snow/5 bg-night/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
       >
         {items

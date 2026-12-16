@@ -207,9 +207,9 @@ internal sealed class SendMessageRequestValidator : AbstractValidator<SendMessag
     {
         RuleFor(r => r.Body).NotEmpty().MaximumLength(2000);
         RuleFor(r => r.Subject).MaximumLength(120);
-        RuleFor(r => r.Channels).NotEmpty().WithMessage("Choose at least one channel.");
+        RuleFor(r => r.Channels).NotEmpty().WithMessage(_ => ServerText.Localize("Choose at least one channel."));
         RuleForEach(r => r.Channels).IsInEnum();
-        RuleFor(r => r.PlayerIds).NotEmpty().When(r => r.TeamId is null).WithMessage("Choose a team or players.");
-        RuleFor(r => r.PlayerIds).Must(p => p is null || p.Count <= 200).WithMessage("At most 200 recipients.");
+        RuleFor(r => r.PlayerIds).NotEmpty().When(r => r.TeamId is null).WithMessage(_ => ServerText.Localize("Choose a team or players."));
+        RuleFor(r => r.PlayerIds).Must(p => p is null || p.Count <= 200).WithMessage(_ => ServerText.Localize("At most 200 recipients."));
     }
 }

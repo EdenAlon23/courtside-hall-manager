@@ -8,13 +8,14 @@ import { formatShekels } from '../utils/currency'
 import { dateOf, formatDayHeading, formatDuration, minutesBetween, timeOf, timeRangeOf } from '../utils/hallTime'
 import type { BookingDraft } from './BookingFormDialog'
 import { Button } from './Button'
+import { t } from '../i18n'
 
 interface AiBookingBoxProps {
   /** Opens the regular booking form, prefilled. The form's own submit is the only path that creates a booking (BR-08). */
   onUseProposal: (draft: BookingDraft) => void
 }
 
-const EXAMPLE = 'מגרש 2 ביום שלישי ב-20:00 לשעתיים להפועל נוער'
+const EXAMPLE = t('מגרש 2 ביום שלישי ב-20:00 לשעתיים להפועל נוער')
 
 /**
  * Free-text booking: the coach writes a sentence, the server turns it into a checked proposal (price, availability,
@@ -40,28 +41,28 @@ export function AiBookingBox({ onUseProposal }: AiBookingBoxProps) {
           <span aria-hidden="true" className="rounded-md bg-brand-600 px-1.5 py-0.5 text-xs font-black text-snow">
             AI
           </span>
-          הזמנה בשפה חופשית
+          {t('הזמנה בשפה חופשית')}
         </h2>
         {quota.data ? (
           <p className="text-xs text-slate-500">
-            {quota.data.isLiveModel ? 'Claude' : 'מצב דמו: מנתח כללים'} · נותרו {quotaLeft} בקשות היום
+            {quota.data.isLiveModel ? 'Claude' : t('מצב דמו: מנתח כללים')} · {t('נותרו {count} בקשות היום', { count: quotaLeft ?? 0 })}
           </p>
         ) : null}
       </div>
       <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
         <label htmlFor="ai-booking-text" className="sr-only">
-          תארו את ההזמנה במילים
+          {t('תארו את ההזמנה במילים')}
         </label>
         <input
           id="ai-booking-text"
           value={text}
           maxLength={500}
           onChange={(e) => setText(e.target.value)}
-          placeholder={`למשל: ${EXAMPLE}`}
+          placeholder={t('למשל: {example}', { example: EXAMPLE })}
           className="block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base shadow-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
         />
         <Button type="submit" isLoading={parse.isPending} disabled={text.trim().length < 3 || quotaLeft === 0} className="shrink-0">
-          הצע הזמנה
+          {t('הצע הזמנה')}
         </Button>
       </form>
 
@@ -85,7 +86,7 @@ function ProposalView({ proposal, onUse }: { proposal: BookingProposal; onUse: (
         {proposal.issues.map((issue) => (
           <p key={issue}>{issue}</p>
         ))}
-        <p className="text-xs">אפשר לדייק את המשפט ולנסות שוב.</p>
+        <p className="text-xs">{t('אפשר לדייק את המשפט ולנסות שוב.')}</p>
       </div>
     )
   }
@@ -103,19 +104,19 @@ function ProposalView({ proposal, onUse }: { proposal: BookingProposal; onUse: (
   return (
     <div role="status" className="animate-rise space-y-3 rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-        <Item label="מגרש" value={courtWithArea(preview.courtName, preview.area)} />
-        <Item label="קבוצה" value={preview.teamName ?? 'פרטית'} />
-        <Item label="מתי" value={`${formatDayHeading(dateOf(preview.startLocal))}, ${timeRangeOf(preview.startLocal, preview.endLocal)}`} />
-        <Item label="מחיר" value={`${formatShekels(preview.price)} · ${formatDuration(preview.durationMinutes)}`} />
+        <Item label={t('מגרש')} value={courtWithArea(preview.courtName, preview.area)} />
+        <Item label={t('קבוצה')} value={preview.teamName ?? t('פרטית')} />
+        <Item label={t('מתי')} value={`${formatDayHeading(dateOf(preview.startLocal))}, ${timeRangeOf(preview.startLocal, preview.endLocal)}`} />
+        <Item label={t('מחיר')} value={`${formatShekels(preview.price)} · ${formatDuration(preview.durationMinutes)}`} />
       </dl>
       {preview.initialStatus === 'Pending' ? (
-        <p className="text-xs text-slate-600">ההזמנה תיכנס כ{STATUS_LABELS.Pending} עד אישור מנהל האולם.</p>
+        <p className="text-xs text-slate-600">{t('ההזמנה תיכנס כ{status} עד אישור מנהל האולם.', { status: STATUS_LABELS.Pending })}</p>
       ) : null}
       {preview.isAvailable ? (
-        <Button onClick={() => onUse(toDraft(preview.courtId, preview.startLocal, preview.endLocal, preview.area))}>המשך לאישור</Button>
+        <Button onClick={() => onUse(toDraft(preview.courtId, preview.startLocal, preview.endLocal, preview.area))}>{t('המשך לאישור')}</Button>
       ) : (
         <div className="space-y-2 text-sm">
-          <p className="font-semibold text-amber-900">המגרש תפוס בזמן הזה.</p>
+          <p className="font-semibold text-amber-900">{t('המגרש תפוס בזמן הזה.')}</p>
           {preview.alternatives.length > 0 ? (
             <ul className="flex flex-wrap gap-2">
               {preview.alternatives.map((alt) => (
@@ -131,7 +132,7 @@ function ProposalView({ proposal, onUse }: { proposal: BookingProposal; onUse: (
               ))}
             </ul>
           ) : (
-            <p>אין חלופה פנויה באותו יום.</p>
+            <p>{t('אין חלופה פנויה באותו יום.')}</p>
           )}
         </div>
       )}

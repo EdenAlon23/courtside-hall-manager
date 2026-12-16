@@ -11,6 +11,7 @@ import { Button } from './Button'
 import { FormAlert } from './FormAlert'
 import { FormField } from './FormField'
 import { Modal } from './Modal'
+import { t } from '../i18n'
 
 export interface MessageDraft {
   subject: string
@@ -80,19 +81,19 @@ export function MessageComposerDialog({ teamId, teamName, roster, draft, isSendi
     })
 
   return (
-    <Modal title={`הודעה ל${teamName}`} onClose={onClose}>
+    <Modal title={t('הודעה ל{team}', { team: teamName })} onClose={onClose}>
       <form noValidate onSubmit={(e) => void handleSubmit(submit)(e)} className="space-y-4">
         <FormAlert error={error} />
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">נמענים</legend>
+          <legend className="text-sm font-medium">{t('נמענים')}</legend>
           <div className="flex gap-4 text-sm">
             <label className="flex items-center gap-2">
               <input type="radio" value="team" className="size-5 accent-brand-600" {...register('audience')} />
-              כל הקבוצה ({roster.length})
+              {t('כל הקבוצה ({count})', { count: roster.length })}
             </label>
             <label className="flex items-center gap-2">
               <input type="radio" value="selected" className="size-5 accent-brand-600" {...register('audience')} />
-              שחקנים נבחרים
+              {t('שחקנים נבחרים')}
             </label>
           </div>
           {audience === 'selected' ? (
@@ -108,7 +109,7 @@ export function MessageComposerDialog({ teamId, teamName, roster, draft, isSendi
           {formState.errors.playerIds ? <p className="text-sm text-red-700">{formState.errors.playerIds.message}</p> : null}
         </fieldset>
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">ערוצים</legend>
+          <legend className="text-sm font-medium">{t('ערוצים')}</legend>
           <div className="grid grid-cols-2 gap-2 text-sm">
             {CHANNELS.map((channel) => (
               <label key={channel} className="flex items-center gap-2">
@@ -119,29 +120,29 @@ export function MessageComposerDialog({ teamId, teamName, roster, draft, isSendi
           </div>
           {formState.errors.channels ? <p className="text-sm text-red-700">{formState.errors.channels.message}</p> : null}
           {usesPhone && noConsent > 0 ? (
-            <p className="text-xs text-amber-800">{noConsent} שחקנים בלי הסכמה ל-SMS/WhatsApp יקבלו רק את ההודעה באפליקציה.</p>
+            <p className="text-xs text-amber-800">{t('{count} שחקנים בלי הסכמה ל-SMS/WhatsApp יקבלו רק את ההודעה באפליקציה.', { count: noConsent })}</p>
           ) : null}
           <p className="text-xs text-slate-500">
-            בגרסת הדמו SMS, WhatsApp ואימייל עוברים דרך ספק מדומה: הסטטוסים אמיתיים, אבל לא נשלחת הודעה לטלפון.
+            {t('בגרסת הדמו SMS, WhatsApp ואימייל עוברים דרך ספק מדומה: הסטטוסים אמיתיים, אבל לא נשלחת הודעה לטלפון.')}
           </p>
         </fieldset>
         <details className="group rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
-          <summary className="cursor-pointer text-sm font-semibold text-brand-700">נסח עם AI</summary>
+          <summary className="cursor-pointer text-sm font-semibold text-brand-700">{t('נסח עם AI')}</summary>
           <div className="mt-3 space-y-2">
             <label htmlFor="ai-intent" className="block text-sm font-medium">
-              מה רוצים להגיד?
+              {t('מה רוצים להגיד?')}
             </label>
             <input
               id="ai-intent"
               value={intent}
               maxLength={500}
               onChange={(e) => setIntent(e.target.value)}
-              placeholder="למשל: האימון ביום חמישי עובר ל-21:00"
+              placeholder={t('למשל: האימון ביום חמישי עובר ל-21:00')}
               className="block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base shadow-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
             />
             <div className="flex flex-wrap items-center gap-3">
               <fieldset className="flex gap-3 text-sm">
-                <legend className="sr-only">טון</legend>
+                <legend className="sr-only">{t('טון')}</legend>
                 {(['Friendly', 'Formal'] as const).map((value) => (
                   <label key={value} className="flex items-center gap-1.5">
                     <input
@@ -151,7 +152,7 @@ export function MessageComposerDialog({ teamId, teamName, roster, draft, isSendi
                       onChange={() => setTone(value)}
                       className="size-5 accent-brand-600"
                     />
-                    {value === 'Friendly' ? 'חברי' : 'רשמי'}
+                    {value === 'Friendly' ? t('חברי') : t('רשמי')}
                   </label>
                 ))}
               </fieldset>
@@ -162,7 +163,7 @@ export function MessageComposerDialog({ teamId, teamName, roster, draft, isSendi
                 disabled={intent.trim().length < 3}
                 onClick={requestDraft}
               >
-                נסח
+                {t('נסח')}
               </Button>
             </div>
             {draftMessage.isError ? (
@@ -170,13 +171,13 @@ export function MessageComposerDialog({ teamId, teamName, roster, draft, isSendi
                 {describeAiError(draftMessage.error)}
               </p>
             ) : null}
-            {isAiAssisted ? <p className="text-xs text-slate-500">הטיוטה נכנסה לשדות למטה. כדאי לקרוא ולערוך לפני השליחה.</p> : null}
+            {isAiAssisted ? <p className="text-xs text-slate-500">{t('הטיוטה נכנסה לשדות למטה. כדאי לקרוא ולערוך לפני השליחה.')}</p> : null}
           </div>
         </details>
-        <FormField label="נושא (לא חובה)" error={formState.errors.subject?.message} {...register('subject')} />
+        <FormField label={t('נושא (לא חובה)')} error={formState.errors.subject?.message} {...register('subject')} />
         <div className="space-y-1">
           <label htmlFor="message-body" className="block text-sm font-medium">
-            הודעה
+            {t('הודעה')}
           </label>
           <textarea
             id="message-body"
@@ -193,10 +194,10 @@ export function MessageComposerDialog({ teamId, teamName, roster, draft, isSendi
         </div>
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="ghost" onClick={onClose}>
-            ביטול
+            {t('ביטול')}
           </Button>
           <Button type="submit" isLoading={isSending}>
-            שליחה
+            {t('שליחה')}
           </Button>
         </div>
       </form>

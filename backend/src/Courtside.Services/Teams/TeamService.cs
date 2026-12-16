@@ -147,7 +147,7 @@ internal sealed partial class UpsertTeamRequestValidator : AbstractValidator<Ups
     {
         RuleFor(r => r.Name).NotEmpty().MaximumLength(80);
         RuleFor(r => r.AgeGroup).MaximumLength(30);
-        RuleFor(r => r.Color).NotEmpty().Matches(HexColor()).WithMessage("Color must be #RRGGBB.");
+        RuleFor(r => r.Color).NotEmpty().Matches(HexColor()).WithMessage(_ => ServerText.Localize("Color must be #RRGGBB."));
     }
 
     [GeneratedRegex("^#[0-9A-Fa-f]{6}$")]

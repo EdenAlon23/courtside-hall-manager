@@ -8,6 +8,7 @@ import type { CourtAvailability, TeamSummary } from '../models/booking'
 import { COURT_AREA_LABELS } from '../utils/bookingLabels'
 import { nowTimeInHall, occupancyAt, type CourtOccupancy, type HalfOccupant } from '../utils/hallLive'
 import { formatDayHeading, timeOf, todayInHall, utcRangeAround } from '../utils/hallTime'
+import { dirOf, getLang, t } from '../i18n'
 
 const LIVE_TICK_MS = 30_000
 const TAKEN_FILL = 'rgba(148, 163, 184, 0.35)'
@@ -45,9 +46,9 @@ export function HallPage() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black sm:text-3xl">האולם {pickedTime ? `ב-${pickedTime}` : 'עכשיו'}</h1>
+          <h1 className="text-2xl font-black sm:text-3xl">{pickedTime ? t('האולם ב-{time}', { time: pickedTime }) : t('האולם עכשיו')}</h1>
           <p className="text-sm text-slate-600">
-            {formatDayHeading(date)} · {courts.length > 0 ? `${inUse} מתוך ${courts.length} מגרשים בשימוש` : ''}
+            {formatDayHeading(date)} · {courts.length > 0 ? t('{inUse} מתוך {total} מגרשים בשימוש', { inUse, total: courts.length }) : ''}
           </p>
         </div>
         {pickedTime ? (
@@ -56,19 +57,19 @@ export function HallPage() {
             onClick={() => setPickedTime(null)}
             className="rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-snow"
           >
-            חזרה לזמן אמת
+            {t('חזרה לזמן אמת')}
           </button>
         ) : (
           <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-700 ring-1 ring-emerald-200">
             <span className="size-2 animate-pulse rounded-full bg-emerald-500 motion-reduce:animate-none" aria-hidden="true" />
-            בזמן אמת · <span dir="ltr">{time}</span>
+            {t('בזמן אמת ·')} <span dir="ltr">{time}</span>
           </span>
         )}
       </header>
 
       {slotTimes.length > 0 ? (
         <label className="block space-y-1">
-          <span className="text-sm font-medium">שעה ביום</span>
+          <span className="text-sm font-medium">{t('שעה ביום')}</span>
           <input
             type="range"
             min={0}
@@ -78,17 +79,18 @@ export function HallPage() {
             onChange={(e) => setPickedTime(slotTimes[Number(e.target.value)] ?? null)}
             className="w-full accent-brand-600"
           />
-          <span className="flex justify-between text-xs text-slate-500" dir="ltr">
+          {/* Follows the page direction, like the range input: the first slot sits at the start side in both languages. */}
+          <span className="flex justify-between text-xs text-slate-500">
             <span>{slotTimes[0]}</span>
             <span>{slotTimes[slotTimes.length - 1]}</span>
           </span>
         </label>
       ) : null}
 
-      {availability.isPending ? <BallLoader label="טוען את האולם…" /> : null}
+      {availability.isPending ? <BallLoader label={t('טוען את האולם…')} /> : null}
       {availability.isError ? (
         <p role="alert" className="text-red-700">
-          לא הצלחנו לטעון את האולם. ייתכן שהשרת מתעורר, נסו שוב בעוד רגע.
+          {t('לא הצלחנו לטעון את האולם. ייתכן שהשרת מתעורר, נסו שוב בעוד רגע.')}
         </p>
       ) : null}
 
@@ -101,9 +103,9 @@ export function HallPage() {
       </ul>
 
       <p className="flex flex-wrap gap-4 text-xs text-slate-500">
-        <Legend swatch="bg-transparent ring-1 ring-orange-300/70" label="פנוי" />
-        <Legend swatch="bg-slate-400/40" label="תפוס" />
-        <Legend swatch="bg-brand-500" label={canSeeTeams ? 'בצבע הקבוצה' : 'התחברו כמאמן כדי לראות את הקבוצות שלכם'} />
+        <Legend swatch="bg-transparent ring-1 ring-orange-300/70" label={t('פנוי')} />
+        <Legend swatch="bg-slate-400/40" label={t('תפוס')} />
+        <Legend swatch="bg-brand-500" label={canSeeTeams ? t('בצבע הקבוצה') : t('התחברו כמאמן כדי לראות את הקבוצות שלכם')} />
       </p>
     </div>
   )
@@ -126,7 +128,7 @@ function CourtLiveCard({
     <section aria-label={`${court.courtName}: ${summary}`} className="card space-y-2 rounded-2xl p-3 ring-1 ring-slate-200">
       <h2 className="flex items-center justify-between font-bold">
         {court.courtName}
-        {occupancy.isClosed ? <span className="text-xs font-normal text-slate-500">סגור בשעה הזו</span> : null}
+        {occupancy.isClosed ? <span className="text-xs font-normal text-slate-500">{t('סגור בשעה הזו')}</span> : null}
       </h2>
       <CourtDiagram
         halfAFill={occupancy.isClosed ? TAKEN_FILL : fill(occupancy.halfA)}
@@ -141,7 +143,7 @@ function CourtLiveCard({
           // dir=ltr + row-reverse: half A (right) is drawn on the right in every locale.
           <div className="absolute inset-0 flex flex-row-reverse" dir="ltr">
             {[occupancy.halfA, occupancy.halfB].map((half, i) => (
-              <div key={i} className="flex flex-1 items-center justify-center p-2" dir="rtl">
+              <div key={i} className="flex flex-1 items-center justify-center p-2" dir={dirOf(getLang())}>
                 <Occupant half={half} teamsById={teamsById} />
               </div>
             ))}
@@ -154,8 +156,8 @@ function CourtLiveCard({
 }
 
 function Occupant({ half, teamsById }: { half: HalfOccupant; teamsById: Map<string, TeamSummary> }) {
-  if (half.kind === 'free') return <span className="rounded-full bg-night/75 px-2 py-0.5 text-xs font-semibold text-emerald-300">פנוי</span>
-  if (half.kind === 'taken') return <span className="rounded-full bg-night/75 px-2 py-0.5 text-xs font-semibold text-snow">תפוס</span>
+  if (half.kind === 'free') return <span className="rounded-full bg-night/75 px-2 py-0.5 text-xs font-semibold text-emerald-300">{t('פנוי')}</span>
+  if (half.kind === 'taken') return <span className="rounded-full bg-night/75 px-2 py-0.5 text-xs font-semibold text-snow">{t('תפוס')}</span>
   const { booking } = half
   const team = booking.teamId ? teamsById.get(booking.teamId) : undefined
   return (
@@ -172,10 +174,10 @@ function Occupant({ half, teamsById }: { half: HalfOccupant; teamsById: Map<stri
         />
       ) : null}
       <span className="max-w-full truncate rounded-full bg-night/70 px-2 py-0.5 text-xs font-bold text-snow">
-        {booking.teamName ?? booking.notes ?? 'הזמנה פרטית'}
+        {booking.teamName ?? booking.notes ?? t('הזמנה פרטית')}
       </span>
       <span className="rounded-full bg-night/60 px-2 text-[0.65rem] text-snow/80" dir="ltr">
-        עד {timeOf(booking.endLocal)}
+        {t('עד {time}', { time: timeOf(booking.endLocal) })}
       </span>
     </span>
   )
@@ -192,9 +194,9 @@ function Legend({ swatch, label }: { swatch: string; label: string }) {
 
 /** One sentence per court for screen readers, since the drawing itself is decorative. */
 function describe(court: CourtAvailability, o: CourtOccupancy): string {
-  if (o.isClosed) return 'סגור'
-  const name = (h: HalfOccupant) => (h.kind === 'booking' ? (h.booking.teamName ?? 'הזמנה פרטית') : h.kind === 'taken' ? 'תפוס' : 'פנוי')
-  if (o.isFullCourt) return court.allowsHalfBooking ? `מגרש מלא: ${name(o.halfA)}` : name(o.halfA)
+  if (o.isClosed) return t('סגור')
+  const name = (h: HalfOccupant) => (h.kind === 'booking' ? (h.booking.teamName ?? t('הזמנה פרטית')) : h.kind === 'taken' ? t('תפוס') : t('פנוי'))
+  if (o.isFullCourt) return court.allowsHalfBooking ? t('מגרש מלא: {name}', { name: name(o.halfA) }) : name(o.halfA)
   return `${COURT_AREA_LABELS.HalfA}: ${name(o.halfA)}. ${COURT_AREA_LABELS.HalfB}: ${name(o.halfB)}.`
 }
 

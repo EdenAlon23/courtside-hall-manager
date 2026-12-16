@@ -1,4 +1,5 @@
 import { BallIcon } from './BallLoader'
+import { t } from '../i18n'
 
 interface SuccessNoticeProps {
   message: string
@@ -21,7 +22,7 @@ export function SuccessNotice({ message, onClose }: SuccessNoticeProps) {
       </span>
       <span className="flex-1">{message}</span>
       <button type="button" className="text-emerald-700 underline" onClick={onClose}>
-        סגירה
+        {t('סגירה')}
       </button>
     </div>
   )

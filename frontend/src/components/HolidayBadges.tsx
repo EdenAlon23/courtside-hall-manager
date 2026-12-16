@@ -1,6 +1,7 @@
 import { useHolidays } from '../hooks/useCourts'
 import type { IsoDate } from '../models/booking'
 import { addDays } from '../utils/hallTime'
+import { t } from '../i18n'
 
 /**
  * Israeli holidays on the shown day (from Hebcal, through our API). One request per month shown, so paging through days
@@ -21,7 +22,7 @@ export function HolidayBadges({ date }: { date: IsoDate }) {
           {h.title}
         </span>
       ))}
-      {isYomTov ? <span className="text-amber-800">יום חג: ייתכן שהאולם סגור או פועל בשעות מקוצרות.</span> : null}
+      {isYomTov ? <span className="text-amber-800">{t('יום חג: ייתכן שהאולם סגור או פועל בשעות מקוצרות.')}</span> : null}
     </div>
   )
 }

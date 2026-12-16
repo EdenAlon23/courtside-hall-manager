@@ -6,6 +6,7 @@ import { formatShekels } from '../utils/currency'
 import { dateOf, formatDayHeading, timeOf } from '../utils/hallTime'
 import { Button } from '../components/Button'
 import { BallLoader } from '../components/BallLoader'
+import { t } from '../i18n'
 
 /** Admin debt report (bookings not fully paid, including late cancellations) with inline payment recording. */
 export function PaymentsPage() {
@@ -15,22 +16,22 @@ export function PaymentsPage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-extrabold">תשלומים פתוחים</h1>
+      <h1 className="text-2xl font-extrabold">{t('תשלומים פתוחים')}</h1>
 
-      {report.isPending ? <BallLoader label="טוען…" /> : null}
+      {report.isPending ? <BallLoader label={t('טוען…')} /> : null}
       {report.isError ? (
         <p role="alert" className="text-red-700">
-          לא הצלחנו לטעון את הדוח.
+          {t('לא הצלחנו לטעון את הדוח.')}
         </p>
       ) : null}
 
       {report.data ? (
         <>
           <p className="card rounded-2xl p-4 text-lg shadow-sm ring-1 ring-slate-200">
-            סה"כ חוב פתוח: <span className="font-extrabold text-brand-700">{formatShekels(report.data.totalOutstanding)}</span>
-            <span className="ms-2 text-sm text-slate-500">({report.data.rows.length} הזמנות)</span>
+            {t('סה"כ חוב פתוח:')} <span className="font-extrabold text-brand-700">{formatShekels(report.data.totalOutstanding)}</span>
+            <span className="ms-2 text-sm text-slate-500">({t('{count} הזמנות', { count: report.data.rows.length })})</span>
           </p>
-          {report.data.rows.length === 0 ? <p className="text-slate-600">אין חובות פתוחים.</p> : null}
+          {report.data.rows.length === 0 ? <p className="text-slate-600">{t('אין חובות פתוחים.')}</p> : null}
           <ul className="space-y-2">
             {report.data.rows.map((r) => (
               <li
@@ -43,12 +44,12 @@ export function PaymentsPage() {
                   </p>
                   <p className="text-sm text-slate-600">
                     {formatDayHeading(dateOf(r.startLocal))} · {timeOf(r.startLocal)}
-                    {r.isLateCancellation ? ' · ביטול מאוחר' : ''}
+                    {r.isLateCancellation ? t(' · ביטול מאוחר') : ''}
                   </p>
                 </div>
                 <p className="text-sm">
-                  מחיר {formatShekels(r.price)} · שולם {formatShekels(r.paid)} ·{' '}
-                  <span className="font-bold text-red-700">יתרה {formatShekels(r.outstanding)}</span>
+                  {t('מחיר {price} · שולם {paid}', { price: formatShekels(r.price), paid: formatShekels(r.paid) })} ·{' '}
+                  <span className="font-bold text-red-700">{t('יתרה {amount}', { amount: formatShekels(r.outstanding) })}</span>
                 </p>
                 <Button
                   variant="secondary"
@@ -58,7 +59,7 @@ export function PaymentsPage() {
                     setRow(r)
                   }}
                 >
-                  רישום תשלום
+                  {t('רישום תשלום')}
                 </Button>
               </li>
             ))}
@@ -68,7 +69,7 @@ export function PaymentsPage() {
 
       {row ? (
         <PaymentDialog
-          title={`תשלום · ${row.teamName ?? row.bookedByName}`}
+          title={`${t('תשלום')} · ${row.teamName ?? row.bookedByName}`}
           outstanding={row.outstanding}
           isSaving={pay.isPending}
           error={pay.error}

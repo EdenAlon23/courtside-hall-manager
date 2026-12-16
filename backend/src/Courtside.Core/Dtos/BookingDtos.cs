@@ -74,7 +74,18 @@ public sealed record SeriesResultDto(
 
 /// <param name="IsAvailable">The whole court is free.</param>
 /// <param name="HalfAAvailable">Half A is free (always false on a court that cannot be split).</param>
-public sealed record AvailabilitySlotDto(DateTime StartLocal, DateTime EndLocal, bool IsAvailable, bool HalfAAvailable, bool HalfBAvailable);
+/// <summary>
+/// One slot of one court. The *Available flags say whether it can be booked now (free and still in the future);
+/// HalfABooked/HalfBBooked say only whether a booking covers that half, for the live hall map, which also shows the past.
+/// </summary>
+public sealed record AvailabilitySlotDto(
+    DateTime StartLocal,
+    DateTime EndLocal,
+    bool IsAvailable,
+    bool HalfAAvailable,
+    bool HalfBAvailable,
+    bool HalfABooked = false,
+    bool HalfBBooked = false);
 
 public sealed record CourtAvailabilityDto(Guid CourtId, string CourtName, bool AllowsHalfBooking, IReadOnlyList<AvailabilitySlotDto> Slots);
 

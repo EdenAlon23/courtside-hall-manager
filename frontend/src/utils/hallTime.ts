@@ -1,3 +1,4 @@
+import { intlLocale, t } from '../i18n'
 import type { DayOfWeek, IsoDate, LocalDateTime } from '../models/booking'
 
 const HALL_TIME_ZONE = 'Asia/Jerusalem'
@@ -22,13 +23,13 @@ export function dayOfWeek(date: IsoDate): DayOfWeek {
 }
 
 export const DAY_LABELS: Record<DayOfWeek, string> = {
-  Sunday: 'ראשון',
-  Monday: 'שני',
-  Tuesday: 'שלישי',
-  Wednesday: 'רביעי',
-  Thursday: 'חמישי',
-  Friday: 'שישי',
-  Saturday: 'שבת',
+  Sunday: t('ראשון'),
+  Monday: t('שני'),
+  Tuesday: t('שלישי'),
+  Wednesday: t('רביעי'),
+  Thursday: t('חמישי'),
+  Friday: t('שישי'),
+  Saturday: t('שבת'),
 }
 
 /** "2026-12-08T20:00:00" -> "20:00". */
@@ -43,7 +44,7 @@ export const toLocalDateTime = (date: IsoDate, time: string): LocalDateTime => `
 /** "2026-12-08" -> "יום שלישי, 8 בדצמבר". */
 export function formatDayHeading(date: IsoDate): string {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number]
-  return new Intl.DateTimeFormat('he-IL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
+  return new Intl.DateTimeFormat(intlLocale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
     new Date(Date.UTC(y, m - 1, d)),
   )
 }
@@ -80,9 +81,9 @@ export function buildDurations(slotMinutes: number, minBookingMinutes: number, m
 export function formatDuration(minutes: number): string {
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
-  if (hours === 0) return `${rest} דק'`
-  if (rest === 0) return hours === 1 ? 'שעה' : hours === 2 ? 'שעתיים' : `${hours} שעות`
-  return `${hours}:${String(rest).padStart(2, '0')} שע'`
+  if (hours === 0) return t("{count} דק'", { count: rest })
+  if (rest === 0) return hours === 1 ? t('שעה') : hours === 2 ? t('שעתיים') : t('{count} שעות', { count: hours })
+  return t("{time} שע'", { time: `${hours}:${String(rest).padStart(2, '0')}` })
 }
 
 /**
