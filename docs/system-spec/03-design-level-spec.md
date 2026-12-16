@@ -199,6 +199,13 @@ CREATE INDEX "IX_Bookings_Team_Start"  ON "Bookings" ("TeamId","StartUtc");
 > - `GET /bookings/{id}` מחזיר `404` (לא `403`) להזמנה שאינה של המשתמש, כדי לא לאשר שמזהה קיים.
 > - ביטול מאוחר (BR-07) נשאר לחיוב ומופיע בדוח החובות. ביטול של בקשה ממתינה לעולם אינו מאוחר.
 
+> **הערות מימוש (חצי מגרש, 16.12):**
+> - ל-`Bookings` ול-`RecurringSeries` נוספה עמודת `Area smallint` (‏0 = מגרש מלא, 1 = חצי א' (ימין), 2 = חצי ב' (שמאל)), עם `CHECK ("Area" IN (0,1,2))`. ל-`Courts` נוסף `AllowsHalfBooking bool` (מגרשים קטנים מוזמנים רק בשלמותם, אחרת `400`).
+> - ה-Constraint הוחלף כך שכל הזמנה תופסת טווח של "יחידות מגרש": מלא = `[0,2)`, חצי א' = `[0,1)`, חצי ב' = `[1,2)`. שתי הזמנות מתנגשות רק אם גם הזמן וגם היחידות חופפים, כך ששני חצאים באותה שעה מותרים ומגרש מלא חוסם את שניהם:
+>   `EXCLUDE USING gist ("CourtId" WITH =, tstzrange("StartUtc","EndUtc",'[)') WITH &&, int4range(CASE WHEN "Area"=2 THEN 1 ELSE 0 END, CASE WHEN "Area"=1 THEN 1 ELSE 2 END) WITH &&) WHERE ("Status" <> 3)`.
+> - חצי מגרש עולה חצי מהמחיר. בהתנגשות, החלופה הראשונה היא החצי השני של אותו מגרש באותה שעה, אחריה מגרשים אחרים, ואחריה השעה הקרובה.
+> - הזמינות (`GET /availability`) מחזירה לכל משבצת `isAvailable` (מלא), `halfAAvailable` ו-`halfBAvailable`. בטופס ההזמנה בוחרים חלק מהמגרש בלחיצה על תמונת המגרש, וחצאים תפוסים מוצגים באפור.
+
 > **הערות מימוש (S3):**
 > - טבלאות חדשות: `Players`, `TeamMembers` (מפתח מורכב `TeamId+PlayerId`, מספר חולצה ייחודי בקבוצה עם אינדקס חלקי ו-CHECK 0–99), `TeamEvents`, `EventRsvps`, `Messages`, `MessageRecipients` (ייחודי `MessageId+PlayerId+Channel`, אינדקס `(Status, NextAttemptAt)` ל-Outbox).
 > - טלפונים נשמרים ב-E.164 אחרי נרמול בשרת (`PhoneNumbers.NormalizeIsraeli`); הלקוח מריץ את אותו כלל רק לחוויית משתמש. בדוח משלוח הטלפון ממוסך (`+97250***4567`).
