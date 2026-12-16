@@ -71,6 +71,7 @@ public sealed class CourtsAndUsersEndpointsTests(CourtsideApiFactory factory)
     {
         var settings = await factory.CreateClient().GetFromJsonAsync<Dictionary<string, object>>(new Uri("/api/v1/hall-settings", UriKind.Relative));
         Assert.Equal("Asia/Jerusalem", settings!["timeZoneId"].ToString());
+        Assert.Equal("ראשון לציון", settings["address"].ToString());
 
         var coach = await factory.LoginAsAsync("Coach");
         var forbidden = await coach.PutAsJsonAsync("/api/v1/hall-settings", new { name = "x" });

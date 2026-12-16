@@ -6,6 +6,7 @@ using Courtside.Services.Auth;
 using Courtside.Services.Bookings;
 using Courtside.Services.Courts;
 using Courtside.Services.Events;
+using Courtside.Services.Holidays;
 using Courtside.Services.Messaging;
 using Courtside.Services.Security;
 using Courtside.Services.Teams;
@@ -44,6 +45,14 @@ public static class DependencyInjection
         services.AddScoped<IEventService, EventService>();
         services.AddScoped<IMessagingService, MessagingService>();
         services.AddScoped<IOutboxProcessor, OutboxProcessor>();
+
+        // Free, keyless Hebcal API for holiday badges in the calendar. Short timeout: holidays are advisory.
+        services.AddMemoryCache();
+        services.AddHttpClient<IHolidayService, HebcalHolidayService>(c =>
+        {
+            c.BaseAddress = new Uri("https://www.hebcal.com/");
+            c.Timeout = TimeSpan.FromSeconds(4);
+        });
 
         // Channel providers. The demo simulates SMS, WhatsApp and e-mail; real providers would be registered here instead.
         services.AddSingleton<INotificationSender, InAppNotificationSender>();

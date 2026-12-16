@@ -68,12 +68,15 @@ internal sealed class HallSettingsConfiguration : IEntityTypeConfiguration<HallS
         builder.Property(s => s.Id).ValueGeneratedNever();
         builder.Property(s => s.Name).HasMaxLength(100).IsRequired();
         builder.Property(s => s.TimeZoneId).HasMaxLength(64).IsRequired();
+        builder.Property(s => s.Address).HasMaxLength(200);
 
         // The singleton row exists from the first migration, so GET /hall-settings never has to handle "missing".
         builder.HasData(new HallSettings
         {
             Id = HallSettings.SingletonId,
             Name = "Courtside Demo Arena",
+            // City only: demo data stays fictional; the admin sets the real street address in Hall settings.
+            Address = "ראשון לציון",
             UpdatedAt = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero),
         });
     }

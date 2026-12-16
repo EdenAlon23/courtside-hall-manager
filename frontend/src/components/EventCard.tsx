@@ -1,7 +1,8 @@
 import type { RsvpStatus, TeamEvent } from '../models/team'
-import { dateOf, formatDayHeading, timeRangeOf } from '../utils/hallTime'
+import { dateOf, formatDayHeading, timeOf, timeRangeOf } from '../utils/hallTime'
 import { EVENT_TYPE_LABELS, RSVP_LABELS, RSVP_STYLES } from '../utils/teamLabels'
 import { Button } from './Button'
+import { ShareActions } from './ExternalLinks'
 
 interface EventCardProps {
   event: TeamEvent
@@ -53,6 +54,19 @@ export function EventCard({
           {event.isCancelled ? <p className="text-sm font-semibold text-red-700">האירוע בוטל</p> : null}
         </div>
       </div>
+
+      {!event.isCancelled && !isPast ? (
+        <ShareActions
+          entry={{ id: event.id, title: `${event.title} · ${event.teamName}`, startUtc: event.startUtc, endUtc: event.endUtc }}
+          place={event.location}
+          heading={
+            event.title === EVENT_TYPE_LABELS[event.type]
+              ? `${event.title} · ${event.teamName}`
+              : `${EVENT_TYPE_LABELS[event.type]} · ${event.teamName}: ${event.title}`
+          }
+          when={`${formatDayHeading(dateOf(event.startLocal))} · ${timeOf(event.startLocal)}–${timeOf(event.endLocal)}`}
+        />
+      ) : null}
 
       {canManage ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">

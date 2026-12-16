@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { ApiStatusBadge } from '../components/ApiStatusBadge'
 import { useAuth } from '../hooks/useAuth'
+import { DirectionsLinks } from '../components/ExternalLinks'
 
 const FEATURES = [
   { icon: '📅', title: 'השכרת מגרשים', text: 'יומן זמינות לכל מגרש, הזמנות חד-פעמיות וקבועות, ואפס הזמנות כפולות גם תחת עומס.' },
@@ -37,6 +38,7 @@ export function HomePage() {
           </h1>
           <p className="max-w-xl text-lg text-slate-600">מגרשים, קבוצות, שחקנים, יומן והודעות במקום אחד, עם עוזר AI שמבין עברית.</p>
           <ApiStatusBadge />
+          <DirectionsLinks />
           {user ? (
             <div className="flex flex-wrap items-center gap-4">
               <Link to="/calendar" className={primaryLink}>

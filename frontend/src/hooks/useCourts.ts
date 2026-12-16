@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { UpsertCourtRequest } from '../models/court'
+import type { UpdateHallSettingsRequest, UpsertCourtRequest } from '../models/court'
 import { courtService } from '../services/courtService'
 
 const COURTS_KEY = ['courts'] as const
@@ -30,4 +30,22 @@ export function useDeleteCourt() {
 
 export function useHallSettings() {
   return useQuery({ queryKey: ['hall-settings'], queryFn: courtService.getSettings, staleTime: 5 * 60_000 })
+}
+
+export function useUpdateHallSettings() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (request: UpdateHallSettingsRequest) => courtService.updateSettings(request),
+    onSuccess: (settings) => queryClient.setQueryData(['hall-settings'], settings),
+  })
+}
+
+/** Holidays rarely change: keep them for a day, and never let a Hebcal hiccup show an error. */
+export function useHolidays(from: string, to: string) {
+  return useQuery({
+    queryKey: ['holidays', from, to],
+    queryFn: () => courtService.holidays(from, to),
+    staleTime: 24 * 60 * 60_000,
+    retry: false,
+  })
 }

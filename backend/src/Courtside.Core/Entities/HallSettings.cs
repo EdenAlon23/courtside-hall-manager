@@ -7,6 +7,8 @@ public sealed class HallSettings
 
     public int Id { get; set; } = SingletonId;
     public required string Name { get; set; }
+    /// <summary>Street address shown to players, used for the Maps/Waze links. Optional.</summary>
+    public string? Address { get; set; }
     public string TimeZoneId { get; set; } = "Asia/Jerusalem";
     public TimeOnly OpenTime { get; set; } = new(7, 0);
     public TimeOnly CloseTime { get; set; } = new(23, 0);

@@ -1,12 +1,20 @@
-import { useHallSettings } from '../hooks/useCourts'
+import { useState } from 'react'
+import { useHallSettings, useUpdateHallSettings } from '../hooks/useCourts'
 import { BallLoader } from '../components/BallLoader'
+import { Button } from '../components/Button'
+import { DirectionsLinks } from '../components/ExternalLinks'
+import { HallSettingsFormDialog } from '../components/HallSettingsFormDialog'
+import { SuccessNotice } from '../components/SuccessNotice'
 import { timeRange } from '../utils/hallTime'
 
 const hhmm = (time: string | null) => time?.slice(0, 5) ?? '—'
 
-/** Read-only view for now; editing arrives with the booking rules in S2. */
+/** Admin-only (route guard). Shows the hall rules and edits them in a dialog. */
 export function HallSettingsPage() {
   const { data, isPending, isError } = useHallSettings()
+  const update = useUpdateHallSettings()
+  const [isEditing, setIsEditing] = useState(false)
+  const [saved, setSaved] = useState(false)
 
   if (isPending) return <BallLoader label="טוען…" />
   if (isError)
@@ -18,25 +26,55 @@ export function HallSettingsPage() {
 
   const rows: [string, string][] = [
     ['שם האולם', data.name],
+    ['כתובת', data.address || 'לא הוגדרה'],
     ['שעות פעילות', timeRange(hhmm(data.openTime), hhmm(data.closeTime))],
     ['יחידת זמן', `${data.slotMinutes} דקות`],
     ['הזמנה מינימלית', `${data.minBookingMinutes} דקות`],
     ['ביטול ללא חיוב עד', `${data.cancellationHours} שעות לפני`],
-    ['שעות שיא', `${hhmm(data.peakStart)}–${hhmm(data.peakEnd)}`],
+    ['שעות שיא', data.peakStart ? `${hhmm(data.peakStart)}–${hhmm(data.peakEnd)}` : 'אין'],
     ['אישור מנהל להזמנות', data.requiresApproval ? 'כן' : 'לא'],
   ]
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-extrabold">הגדרות אולם</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-extrabold">הגדרות אולם</h1>
+        <Button
+          onClick={() => {
+            update.reset()
+            setSaved(false)
+            setIsEditing(true)
+          }}
+        >
+          עריכה
+        </Button>
+      </div>
+      {saved ? <SuccessNotice message="ההגדרות נשמרו." onClose={() => setSaved(false)} /> : null}
       <dl className="divide-y divide-slate-200 card rounded-2xl ring-1 ring-slate-200">
         {rows.map(([label, value]) => (
           <div key={label} className="flex justify-between gap-4 px-5 py-3 text-sm">
             <dt className="text-slate-600">{label}</dt>
-            <dd className="font-semibold">{value}</dd>
+            <dd className="text-end font-semibold">{value}</dd>
           </div>
         ))}
       </dl>
+      <DirectionsLinks />
+      {isEditing ? (
+        <HallSettingsFormDialog
+          settings={data}
+          isSaving={update.isPending}
+          error={update.error}
+          onClose={() => setIsEditing(false)}
+          onSave={(request) =>
+            update.mutate(request, {
+              onSuccess: () => {
+                setIsEditing(false)
+                setSaved(true)
+              },
+            })
+          }
+        />
+      ) : null}
     </div>
   )
 }
