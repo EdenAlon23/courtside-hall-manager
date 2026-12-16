@@ -582,6 +582,9 @@ namespace Courtside.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("ImageUpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -653,6 +656,33 @@ namespace Courtside.Data.Migrations
                     b.ToTable("TeamEvents", null, t =>
                         {
                             t.HasCheckConstraint("CK_TeamEvents_Range", "\"EndUtc\" > \"StartUtc\"");
+                        });
+                });
+
+            modelBuilder.Entity("Courtside.Core.Entities.TeamImage", b =>
+                {
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("TeamId");
+
+                    b.ToTable("TeamImages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TeamImages_ContentType", "\"ContentType\" IN ('image/png', 'image/jpeg', 'image/webp')");
+
+                            t.HasCheckConstraint("CK_TeamImages_Size", "octet_length(\"Content\") <= 1048576");
                         });
                 });
 
@@ -930,6 +960,15 @@ namespace Courtside.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Team");
+                });
+
+            modelBuilder.Entity("Courtside.Core.Entities.TeamImage", b =>
+                {
+                    b.HasOne("Courtside.Core.Entities.Team", null)
+                        .WithOne()
+                        .HasForeignKey("Courtside.Core.Entities.TeamImage", "TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Courtside.Core.Entities.TeamMember", b =>

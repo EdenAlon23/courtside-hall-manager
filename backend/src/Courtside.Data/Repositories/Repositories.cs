@@ -116,6 +116,13 @@ internal sealed class TeamRepository(CourtsideDbContext db) : ITeamRepository
         db.Teams.AnyAsync(t => t.Name == name && (excludeId == null || t.Id != excludeId), ct);
 
     public void Add(Team team) => db.Teams.Add(team);
+
+    public Task<TeamImage?> GetImageAsync(Guid teamId, CancellationToken ct) =>
+        db.TeamImages.FirstOrDefaultAsync(i => i.TeamId == teamId, ct);
+
+    public void AddImage(TeamImage image) => db.TeamImages.Add(image);
+
+    public void RemoveImage(TeamImage image) => db.TeamImages.Remove(image);
 }
 
 internal sealed class BookingRepository(CourtsideDbContext db) : IBookingRepository

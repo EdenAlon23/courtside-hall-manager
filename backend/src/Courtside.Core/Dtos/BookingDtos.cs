@@ -98,4 +98,4 @@ public sealed record OutstandingPaymentRowDto(
 
 public sealed record OutstandingPaymentsReportDto(IReadOnlyList<OutstandingPaymentRowDto> Rows, decimal TotalOutstanding);
 
-public sealed record TeamSummaryDto(Guid Id, string Name, string? AgeGroup, string Color, Guid CoachUserId, string CoachName);
+public sealed record TeamSummaryDto(Guid Id, string Name, string? AgeGroup, string Color, Guid CoachUserId, string CoachName, DateTimeOffset? ImageUpdatedAt = null);

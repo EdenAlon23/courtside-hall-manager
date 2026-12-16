@@ -158,4 +158,6 @@ export interface TeamSummary {
   color: string
   coachUserId: string
   coachName: string
+  /** When the team image last changed (ISO); null when the team has no image. */
+  imageUpdatedAt?: string | null
 }

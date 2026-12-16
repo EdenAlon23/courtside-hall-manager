@@ -8,6 +8,7 @@ import { FormAlert } from './FormAlert'
 import { FormField } from './FormField'
 import { Modal } from './Modal'
 import { SelectField } from './SelectField'
+import { TeamImagePicker } from './TeamImagePicker'
 
 interface TeamFormDialogProps {
   team: TeamDetails | null
@@ -64,6 +65,7 @@ export function TeamFormDialog({ team, coaches, isSaving, error, onSave, onClose
           </div>
           {formState.errors.color ? <p className="text-sm text-red-700">{formState.errors.color.message}</p> : null}
         </fieldset>
+        {team?.canManage ? <TeamImagePicker team={team} /> : <p className="text-xs text-slate-500">אפשר להוסיף תמונת קבוצה אחרי השמירה.</p>}
         {coaches ? (
           <SelectField
             label="מאמן/ת"

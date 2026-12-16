@@ -16,5 +16,8 @@ public sealed class Team
     public string Color { get; set; } = "#F97316";
 
     public bool IsActive { get; set; } = true;
+
+    /// <summary>When the team image last changed; null when there is none. Clients use it to version the image URL.</summary>
+    public DateTimeOffset? ImageUpdatedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }

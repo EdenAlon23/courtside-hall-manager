@@ -41,7 +41,7 @@ internal sealed class TeamService(
         }
 
         var list = await teams.ListActiveAsync(user.IsAdmin ? null : user.UserId, ct);
-        return [.. list.Select(t => new TeamSummaryDto(t.Id, t.Name, t.AgeGroup, t.Color, t.CoachUserId, t.Coach?.FullName ?? string.Empty))];
+        return [.. list.Select(t => new TeamSummaryDto(t.Id, t.Name, t.AgeGroup, t.Color, t.CoachUserId, t.Coach?.FullName ?? string.Empty, t.ImageUpdatedAt))];
     }
 
     public async Task<IReadOnlyList<TeamDetailsDto>> ListDetailsAsync(CurrentUser user, bool includeInactive, CancellationToken ct)
@@ -136,7 +136,7 @@ internal sealed class TeamService(
     }
 
     private static TeamDetailsDto ToDto(Team t, int playerCount, CurrentUser user) =>
-        new(t.Id, t.Name, t.AgeGroup, t.Color, t.IsActive, t.CoachUserId, t.Coach?.FullName ?? string.Empty, playerCount, user.CanManage(t));
+        new(t.Id, t.Name, t.AgeGroup, t.Color, t.IsActive, t.CoachUserId, t.Coach?.FullName ?? string.Empty, playerCount, user.CanManage(t), t.ImageUpdatedAt);
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
