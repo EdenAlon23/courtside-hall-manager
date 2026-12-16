@@ -53,15 +53,15 @@ internal sealed class UpdateHallSettingsRequestValidator : AbstractValidator<Upd
     {
         RuleFor(r => r.Name).NotEmpty().MaximumLength(100);
         RuleFor(r => r.Address).MaximumLength(200);
-        RuleFor(r => r.CloseTime).GreaterThan(r => r.OpenTime).WithMessage("Closing time must be after opening time.");
-        RuleFor(r => r.SlotMinutes).Must(m => AllowedSlotMinutes.Contains(m)).WithMessage("Slot must be 15, 30 or 60 minutes.");
+        RuleFor(r => r.CloseTime).GreaterThan(r => r.OpenTime).WithMessage(_ => ServerText.Localize("Closing time must be after opening time."));
+        RuleFor(r => r.SlotMinutes).Must(m => AllowedSlotMinutes.Contains(m)).WithMessage(_ => ServerText.Localize("Slot must be 15, 30 or 60 minutes."));
         RuleFor(r => r.MinBookingMinutes)
             .GreaterThanOrEqualTo(r => r.SlotMinutes)
-            .Must((r, m) => r.SlotMinutes > 0 && m % r.SlotMinutes == 0).WithMessage("Minimum booking must be a multiple of the slot length.")
+            .Must((r, m) => r.SlotMinutes > 0 && m % r.SlotMinutes == 0).WithMessage(_ => ServerText.Localize("Minimum booking must be a multiple of the slot length."))
             .LessThanOrEqualTo(600);
         RuleFor(r => r.CancellationHours).InclusiveBetween(0, 168);
         RuleFor(r => r.PeakEnd)
-            .NotNull().GreaterThan(r => r.PeakStart).WithMessage("Peak end must be after peak start.")
+            .NotNull().GreaterThan(r => r.PeakStart).WithMessage(_ => ServerText.Localize("Peak end must be after peak start."))
             .When(r => r.PeakStart.HasValue);
     }
 }

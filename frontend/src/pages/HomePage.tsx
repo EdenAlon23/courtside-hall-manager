@@ -2,18 +2,19 @@ import { Link } from 'react-router'
 import { ApiStatusBadge } from '../components/ApiStatusBadge'
 import { useAuth } from '../hooks/useAuth'
 import { DirectionsLinks } from '../components/ExternalLinks'
+import { t } from '../i18n'
 
 const FEATURES = [
-  { icon: '📅', title: 'השכרת מגרשים', text: 'יומן זמינות לכל מגרש, הזמנות חד-פעמיות וקבועות, ואפס הזמנות כפולות גם תחת עומס.' },
-  { icon: '👥', title: 'קבוצות ושחקנים', text: 'סגל עם טלפונים, חיוג ו-WhatsApp בלחיצה, ושחקן אחד בכמה קבוצות.' },
-  { icon: '✅', title: 'יומן ואישורי הגעה', text: 'אימונים ומשחקים בלו״ז של כל שחקן, אישור הגעה בלחיצה ותזכורת רק למי שלא ענה.' },
-  { icon: '✨', title: 'עוזר AI בעברית', text: '"מגרש 2 ביום שלישי ב-20:00 לשעתיים" והופ: הצעה עם מחיר וזמינות, ואתם מאשרים.' },
+  { icon: '📅', title: t('השכרת מגרשים'), text: t('יומן זמינות לכל מגרש, הזמנות חד-פעמיות וקבועות, ואפס הזמנות כפולות גם תחת עומס.') },
+  { icon: '👥', title: t('קבוצות ושחקנים'), text: t('סגל עם טלפונים, חיוג ו-WhatsApp בלחיצה, ושחקן אחד בכמה קבוצות.') },
+  { icon: '✅', title: t('יומן ואישורי הגעה'), text: t('אימונים ומשחקים בלו״ז של כל שחקן, אישור הגעה בלחיצה ותזכורת רק למי שלא ענה.') },
+  { icon: '✨', title: t('עוזר AI בעברית'), text: t('"מגרש 2 ביום שלישי ב-20:00 לשעתיים" והופ: הצעה עם מחיר וזמינות, ואתם מאשרים.') },
 ] as const
 
 const STATS = [
-  { value: '0', label: 'הזמנות כפולות' },
-  { value: 'AI', label: 'הזמנה בעברית חופשית' },
-  { value: '4', label: 'ערוצי הודעה' },
+  { value: '0', label: t('הזמנות כפולות') },
+  { value: 'AI', label: t('הזמנה בעברית חופשית') },
+  { value: '4', label: t('ערוצי הודעה') },
 ] as const
 
 const primaryLink =
@@ -27,37 +28,37 @@ export function HomePage() {
         <div className="animate-rise space-y-5">
           <p className="inline-flex items-center gap-2 rounded-full bg-brand-600/15 px-3 py-1 text-xs font-semibold tracking-wide text-brand-300 ring-1 ring-brand-500/30">
             <span aria-hidden="true" className="size-1.5 rounded-full bg-brand-500 shadow-[0_0_8px_var(--color-brand-500)]" />
-            ניהול אולם כדורסל · Courtside
+            {t('ניהול אולם כדורסל · Courtside')}
           </p>
           <h1 className="text-4xl leading-[1.1] font-black sm:text-5xl lg:text-6xl">
-            האולם שלך,
+            {t('האולם שלך,')}
             <br />
             <span className="bg-[linear-gradient(90deg,#fdba74,#f97316_45%,#ea580c)] bg-clip-text text-transparent">
-              בלי WhatsApp <span className="whitespace-nowrap">ו-Excel</span>
+              {t('בלי WhatsApp')} <span className="whitespace-nowrap">{t('ו-Excel')}</span>
             </span>
           </h1>
-          <p className="max-w-xl text-lg text-slate-600">מגרשים, קבוצות, שחקנים, יומן והודעות במקום אחד, עם עוזר AI שמבין עברית.</p>
+          <p className="max-w-xl text-lg text-slate-600">{t('מגרשים, קבוצות, שחקנים, יומן והודעות במקום אחד, עם עוזר AI שמבין עברית.')}</p>
           <ApiStatusBadge />
           <DirectionsLinks />
           {user ? (
             <div className="flex flex-wrap items-center gap-4">
               <Link to="/calendar" className={primaryLink}>
-                ליומן האולם
+                {t('ליומן האולם')}
               </Link>
               <p>
-                שלום, <span className="font-bold">{user.fullName}</span>
+                {t('שלום,')} <span className="font-bold">{user.fullName}</span>
               </p>
             </div>
           ) : (
             <div className="flex flex-wrap gap-3">
               <Link to="/login" className={primaryLink}>
-                כניסה לדמו
+                {t('כניסה לדמו')}
               </Link>
               <Link
                 to="/calendar"
                 className="inline-flex min-h-12 items-center rounded-xl bg-white px-6 font-semibold ring-1 ring-slate-300 transition hover:ring-brand-500/60"
               >
-                צפייה ביומן הפנוי
+                {t('צפייה ביומן הפנוי')}
               </Link>
             </div>
           )}
@@ -65,7 +66,7 @@ export function HomePage() {
         <HeroCourt />
       </section>
 
-      <section aria-label="במספרים" className="grid grid-cols-3 gap-3">
+      <section aria-label={t('במספרים')} className="grid grid-cols-3 gap-3">
         {STATS.map((stat) => (
           <div key={stat.label} className="card rounded-2xl p-4 text-center shadow-sm ring-1 ring-slate-200">
             <p className="font-display text-2xl font-black text-brand-700 tabular-nums sm:text-3xl">{stat.value}</p>
@@ -76,7 +77,7 @@ export function HomePage() {
 
       <section aria-labelledby="features-heading">
         <h2 id="features-heading" className="sr-only">
-          יכולות
+          {t('יכולות')}
         </h2>
         <ul className="grid gap-4 sm:grid-cols-2">
           {FEATURES.map((feature) => (

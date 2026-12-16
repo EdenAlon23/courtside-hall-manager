@@ -5,6 +5,7 @@ import { ACCEPTED_IMAGE_TYPES, resizeImage } from '../utils/resizeImage'
 import { Button } from './Button'
 import { FormAlert } from './FormAlert'
 import { TeamAvatar } from './TeamAvatar'
+import { t } from '../i18n'
 
 /** Pick, replace or remove the team image. The photo is shrunk in the browser (and its metadata dropped) before upload. */
 export function TeamImagePicker({ team: initial }: { team: TeamDetails }) {
@@ -22,19 +23,19 @@ export function TeamImagePicker({ team: initial }: { team: TeamDetails }) {
     if (!file) return
     setLocalError(null)
     if (!(ACCEPTED_IMAGE_TYPES as readonly string[]).includes(file.type)) {
-      setLocalError('אפשר להעלות תמונה מסוג PNG, JPEG או WebP.')
+      setLocalError(t('אפשר להעלות תמונה מסוג PNG, JPEG או WebP.'))
       return
     }
     try {
       setImage.mutate(await resizeImage(file))
     } catch {
-      setLocalError('לא הצלחנו לקרוא את התמונה. נסו קובץ אחר.')
+      setLocalError(t('לא הצלחנו לקרוא את התמונה. נסו קובץ אחר.'))
     }
   }
 
   return (
     <fieldset className="space-y-2">
-      <legend className="text-sm font-medium">תמונת הקבוצה</legend>
+      <legend className="text-sm font-medium">{t('תמונת הקבוצה')}</legend>
       <div className="flex items-center gap-3">
         <TeamAvatar team={team} className="size-16" />
         <div className="flex flex-wrap gap-2">
@@ -45,11 +46,11 @@ export function TeamImagePicker({ team: initial }: { team: TeamDetails }) {
             disabled={busy}
             onClick={() => input.current?.click()}
           >
-            {team.imageUpdatedAt ? 'החלפת תמונה' : 'העלאת תמונה'}
+            {team.imageUpdatedAt ? t('החלפת תמונה') : t('העלאת תמונה')}
           </Button>
           {team.imageUpdatedAt ? (
             <Button variant="ghost" className="text-sm" disabled={busy} onClick={() => deleteImage.mutate()}>
-              הסרה
+              {t('הסרה')}
             </Button>
           ) : null}
         </div>
@@ -70,7 +71,7 @@ export function TeamImagePicker({ team: initial }: { team: TeamDetails }) {
       ) : (
         <FormAlert error={setImage.error ?? deleteImage.error} />
       )}
-      <p className="text-xs text-slate-500">לוגו או תמונה קבוצתית. התמונה מוקטנת לפני ההעלאה, ופרטי מיקום מהטלפון לא נשמרים.</p>
+      <p className="text-xs text-slate-500">{t('לוגו או תמונה קבוצתית. התמונה מוקטנת לפני ההעלאה, ופרטי מיקום מהטלפון לא נשמרים.')}</p>
     </fieldset>
   )
 }

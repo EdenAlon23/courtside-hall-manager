@@ -26,11 +26,11 @@ internal sealed class RegisterRequestValidator : AbstractValidator<RegisterReque
             .NotEmpty()
             .MinimumLength(MinPasswordLength)
             .MaximumLength(128)
-            .Must(p => !IsCommon(p)).WithMessage("Password is too common.");
+            .Must(p => !IsCommon(p)).WithMessage(_ => ServerText.Localize("Password is too common."));
         RuleFor(r => r.Phone)
             .Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null)
             .When(r => !string.IsNullOrWhiteSpace(r.Phone))
-            .WithMessage("Phone must be a valid Israeli number.");
+            .WithMessage(_ => ServerText.Localize("Phone must be a valid Israeli number."));
     }
 }
 
@@ -51,7 +51,7 @@ internal sealed class UpdateProfileRequestValidator : AbstractValidator<UpdatePr
         RuleFor(r => r.Phone)
             .Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null)
             .When(r => !string.IsNullOrWhiteSpace(r.Phone))
-            .WithMessage("Phone must be a valid Israeli number.");
+            .WithMessage(_ => ServerText.Localize("Phone must be a valid Israeli number."));
     }
 }
 
@@ -64,7 +64,7 @@ internal sealed class ChangePasswordRequestValidator : AbstractValidator<ChangeP
             .NotEmpty()
             .MinimumLength(RegisterRequestValidator.MinPasswordLength)
             .MaximumLength(128)
-            .Must(p => !RegisterRequestValidator.IsCommon(p)).WithMessage("Password is too common.")
-            .NotEqual(r => r.CurrentPassword).WithMessage("The new password must be different from the current one.");
+            .Must(p => !RegisterRequestValidator.IsCommon(p)).WithMessage(_ => ServerText.Localize("Password is too common."))
+            .NotEqual(r => r.CurrentPassword).WithMessage(_ => ServerText.Localize("The new password must be different from the current one."));
     }
 }

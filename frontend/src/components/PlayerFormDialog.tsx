@@ -9,6 +9,7 @@ import { FormAlert } from './FormAlert'
 import { FormField } from './FormField'
 import { Modal } from './Modal'
 import { SelectField } from './SelectField'
+import { t } from '../i18n'
 
 interface PlayerFormDialogProps {
   player: RosterEntry | null
@@ -19,7 +20,7 @@ interface PlayerFormDialogProps {
   onClose: () => void
 }
 
-const JERSEY_TAKEN_HINT = 'מספר החולצה או הטלפון כבר בשימוש בקבוצה.'
+const JERSEY_TAKEN_HINT = t('מספר החולצה או הטלפון כבר בשימוש בקבוצה.')
 
 /** Add a new player to a team, or edit an existing one. Phones are normalized to E.164 by the server. */
 export function PlayerFormDialog({ player, isSaving, error, onAdd, onUpdate, onClose }: PlayerFormDialogProps) {
@@ -55,7 +56,7 @@ export function PlayerFormDialog({ player, isSaving, error, onAdd, onUpdate, onC
   }
 
   return (
-    <Modal title={player ? `עריכת ${player.fullName}` : 'שחקן חדש'} onClose={onClose}>
+    <Modal title={player ? t('עריכת {name}', { name: player.fullName }) : t('שחקן חדש')} onClose={onClose}>
       <form noValidate onSubmit={(e) => void handleSubmit(submit)(e)} className="space-y-4">
         {error ? (
           <div className="space-y-1">
@@ -65,9 +66,9 @@ export function PlayerFormDialog({ player, isSaving, error, onAdd, onUpdate, onC
             ) : null}
           </div>
         ) : null}
-        <FormField label="שם מלא" autoComplete="off" error={formState.errors.fullName?.message} {...register('fullName')} />
+        <FormField label={t('שם מלא')} autoComplete="off" error={formState.errors.fullName?.message} {...register('fullName')} />
         <FormField
-          label="טלפון נייד"
+          label={t('טלפון נייד')}
           type="tel"
           inputMode="tel"
           dir="ltr"
@@ -77,7 +78,7 @@ export function PlayerFormDialog({ player, isSaving, error, onAdd, onUpdate, onC
         />
         <div className="grid grid-cols-2 gap-3">
           <FormField
-            label="מספר חולצה"
+            label={t('מספר חולצה')}
             type="number"
             inputMode="numeric"
             min={0}
@@ -86,19 +87,19 @@ export function PlayerFormDialog({ player, isSaving, error, onAdd, onUpdate, onC
             {...register('jerseyNumber')}
           />
           <SelectField
-            label="תפקיד"
+            label={t('תפקיד')}
             options={Object.entries(MEMBER_ROLE_LABELS).map(([value, label]) => ({ value, label }))}
             {...register('role')}
           />
         </div>
         <details className="rounded-xl bg-slate-50 p-3 text-sm" open={Boolean(player?.guardianName || player?.email)}>
-          <summary className="cursor-pointer font-medium">פרטים נוספים (אימייל, תאריך לידה, הורה)</summary>
+          <summary className="cursor-pointer font-medium">{t('פרטים נוספים (אימייל, תאריך לידה, הורה)')}</summary>
           <div className="mt-3 space-y-3">
-            <FormField label="אימייל" type="email" dir="ltr" error={formState.errors.email?.message} {...register('email')} />
-            <FormField label="תאריך לידה" type="date" error={formState.errors.birthDate?.message} {...register('birthDate')} />
-            <FormField label="שם הורה/אפוטרופוס" error={formState.errors.guardianName?.message} {...register('guardianName')} />
+            <FormField label={t('אימייל')} type="email" dir="ltr" error={formState.errors.email?.message} {...register('email')} />
+            <FormField label={t('תאריך לידה')} type="date" error={formState.errors.birthDate?.message} {...register('birthDate')} />
+            <FormField label={t('שם הורה/אפוטרופוס')} error={formState.errors.guardianName?.message} {...register('guardianName')} />
             <FormField
-              label="טלפון הורה"
+              label={t('טלפון הורה')}
               type="tel"
               inputMode="tel"
               dir="ltr"
@@ -110,18 +111,18 @@ export function PlayerFormDialog({ player, isSaving, error, onAdd, onUpdate, onC
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-0.5 size-5 accent-brand-600" {...register('consentMessaging')} />
           <span>
-            השחקן (או ההורה) הסכים לקבל הודעות SMS/WhatsApp
+            {t('השחקן (או ההורה) הסכים לקבל הודעות SMS/WhatsApp')}
             {!consent ? (
-              <span className="block text-xs text-slate-500">בלי הסכמה הודעות SMS/WhatsApp לא יישלחו אליו (רק באפליקציה).</span>
+              <span className="block text-xs text-slate-500">{t('בלי הסכמה הודעות SMS/WhatsApp לא יישלחו אליו (רק באפליקציה).')}</span>
             ) : null}
           </span>
         </label>
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="ghost" onClick={onClose}>
-            ביטול
+            {t('ביטול')}
           </Button>
           <Button type="submit" isLoading={isSaving}>
-            {player ? 'שמירה' : 'הוספה לקבוצה'}
+            {player ? t('שמירה') : t('הוספה לקבוצה')}
           </Button>
         </div>
       </form>

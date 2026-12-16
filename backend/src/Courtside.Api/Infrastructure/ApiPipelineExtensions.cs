@@ -1,6 +1,9 @@
+using System.Globalization;
+
 using System.Text.Json;
 
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace Courtside.Api.Infrastructure;
@@ -12,6 +15,16 @@ internal static class ApiPipelineExtensions
     public static WebApplication UseCourtsidePipeline(this WebApplication app)
     {
         app.UseForwardedHeaders();
+
+        // Accept-Language ("he" or "en", Hebrew by default) sets the culture, so validation messages come back in the
+        // language the user chose in the UI. Only the UI culture changes; number and date formats stay invariant.
+        app.UseRequestLocalization(options =>
+        {
+            options.DefaultRequestCulture = new RequestCulture(CultureInfo.InvariantCulture, new CultureInfo("he"));
+            options.SupportedCultures = [CultureInfo.InvariantCulture];
+            options.SupportedUICultures = [new CultureInfo("he"), new CultureInfo("en")];
+            options.RequestCultureProviders = [new AcceptLanguageHeaderRequestCultureProvider()];
+        });
         app.UseExceptionHandler();
         app.UseStatusCodePages();
 

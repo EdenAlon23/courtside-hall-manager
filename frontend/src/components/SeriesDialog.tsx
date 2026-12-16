@@ -13,6 +13,7 @@ import { FormField } from './FormField'
 import { Modal } from './Modal'
 import { SelectField } from './SelectField'
 import { CourtAreaPicker } from './CourtAreaPicker'
+import { t } from '../i18n'
 
 interface SeriesDialogProps {
   courts: Court[]
@@ -70,29 +71,29 @@ export function SeriesDialog(props: SeriesDialogProps) {
   const available = preview?.occurrences.filter((o) => o.state === 'Available').length ?? 0
 
   return (
-    <Modal title="הזמנה קבועה (סדרה שבועית)" onClose={onClose}>
+    <Modal title={t('הזמנה קבועה (סדרה שבועית)')} onClose={onClose}>
       <form noValidate onSubmit={(e) => void handleSubmit(check)(e)} className="space-y-4">
         <FormAlert error={error} />
-        <SelectField label="מגרש" options={courts.map((c) => ({ value: c.id, label: c.name }))} {...register('courtId')} />
+        <SelectField label={t('מגרש')} options={courts.map((c) => ({ value: c.id, label: c.name }))} {...register('courtId')} />
         <SelectField
-          label="קבוצה"
-          options={[...teams.map((t) => ({ value: t.id, label: t.name })), { value: '', label: 'בלי קבוצה' }]}
+          label={t('קבוצה')}
+          options={[...teams.map((t) => ({ value: t.id, label: t.name })), { value: '', label: t('בלי קבוצה') }]}
           {...register('teamId')}
         />
         <div className="grid grid-cols-2 gap-3">
           <FormField
-            label="מתאריך"
+            label={t('מתאריך')}
             type="date"
-            hint={fromDate ? `כל יום ${DAY_LABELS[dayOfWeek(fromDate)]}` : undefined}
+            hint={fromDate ? t('כל יום {day}', { day: DAY_LABELS[dayOfWeek(fromDate)] }) : undefined}
             error={formState.errors.fromDate?.message}
             {...register('fromDate')}
           />
-          <FormField label="עד תאריך" type="date" error={formState.errors.toDate?.message} {...register('toDate')} />
+          <FormField label={t('עד תאריך')} type="date" error={formState.errors.toDate?.message} {...register('toDate')} />
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <SelectField label="שעה" options={startTimes.map((t) => ({ value: t, label: t }))} {...register('startTime')} />
+          <SelectField label={t('שעה')} options={startTimes.map((t) => ({ value: t, label: t }))} {...register('startTime')} />
           <SelectField
-            label="משך"
+            label={t('משך')}
             options={durations.map((d) => ({ value: String(d), label: formatDuration(d) }))}
             {...register('durationMinutes')}
           />
@@ -100,9 +101,9 @@ export function SeriesDialog(props: SeriesDialogProps) {
         <CourtAreaPicker value={allowsHalf ? area : 'Full'} onChange={(next) => setValue('area', next)} allowsHalf={allowsHalf} />
 
         {preview ? (
-          <section aria-label="תצוגה מקדימה" className="space-y-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+          <section aria-label={t('תצוגה מקדימה')} className="space-y-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
             <p className="text-sm">
-              {available} מתוך {preview.occurrences.length} תאריכים פנויים · {formatShekels(preview.pricePerOccurrence)} למפגש
+              {t('{available} מתוך {total} תאריכים פנויים · {price} למפגש', { available, total: preview.occurrences.length, price: formatShekels(preview.pricePerOccurrence) })}
             </p>
             <ul className="max-h-48 space-y-1 overflow-y-auto text-sm">
               {preview.occurrences.map((o) => (
@@ -112,20 +113,20 @@ export function SeriesDialog(props: SeriesDialogProps) {
                 </li>
               ))}
             </ul>
-            <p className="text-xs text-slate-500">תאריכים תפוסים לא ייווצרו. שאר התאריכים יוזמנו בפעולה אחת.</p>
+            <p className="text-xs text-slate-500">{t('תאריכים תפוסים לא ייווצרו. שאר התאריכים יוזמנו בפעולה אחת.')}</p>
           </section>
         ) : null}
 
         <div className="flex flex-wrap justify-end gap-2 pt-2">
           <Button variant="ghost" onClick={onClose}>
-            ביטול
+            {t('ביטול')}
           </Button>
           <Button type="submit" variant={preview ? 'secondary' : 'primary'} isLoading={isSaving && !preview}>
-            בדיקת זמינות
+            {t('בדיקת זמינות')}
           </Button>
           {preview && request ? (
             <Button isLoading={isSaving} disabled={available === 0} onClick={() => onConfirm(request)}>
-              יצירת {available} הזמנות
+              {t('יצירת {count} הזמנות', { count: available })}
             </Button>
           ) : null}
         </div>

@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useCourts, useDeleteCourt, useSaveCourt } from '../hooks/useCourts'
 import type { Court } from '../models/court'
 import { formatShekels } from '../utils/currency'
+import { t } from '../i18n'
 
 export function CourtsPage() {
   const { user } = useAuth()
@@ -17,8 +18,8 @@ export function CourtsPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-extrabold">מגרשים</h1>
-        {isAdmin ? <Button onClick={() => setEditing('new')}>+ מגרש חדש</Button> : null}
+        <h1 className="text-2xl font-extrabold">{t('מגרשים')}</h1>
+        {isAdmin ? <Button onClick={() => setEditing('new')}>{t('+ מגרש חדש')}</Button> : null}
       </div>
 
       {isPending ? (
@@ -29,27 +30,27 @@ export function CourtsPage() {
         </ul>
       ) : isError ? (
         <p role="alert" className="text-red-700">
-          לא הצלחנו לטעון את המגרשים.
+          {t('לא הצלחנו לטעון את המגרשים.')}
         </p>
       ) : courts.length === 0 ? (
-        <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">עדיין אין מגרשים.</p>
+        <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">{t('עדיין אין מגרשים.')}</p>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
           {courts.map((court) => (
             <li key={court.id} className="space-y-2 card rounded-2xl p-5 shadow-sm ring-1 ring-slate-200">
               <div className="flex items-start justify-between gap-2">
                 <h2 className="text-lg font-bold">{court.name}</h2>
-                {!court.isActive ? <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs">לא פעיל</span> : null}
+                {!court.isActive ? <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs">{t('לא פעיל')}</span> : null}
               </div>
               {court.description ? <p className="text-sm text-slate-600">{court.description}</p> : null}
               <p className="text-sm">
-                <span className="font-semibold">{formatShekels(court.hourlyRate)}</span> לשעה
-                {court.peakHourlyRate ? <span className="text-slate-500"> · שעות שיא {formatShekels(court.peakHourlyRate)}</span> : null}
+                <span className="font-semibold">{formatShekels(court.hourlyRate)}</span> {t('לשעה')}
+                {court.peakHourlyRate ? <span className="text-slate-500"> · {t('שעות שיא')} {formatShekels(court.peakHourlyRate)}</span> : null}
               </p>
               {isAdmin ? (
                 <div className="flex gap-2 pt-1">
                   <Button variant="secondary" className="text-sm" onClick={() => setEditing(court)}>
-                    עריכה
+                    {t('עריכה')}
                   </Button>
                   <Button
                     variant="ghost"
@@ -57,7 +58,7 @@ export function CourtsPage() {
                     isLoading={deleteCourt.isPending && deleteCourt.variables === court.id}
                     onClick={() => deleteCourt.mutate(court.id)}
                   >
-                    מחיקה
+                    {t('מחיקה')}
                   </Button>
                 </div>
               ) : null}

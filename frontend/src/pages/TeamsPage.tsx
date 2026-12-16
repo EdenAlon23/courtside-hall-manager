@@ -6,6 +6,7 @@ import { TeamFormDialog } from '../components/TeamFormDialog'
 import { useAuth } from '../hooks/useAuth'
 import { useCoaches, useSaveTeam, useTeamList } from '../hooks/useTeams'
 import { BallLoader } from '../components/BallLoader'
+import { t } from '../i18n'
 
 /** Admin: every team. Coach: the teams they coach. Each card leads to the team's roster, events and messages. */
 export function TeamsPage() {
@@ -24,16 +25,16 @@ export function TeamsPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">{isAdmin ? 'כל הקבוצות' : 'הקבוצות שלי'}</h1>
+        <h1 className="text-2xl font-extrabold">{isAdmin ? t('כל הקבוצות') : t('הקבוצות שלי')}</h1>
         <Button onClick={openCreate} disabled={isAdmin && !coaches.data}>
-          + קבוצה חדשה
+          {t('+ קבוצה חדשה')}
         </Button>
       </div>
 
-      {teams.isPending ? <BallLoader label="טוען קבוצות…" /> : null}
-      {teams.isError ? <p className="text-red-700">לא הצלחנו לטעון את הקבוצות.</p> : null}
+      {teams.isPending ? <BallLoader label={t('טוען קבוצות…')} /> : null}
+      {teams.isError ? <p className="text-red-700">{t('לא הצלחנו לטעון את הקבוצות.')}</p> : null}
       {teams.data?.length === 0 ? (
-        <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">עדיין אין קבוצות. צרו את הראשונה.</p>
+        <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">{t('עדיין אין קבוצות. צרו את הראשונה.')}</p>
       ) : null}
 
       <ul className="grid gap-3 sm:grid-cols-2">
@@ -48,8 +49,8 @@ export function TeamsPage() {
                 <span className="block truncate font-bold">{team.name}</span>
                 <span className="block text-sm text-slate-600">
                   {team.ageGroup ? `${team.ageGroup} · ` : ''}
-                  {team.playerCount} שחקנים · מאמן: {team.coachName}
-                  {team.isActive ? '' : ' · לא פעילה'}
+                  {t('{count} שחקנים · מאמן: {coach}', { count: team.playerCount, coach: team.coachName })}
+                  {team.isActive ? '' : t(' · לא פעילה')}
                 </span>
               </span>
               <span aria-hidden="true" className="text-slate-400">

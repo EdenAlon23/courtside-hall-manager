@@ -31,13 +31,14 @@ import { eventService } from '../services/teamService'
 import { formatHallDateTime } from '../utils/dateFormat'
 import { dateOf, formatDayHeading, timeOf, todayInHall, utcRangeAround } from '../utils/hallTime'
 import { BallLoader } from '../components/BallLoader'
+import { t } from '../i18n'
 
 type Tab = 'roster' | 'events' | 'messages'
 
 const TABS: { key: Tab; label: string }[] = [
-  { key: 'roster', label: 'סגל' },
-  { key: 'events', label: 'אירועים' },
-  { key: 'messages', label: 'הודעות' },
+  { key: 'roster', label: t('סגל') },
+  { key: 'events', label: t('אירועים') },
+  { key: 'messages', label: t('הודעות') },
 ]
 
 type Dialog =
@@ -79,13 +80,13 @@ export function TeamPage() {
   }
   const close = () => setDialog(null)
 
-  if (team.isPending) return <BallLoader label="טוען…" />
+  if (team.isPending) return <BallLoader label={t('טוען…')} />
   if (team.isError || !team.data) {
     return (
       <div className="space-y-3">
-        <p className="text-red-700">הקבוצה לא נמצאה או שאין לך גישה אליה.</p>
+        <p className="text-red-700">{t('הקבוצה לא נמצאה או שאין לך גישה אליה.')}</p>
         <Link className="text-brand-700 underline" to="/teams">
-          חזרה לקבוצות
+          {t('חזרה לקבוצות')}
         </Link>
       </div>
     )
@@ -101,8 +102,12 @@ export function TeamPage() {
     open({
       kind: 'compose',
       draft: {
-        subject: `תזכורת: ${event.title}`,
-        body: `היי, עדיין לא ענית אם תגיע/י ל${event.title} ב${formatDayHeading(dateOf(event.startLocal))} בשעה ${timeOf(event.startLocal)}. נא לעדכן באפליקציה. תודה!`,
+        subject: t('תזכורת: {title}', { title: event.title }),
+        body: t('היי, עדיין לא ענית אם תגיע/י ל{title} ב{day} בשעה {time}. נא לעדכן באפליקציה. תודה!', {
+          title: event.title,
+          day: formatDayHeading(dateOf(event.startLocal)),
+          time: timeOf(event.startLocal),
+        }),
         playerIds: pending.length > 0 ? pending : null,
       },
     })
@@ -114,21 +119,22 @@ export function TeamPage() {
         <TeamAvatar team={current} className="size-14" />
         <div className="min-w-0 flex-1">
           <Link to="/teams" className="text-sm text-slate-500 hover:underline">
-            קבוצות ›
+            {t('קבוצות ›')}
           </Link>
           <h1 className="text-2xl font-extrabold break-words">{current.name}</h1>
           <p className="text-sm text-slate-600">
-            {current.ageGroup ? `${current.ageGroup} · ` : ''}מאמן: {current.coachName} · {current.playerCount} שחקנים
+            {current.ageGroup ? `${current.ageGroup} · ` : ''}
+            {t('מאמן: {coach} · {count} שחקנים', { coach: current.coachName, count: current.playerCount })}
           </p>
         </div>
         {canManage ? (
           <Button variant="secondary" onClick={() => open({ kind: 'editTeam' })}>
-            עריכת קבוצה
+            {t('עריכת קבוצה')}
           </Button>
         ) : null}
       </div>
 
-      <div role="tablist" aria-label="אזורי הקבוצה" className="grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1">
+      <div role="tablist" aria-label={t('אזורי הקבוצה')} className="grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1">
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -144,15 +150,15 @@ export function TeamPage() {
       </div>
 
       {tab === 'roster' ? (
-        <section className="space-y-3" aria-label="סגל">
+        <section className="space-y-3" aria-label={t('סגל')}>
           {canManage ? (
             <div className="flex justify-end">
-              <Button onClick={() => open({ kind: 'player', player: null })}>+ הוספת שחקן</Button>
+              <Button onClick={() => open({ kind: 'player', player: null })}>{t('+ הוספת שחקן')}</Button>
             </div>
           ) : null}
-          {roster.isPending && canManage ? <BallLoader label="טוען סגל…" /> : null}
+          {roster.isPending && canManage ? <BallLoader label={t('טוען סגל…')} /> : null}
           {canManage && players.length === 0 && !roster.isPending ? (
-            <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">אין עדיין שחקנים בקבוצה.</p>
+            <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">{t('אין עדיין שחקנים בקבוצה.')}</p>
           ) : null}
           <ul className="space-y-2">
             {players.map((player) => (
@@ -169,16 +175,16 @@ export function TeamPage() {
       ) : null}
 
       {tab === 'events' ? (
-        <section className="space-y-3" aria-label="אירועים">
+        <section className="space-y-3" aria-label={t('אירועים')}>
           {canManage ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm text-slate-600">אימונים נוצרים אוטומטית מהזמנת מגרש. כאן מוסיפים משחקים ואירועים אחרים.</p>
-              <Button onClick={() => open({ kind: 'event', event: null })}>+ אירוע חדש</Button>
+              <p className="text-sm text-slate-600">{t('אימונים נוצרים אוטומטית מהזמנת מגרש. כאן מוסיפים משחקים ואירועים אחרים.')}</p>
+              <Button onClick={() => open({ kind: 'event', event: null })}>{t('+ אירוע חדש')}</Button>
             </div>
           ) : null}
-          {events.isPending ? <BallLoader label="טוען אירועים…" /> : null}
+          {events.isPending ? <BallLoader label={t('טוען אירועים…')} /> : null}
           {events.data?.length === 0 ? (
-            <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">אין אירועים ב-60 הימים הקרובים.</p>
+            <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">{t('אין אירועים ב-60 הימים הקרובים.')}</p>
           ) : null}
           <ul className="space-y-2">
             {events.data?.map((event) => (
@@ -198,17 +204,17 @@ export function TeamPage() {
       ) : null}
 
       {tab === 'messages' ? (
-        <section className="space-y-3" aria-label="הודעות">
+        <section className="space-y-3" aria-label={t('הודעות')}>
           {canManage ? (
             <div className="flex justify-end">
               <Button onClick={() => open({ kind: 'compose', draft: null })} disabled={players.length === 0}>
-                ✉️ הודעה חדשה
+                {t('✉️ הודעה חדשה')}
               </Button>
             </div>
           ) : null}
-          {messages.isPending ? <BallLoader label="טוען הודעות…" /> : null}
+          {messages.isPending ? <BallLoader label={t('טוען הודעות…')} /> : null}
           {messages.data?.length === 0 ? (
-            <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">עדיין לא נשלחו הודעות לקבוצה.</p>
+            <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">{t('עדיין לא נשלחו הודעות לקבוצה.')}</p>
           ) : null}
           <ul className="space-y-2">
             {messages.data?.map((message) => (
@@ -220,23 +226,23 @@ export function TeamPage() {
                 <p className="text-sm whitespace-pre-line">{message.body}</p>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-800">
-                    {message.delivery.delivered} התקבלו
+                    {t('{count} התקבלו', { count: message.delivery.delivered })}
                   </span>
                   {message.delivery.queued + message.delivery.sent > 0 ? (
                     <span className="rounded-full bg-sky-100 px-2 py-0.5 font-semibold text-sky-800">
-                      {message.delivery.queued + message.delivery.sent} בדרך
+                      {t('{count} בדרך', { count: message.delivery.queued + message.delivery.sent })}
                     </span>
                   ) : null}
                   {message.delivery.skipped > 0 ? (
                     <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-900">
-                      {message.delivery.skipped} דולגו
+                      {t('{count} דולגו', { count: message.delivery.skipped })}
                     </span>
                   ) : null}
                   {message.delivery.failed > 0 ? (
-                    <span className="rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-800">{message.delivery.failed} נכשלו</span>
+                    <span className="rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-800">{t('{count} נכשלו', { count: message.delivery.failed })}</span>
                   ) : null}
                   <Button variant="ghost" className="ms-auto" onClick={() => open({ kind: 'recipients', message })}>
-                    פירוט משלוח
+                    {t('פירוט משלוח')}
                   </Button>
                 </div>
               </li>
@@ -271,18 +277,18 @@ export function TeamPage() {
       ) : null}
 
       {dialog?.kind === 'removePlayer' ? (
-        <Modal title={`להסיר את ${dialog.player.fullName}?`} onClose={close}>
-          <p className="text-sm text-slate-600">השחקן יוסר מהקבוצה הזאת בלבד. הפרטים שלו וההיסטוריה נשמרים.</p>
+        <Modal title={t('להסיר את {name}?', { name: dialog.player.fullName })} onClose={close}>
+          <p className="text-sm text-slate-600">{t('השחקן יוסר מהקבוצה הזאת בלבד. הפרטים שלו וההיסטוריה נשמרים.')}</p>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={close}>
-              ביטול
+              {t('ביטול')}
             </Button>
             <Button
               variant="danger"
               isLoading={removePlayer.isPending}
               onClick={() => removePlayer.mutate({ teamId: current.id, playerId: dialog.player.playerId }, { onSuccess: close })}
             >
-              הסרה
+              {t('הסרה')}
             </Button>
           </div>
         </Modal>

@@ -9,6 +9,7 @@ import { FormAlert } from './FormAlert'
 import { FormField } from './FormField'
 import { Modal } from './Modal'
 import { SelectField } from './SelectField'
+import { t } from '../i18n'
 
 interface PaymentDialogProps {
   title: string
@@ -33,10 +34,10 @@ export function PaymentDialog({ title, outstanding, isSaving, error, onSubmit, o
   return (
     <Modal title={title} onClose={onClose}>
       <form noValidate onSubmit={(e) => void handleSubmit(submit)(e)} className="space-y-4">
-        <p className="text-sm text-slate-600">יתרה לתשלום: {formatShekels(outstanding)}</p>
+        <p className="text-sm text-slate-600">{t('יתרה לתשלום: {amount}', { amount: formatShekels(outstanding) })}</p>
         <FormAlert error={error} />
         <FormField
-          label="סכום (₪)"
+          label={t('סכום (₪)')}
           type="number"
           inputMode="decimal"
           step="0.01"
@@ -45,14 +46,14 @@ export function PaymentDialog({ title, outstanding, isSaving, error, onSubmit, o
           error={formState.errors.amount?.message}
           {...register('amount')}
         />
-        <SelectField label="אמצעי תשלום" options={METHODS} {...register('method')} />
-        <FormField label="אסמכתא (לא חובה)" maxLength={100} error={formState.errors.reference?.message} {...register('reference')} />
+        <SelectField label={t('אמצעי תשלום')} options={METHODS} {...register('method')} />
+        <FormField label={t('אסמכתא (לא חובה)')} maxLength={100} error={formState.errors.reference?.message} {...register('reference')} />
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="ghost" onClick={onClose}>
-            ביטול
+            {t('ביטול')}
           </Button>
           <Button type="submit" isLoading={isSaving}>
-            רישום תשלום
+            {t('רישום תשלום')}
           </Button>
         </div>
       </form>

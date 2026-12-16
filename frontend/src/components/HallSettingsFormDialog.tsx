@@ -7,6 +7,7 @@ import { Button } from './Button'
 import { FormAlert } from './FormAlert'
 import { FormField } from './FormField'
 import { SelectField } from './SelectField'
+import { t } from '../i18n'
 
 interface HallSettingsFormDialogProps {
   settings: HallSettings
@@ -66,30 +67,30 @@ export function HallSettingsFormDialog({ settings, isSaving, error, onSave, onCl
     >
       <form noValidate onSubmit={(e) => void handleSubmit(submit)(e)} className="space-y-4 p-5">
         <h2 id="hall-settings-title" className="text-lg font-bold">
-          עריכת הגדרות האולם
+          {t('עריכת הגדרות האולם')}
         </h2>
         <FormAlert error={error} />
-        <FormField label="שם האולם" error={errors.name?.message} {...register('name')} />
+        <FormField label={t('שם האולם')} error={errors.name?.message} {...register('name')} />
         <FormField
-          label="כתובת"
-          hint="מופיעה לשחקנים עם כפתורי ניווט ל-Google Maps ול-Waze."
+          label={t('כתובת')}
+          hint={t('מופיעה לשחקנים עם כפתורי ניווט ל-Google Maps ול-Waze.')}
           autoComplete="street-address"
           error={errors.address?.message}
           {...register('address')}
         />
         <div className="grid grid-cols-2 gap-3">
-          <FormField label="פתיחה" type="time" error={errors.openTime?.message} {...register('openTime')} />
-          <FormField label="סגירה" type="time" error={errors.closeTime?.message} {...register('closeTime')} />
-          <FormField label="תחילת שעות שיא" type="time" error={errors.peakStart?.message} {...register('peakStart')} />
-          <FormField label="סוף שעות שיא" type="time" error={errors.peakEnd?.message} {...register('peakEnd')} />
+          <FormField label={t('פתיחה')} type="time" error={errors.openTime?.message} {...register('openTime')} />
+          <FormField label={t('סגירה')} type="time" error={errors.closeTime?.message} {...register('closeTime')} />
+          <FormField label={t('תחילת שעות שיא')} type="time" error={errors.peakStart?.message} {...register('peakStart')} />
+          <FormField label={t('סוף שעות שיא')} type="time" error={errors.peakEnd?.message} {...register('peakEnd')} />
           <SelectField
-            label="יחידת זמן"
-            options={[15, 30, 60].map((m) => ({ value: String(m), label: `${m} דקות` }))}
+            label={t('יחידת זמן')}
+            options={[15, 30, 60].map((m) => ({ value: String(m), label: t('{count} דקות', { count: m }) }))}
             error={errors.slotMinutes?.message}
             {...register('slotMinutes')}
           />
           <FormField
-            label="הזמנה מינימלית (דקות)"
+            label={t('הזמנה מינימלית (דקות)')}
             type="number"
             inputMode="numeric"
             error={errors.minBookingMinutes?.message}
@@ -97,7 +98,7 @@ export function HallSettingsFormDialog({ settings, isSaving, error, onSave, onCl
           />
         </div>
         <FormField
-          label="ביטול ללא חיוב עד (שעות לפני)"
+          label={t('ביטול ללא חיוב עד (שעות לפני)')}
           type="number"
           inputMode="numeric"
           error={errors.cancellationHours?.message}
@@ -105,14 +106,14 @@ export function HallSettingsFormDialog({ settings, isSaving, error, onSave, onCl
         />
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" className="size-5 accent-brand-600" {...register('requiresApproval')} />
-          הזמנות של מאמנים דורשות אישור מנהל
+          {t('הזמנות של מאמנים דורשות אישור מנהל')}
         </label>
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="ghost" onClick={() => dialogRef.current?.close()}>
-            ביטול
+            {t('ביטול')}
           </Button>
           <Button type="submit" isLoading={isSaving}>
-            שמירה
+            {t('שמירה')}
           </Button>
         </div>
       </form>

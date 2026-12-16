@@ -1,10 +1,11 @@
 import type { DeliveryStatus, MemberRole, NotificationChannel, RsvpStatus, TeamEventType } from '../models/team'
+import { t } from '../i18n'
 
-export const MEMBER_ROLE_LABELS: Record<MemberRole, string> = { Player: 'שחקן', Captain: 'קפטן' }
+export const MEMBER_ROLE_LABELS: Record<MemberRole, string> = { Player: t('שחקן'), Captain: t('קפטן') }
 
-export const EVENT_TYPE_LABELS: Record<TeamEventType, string> = { Practice: 'אימון', Game: 'משחק', Other: 'אחר' }
+export const EVENT_TYPE_LABELS: Record<TeamEventType, string> = { Practice: t('אימון'), Game: t('משחק'), Other: t('אחר') }
 
-export const RSVP_LABELS: Record<RsvpStatus, string> = { Going: 'מגיע/ה', NotGoing: 'לא מגיע/ה', Maybe: 'אולי' }
+export const RSVP_LABELS: Record<RsvpStatus, string> = { Going: t('מגיע/ה'), NotGoing: t('לא מגיע/ה'), Maybe: t('אולי') }
 
 export const RSVP_STYLES: Record<RsvpStatus | 'None', string> = {
   Going: 'bg-emerald-100 text-emerald-800',
@@ -14,19 +15,19 @@ export const RSVP_STYLES: Record<RsvpStatus | 'None', string> = {
 }
 
 export const CHANNEL_LABELS: Record<NotificationChannel, string> = {
-  InApp: 'באפליקציה',
+  InApp: t('באפליקציה'),
   Sms: 'SMS',
   WhatsApp: 'WhatsApp',
-  Email: 'אימייל',
+  Email: t('אימייל'),
 }
 
 export const DELIVERY_LABELS: Record<DeliveryStatus, string> = {
-  Queued: 'בתור',
-  Sending: 'נשלח כעת',
-  Sent: 'נשלח',
-  Delivered: 'התקבל',
-  Failed: 'נכשל',
-  Skipped: 'דולג',
+  Queued: t('בתור'),
+  Sending: t('נשלח כעת'),
+  Sent: t('נשלח'),
+  Delivered: t('התקבל'),
+  Failed: t('נכשל'),
+  Skipped: t('דולג'),
 }
 
 export const DELIVERY_STYLES: Record<DeliveryStatus, string> = {

@@ -197,11 +197,11 @@ internal sealed class AddPlayerToTeamRequestValidator : AbstractValidator<AddPla
         When(r => r.PlayerId is null, () =>
         {
             RuleFor(r => r.FullName).NotEmpty().MaximumLength(100);
-            RuleFor(r => r.Phone).NotEmpty().Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null).WithMessage("Enter a valid Israeli phone number.");
+            RuleFor(r => r.Phone).NotEmpty().Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null).WithMessage(_ => ServerText.Localize("Enter a valid Israeli phone number."));
             RuleFor(r => r.Email).EmailAddress().MaximumLength(254).When(r => !string.IsNullOrWhiteSpace(r.Email));
             RuleFor(r => r.GuardianName).MaximumLength(100);
             RuleFor(r => r.GuardianPhone)
-                .Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null).WithMessage("Enter a valid Israeli phone number.")
+                .Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null).WithMessage(_ => ServerText.Localize("Enter a valid Israeli phone number."))
                 .When(r => !string.IsNullOrWhiteSpace(r.GuardianPhone));
         });
         RuleFor(r => r.JerseyNumber).InclusiveBetween((short)0, (short)99).When(r => r.JerseyNumber.HasValue);
@@ -214,11 +214,11 @@ internal sealed class UpdatePlayerRequestValidator : AbstractValidator<UpdatePla
     public UpdatePlayerRequestValidator()
     {
         RuleFor(r => r.FullName).NotEmpty().MaximumLength(100);
-        RuleFor(r => r.Phone).NotEmpty().Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null).WithMessage("Enter a valid Israeli phone number.");
+        RuleFor(r => r.Phone).NotEmpty().Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null).WithMessage(_ => ServerText.Localize("Enter a valid Israeli phone number."));
         RuleFor(r => r.Email).EmailAddress().MaximumLength(254).When(r => !string.IsNullOrWhiteSpace(r.Email));
         RuleFor(r => r.GuardianName).MaximumLength(100);
         RuleFor(r => r.GuardianPhone)
-            .Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null).WithMessage("Enter a valid Israeli phone number.")
+            .Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null).WithMessage(_ => ServerText.Localize("Enter a valid Israeli phone number."))
             .When(r => !string.IsNullOrWhiteSpace(r.GuardianPhone));
     }
 }

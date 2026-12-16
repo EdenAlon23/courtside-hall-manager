@@ -9,6 +9,7 @@ import {
   whatsAppShareUrl,
   type CalendarEntry,
 } from '../utils/externalLinks'
+import { t } from '../i18n'
 
 const CHIP =
   'inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-slate-300 transition hover:bg-slate-50 hover:ring-brand-500/60'
@@ -48,23 +49,23 @@ export function ShareActions({ entry, place, heading, when }: ShareActionsProps)
   const { data: hall } = useHallSettings()
   const location = hallLocation(hall?.name, hall?.address, place)
   const withLocation: CalendarEntry = { ...entry, location }
-  const mapsLine = hall?.address ? `\nניווט: ${googleMapsUrl(hall.address)}` : ''
+  const mapsLine = hall?.address ? `\n${t('ניווט: {url}', { url: googleMapsUrl(hall.address) })}` : ''
   const shareText = `🏀 ${heading}\n${when}\n${location}${mapsLine}`
 
   return (
-    <div className="flex flex-wrap items-center gap-2" aria-label="הוספה ליומן ושיתוף" role="group">
+    <div className="flex flex-wrap items-center gap-2" aria-label={t('הוספה ליומן ושיתוף')} role="group">
       <a {...EXTERNAL} href={googleCalendarUrl(withLocation)} className={CHIP}>
-        <span aria-hidden="true">📅</span> ליומן Google
+        <span aria-hidden="true">📅</span> {t('ליומן Google')}
       </a>
       <button
         type="button"
         className={CHIP}
         onClick={() => downloadIcs(`courtside-${entry.id.slice(0, 8)}.ics`, buildIcs([withLocation], hall?.name ?? 'Courtside'))}
       >
-        <span aria-hidden="true">🗓️</span> קובץ ליומן (iPhone/Outlook)
+        <span aria-hidden="true">🗓️</span> {t('קובץ ליומן (iPhone/Outlook)')}
       </button>
       <a {...EXTERNAL} href={whatsAppShareUrl(shareText)} className={CHIP}>
-        <span aria-hidden="true">💬</span> שיתוף בוואטסאפ
+        <span aria-hidden="true">💬</span> {t('שיתוף בוואטסאפ')}
       </a>
     </div>
   )

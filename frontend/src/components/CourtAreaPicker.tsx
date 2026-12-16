@@ -1,6 +1,7 @@
 import type { CourtArea } from '../models/booking'
 import { courtAreaLabel } from '../utils/bookingLabels'
 import { CourtDiagram } from './CourtDiagram'
+import { t } from '../i18n'
 
 interface CourtAreaPickerProps {
   value: CourtArea
@@ -27,7 +28,7 @@ export function CourtAreaPicker({ value, onChange, allowsHalf, takenAreas = [] }
 
   return (
     <fieldset className="space-y-2">
-      <legend className="mb-1 block text-sm font-medium">כמה מהמגרש</legend>
+      <legend className="mb-1 block text-sm font-medium">{t('כמה מהמגרש')}</legend>
       <CourtDiagram halfAFill={fill('HalfA')} halfBFill={fill('HalfB')} className="overflow-hidden rounded-xl ring-1 ring-slate-200">
         {allowsHalf ? (
           <div className="absolute inset-0 flex flex-row-reverse" dir="ltr">
@@ -43,14 +44,14 @@ export function CourtAreaPicker({ value, onChange, allowsHalf, takenAreas = [] }
               >
                 <span className="rounded-full bg-night/70 px-2 py-0.5">
                   {courtAreaLabel(half)}
-                  {isTaken(half) ? ' · תפוס' : ''}
+                  {isTaken(half) ? t(' · תפוס') : ''}
                 </span>
               </button>
             ))}
           </div>
         ) : null}
       </CourtDiagram>
-      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="כמה מהמגרש">
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('כמה מהמגרש')}>
         {options.map((area) => (
           <button
             key={area}
@@ -66,7 +67,7 @@ export function CourtAreaPicker({ value, onChange, allowsHalf, takenAreas = [] }
         ))}
       </div>
       <p className="text-xs text-slate-500">
-        {allowsHalf ? 'חצי מגרש עולה חצי מחיר, ושתי קבוצות יכולות להתאמן במקביל.' : 'המגרש הזה קטן ומוזמן רק בשלמותו.'}
+        {allowsHalf ? t('חצי מגרש עולה חצי מחיר, ושתי קבוצות יכולות להתאמן במקביל.') : t('המגרש הזה קטן ומוזמן רק בשלמותו.')}
       </p>
     </fieldset>
   )

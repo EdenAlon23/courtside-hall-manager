@@ -7,12 +7,13 @@ import { FormAlert } from '../components/FormAlert'
 import { FormField } from '../components/FormField'
 import { useAuth } from '../hooks/useAuth'
 import { loginSchema, type LoginForm } from '../schemas/authSchemas'
+import { t } from '../i18n'
 
 /** Public demo accounts (also listed in the README). They hold fictional seed data only. */
 const DEMO_ACCOUNTS = [
-  { label: 'מנהל אולם', email: 'admin@courtside.demo', password: 'Demo!Admin2026' },
-  { label: 'מאמן', email: 'coach@courtside.demo', password: 'Demo!Coach2026' },
-  { label: 'שחקן', email: 'player@courtside.demo', password: 'Demo!Player2026' },
+  { label: t('מנהל אולם'), email: 'admin@courtside.demo', password: 'Demo!Admin2026' },
+  { label: t('מאמן'), email: 'coach@courtside.demo', password: 'Demo!Coach2026' },
+  { label: t('שחקן'), email: 'player@courtside.demo', password: 'Demo!Player2026' },
 ] as const
 
 export function LoginPage() {
@@ -38,20 +39,20 @@ export function LoginPage() {
 
   return (
     <div className="mx-auto max-w-sm space-y-6">
-      <h1 className="text-2xl font-extrabold">כניסה</h1>
+      <h1 className="text-2xl font-extrabold">{t('כניסה')}</h1>
 
       {user ? (
-        <section aria-label="החשבון המחובר" className="space-y-3 rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200">
+        <section aria-label={t('החשבון המחובר')} className="space-y-3 rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200">
           <p className="text-sm">
-            מחובר/ת כ-<strong>{user.fullName}</strong>{' '}
+            {t('מחובר/ת כ-')}<strong>{user.fullName}</strong>{' '}
             <span dir="ltr" className="text-slate-500">
               ({user.email})
             </span>
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void navigate(from, { replace: true })}>המשך</Button>
+            <Button onClick={() => void navigate(from, { replace: true })}>{t('המשך')}</Button>
             <Button variant="secondary" onClick={() => void logout()}>
-              החלפת חשבון
+              {t('החלפת חשבון')}
             </Button>
           </div>
         </section>
@@ -59,7 +60,7 @@ export function LoginPage() {
 
       <section aria-labelledby="demo-heading" className="space-y-2 rounded-2xl bg-brand-50 p-4 ring-1 ring-brand-100">
         <h2 id="demo-heading" className="text-sm font-bold">
-          כניסה מהירה לדמו
+          {t('כניסה מהירה לדמו')}
         </h2>
         <div className="grid grid-cols-3 gap-2">
           {DEMO_ACCOUNTS.map((account) => (
@@ -74,13 +75,13 @@ export function LoginPage() {
             </Button>
           ))}
         </div>
-        <p className="text-xs text-slate-600">בפעם הראשונה השרת עשוי להתעורר עד דקה.</p>
+        <p className="text-xs text-slate-600">{t('בפעם הראשונה השרת עשוי להתעורר עד דקה.')}</p>
       </section>
 
       <form noValidate onSubmit={(e) => void handleSubmit(signIn)(e)} className="space-y-4">
         <FormAlert error={error} />
         <FormField
-          label="מייל"
+          label={t('מייל')}
           type="email"
           autoComplete="email"
           dir="ltr"
@@ -88,7 +89,7 @@ export function LoginPage() {
           {...register('email')}
         />
         <FormField
-          label="סיסמה"
+          label={t('סיסמה')}
           type="password"
           autoComplete="current-password"
           dir="ltr"
@@ -96,14 +97,14 @@ export function LoginPage() {
           {...register('password')}
         />
         <Button type="submit" className="w-full" isLoading={formState.isSubmitting}>
-          כניסה
+          {t('כניסה')}
         </Button>
       </form>
 
       <p className="text-center text-sm">
-        אין לך חשבון?{' '}
+        {t('אין לך חשבון?')}{' '}
         <Link to="/register" className="font-semibold text-brand-700 underline">
-          הרשמה
+          {t('הרשמה')}
         </Link>
       </p>
     </div>

@@ -4,6 +4,7 @@ import { formatShekels } from '../utils/currency'
 import { dateOf, formatDayHeading, timeOf, timeRangeOf } from '../utils/hallTime'
 import { Button } from './Button'
 import { ShareActions } from './ExternalLinks'
+import { t } from '../i18n'
 
 interface BookingCardProps {
   booking: Booking
@@ -31,19 +32,19 @@ export function BookingCard({ booking, isAdmin, onCancel, onApprove, onReject, o
           {courtWithArea(booking.courtName, booking.area)}
         </p>
         <p className="truncate text-sm text-slate-600">
-          {booking.teamName ?? 'הזמנה פרטית'} · הוזמן ע"י {booking.bookedByName}
-          {booking.seriesId ? ' · קבועה' : ''}
+          {booking.teamName ?? t('הזמנה פרטית')} · {t('הוזמן ע"י {name}', { name: booking.bookedByName })}
+          {booking.seriesId ? t(' · קבועה') : ''}
         </p>
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLES[booking.status]}`}>
             {STATUS_LABELS[booking.status]}
           </span>
           {booking.isLateCancellation ? (
-            <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">ביטול מאוחר</span>
+            <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">{t('ביטול מאוחר')}</span>
           ) : null}
           <span className="text-slate-700">
             {formatShekels(booking.price)}
-            {isChargeable && booking.paidAmount > 0 ? ` · שולם ${formatShekels(booking.paidAmount)}` : ''}
+            {isChargeable && booking.paidAmount > 0 ? ` · ${t('שולם {amount}', { amount: formatShekels(booking.paidAmount) })}` : ''}
           </span>
         </p>
         {booking.status === 'Confirmed' || booking.status === 'Pending' ? (
@@ -51,12 +52,12 @@ export function BookingCard({ booking, isAdmin, onCancel, onApprove, onReject, o
             <ShareActions
               entry={{
                 id: booking.id,
-                title: `🏀 ${booking.teamName ?? 'משחק'} · ${courtWithArea(booking.courtName, booking.area)}`,
+                title: `🏀 ${booking.teamName ?? t('משחק')} · ${courtWithArea(booking.courtName, booking.area)}`,
                 startUtc: booking.startUtc,
                 endUtc: booking.endUtc,
               }}
               place={courtWithArea(booking.courtName, booking.area)}
-              heading={`${booking.teamName ?? 'משחק'} באולם`}
+              heading={t('{team} באולם', { team: booking.teamName ?? t('משחק') })}
               when={`${formatDayHeading(dateOf(booking.startLocal))} · ${timeOf(booking.startLocal)}–${timeOf(booking.endLocal)}`}
             />
           </div>
@@ -66,21 +67,21 @@ export function BookingCard({ booking, isAdmin, onCancel, onApprove, onReject, o
         {isAdmin && booking.status === 'Pending' ? (
           <>
             <Button className="min-h-9 py-1 text-sm" onClick={() => onApprove(booking)}>
-              אישור
+              {t('אישור')}
             </Button>
             <Button variant="secondary" className="min-h-9 py-1 text-sm" onClick={() => onReject(booking)}>
-              דחייה
+              {t('דחייה')}
             </Button>
           </>
         ) : null}
         {isAdmin && isChargeable && outstanding > 0 ? (
           <Button variant="secondary" className="min-h-9 py-1 text-sm" onClick={() => onPay(booking)}>
-            רישום תשלום
+            {t('רישום תשלום')}
           </Button>
         ) : null}
         {booking.canEdit ? (
           <Button variant="ghost" className="min-h-9 py-1 text-sm text-red-700" onClick={() => onCancel(booking)}>
-            ביטול
+            {t('ביטול')}
           </Button>
         ) : null}
       </div>

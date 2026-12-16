@@ -1,5 +1,6 @@
 import type { AiMessageDraft, AiQuota, BookingProposal, DraftMessageRequest } from '../models/ai'
 import { ApiError, apiRequest } from './apiClient'
+import { t } from '../i18n'
 
 /**
  * The assistant only proposes. A booking is created later by the regular bookingService.create,
@@ -15,9 +16,9 @@ export const aiService = {
 export function describeAiError(error: unknown): string | null {
   if (!error) return null
   if (error instanceof ApiError) {
-    if (error.status === 429) return 'נגמרה המכסה היומית של העוזר החכם. אפשר להמשיך עם הטופס הרגיל.'
-    if (error.status === 503) return 'העוזר החכם לא זמין כרגע. אפשר להמשיך עם הטופס הרגיל.'
-    if (error.status === 400) return 'כתבו בין 3 ל-500 תווים.'
+    if (error.status === 429) return t('נגמרה המכסה היומית של העוזר החכם. אפשר להמשיך עם הטופס הרגיל.')
+    if (error.status === 503) return t('העוזר החכם לא זמין כרגע. אפשר להמשיך עם הטופס הרגיל.')
+    if (error.status === 400) return t('כתבו בין 3 ל-500 תווים.')
   }
-  return 'משהו השתבש. אפשר להמשיך עם הטופס הרגיל.'
+  return t('משהו השתבש. אפשר להמשיך עם הטופס הרגיל.')
 }

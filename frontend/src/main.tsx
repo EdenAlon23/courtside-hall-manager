@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { App } from './App'
+import { I18nProvider } from './i18n/I18nProvider'
 // Self-hosted fonts (Hebrew + Latin subsets load on demand via unicode-range): no render-blocking third-party CSS,
 // no visitor IP sent to Google, and the CSP can stay 'self'-only for fonts.
 import '@fontsource-variable/heebo'
@@ -22,7 +23,9 @@ if (!rootElement) throw new Error('Root element #root not found')
 createRoot(rootElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <App />
+      <I18nProvider>
+        <App />
+      </I18nProvider>
     </QueryClientProvider>
   </StrictMode>,
 )

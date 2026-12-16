@@ -99,7 +99,7 @@ internal sealed class UpsertCourtRequestValidator : AbstractValidator<UpsertCour
         RuleFor(r => r.Description).MaximumLength(300);
         RuleFor(r => r.HourlyRate).GreaterThan(0).LessThanOrEqualTo(10_000).PrecisionScale(10, 2, true);
         RuleFor(r => r.PeakHourlyRate)
-            .GreaterThanOrEqualTo(r => r.HourlyRate).WithMessage("Peak rate must be at least the regular rate.")
+            .GreaterThanOrEqualTo(r => r.HourlyRate).WithMessage(_ => ServerText.Localize("Peak rate must be at least the regular rate."))
             .LessThanOrEqualTo(10_000)
             .When(r => r.PeakHourlyRate.HasValue);
         RuleFor(r => r.SortOrder).InclusiveBetween(0, 1000);

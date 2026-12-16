@@ -13,6 +13,7 @@ import { SelectField } from './SelectField'
 import { courtWithArea } from '../utils/bookingLabels'
 import { CourtAreaPicker } from './CourtAreaPicker'
 import { takenAreasAt } from '../utils/courtAreas'
+import { t } from '../i18n'
 
 export interface BookingDraft {
   courtId: string
@@ -111,14 +112,14 @@ export function BookingFormDialog({
   }
 
   return (
-    <Modal title="הזמנת מגרש" onClose={onClose}>
+    <Modal title={t('הזמנת מגרש')} onClose={onClose}>
       <form noValidate onSubmit={(e) => void handleSubmit(submit)(e)} className="space-y-4">
         {alternatives ? (
           <div role="alert" className="space-y-2 rounded-xl bg-amber-50 p-4 text-sm text-amber-950 ring-1 ring-amber-200">
-            <p className="font-semibold">המגרש תפוס בשעות שנבחרו.</p>
+            <p className="font-semibold">{t('המגרש תפוס בשעות שנבחרו.')}</p>
             {alternatives.length > 0 ? (
               <>
-                <p>אפשר לבחור חלופה פנויה:</p>
+                <p>{t('אפשר לבחור חלופה פנויה:')}</p>
                 <ul className="flex flex-wrap gap-2">
                   {alternatives.map((alt) => (
                     <li key={`${alt.courtId}-${alt.startLocal}`}>
@@ -130,7 +131,7 @@ export function BookingFormDialog({
                 </ul>
               </>
             ) : (
-              <p>אין חלופה פנויה באותו יום. נסו תאריך אחר.</p>
+              <p>{t('אין חלופה פנויה באותו יום. נסו תאריך אחר.')}</p>
             )}
           </div>
         ) : (
@@ -138,27 +139,27 @@ export function BookingFormDialog({
         )}
 
         <SelectField
-          label="מגרש"
+          label={t('מגרש')}
           options={courts.map((c) => ({ value: c.id, label: c.name }))}
           error={formState.errors.courtId?.message}
           {...register('courtId')}
         />
         <SelectField
-          label="קבוצה"
-          options={[...teams.map((t) => ({ value: t.id, label: t.name })), { value: '', label: 'הזמנה פרטית (בלי קבוצה)' }]}
+          label={t('קבוצה')}
+          options={[...teams.map((t) => ({ value: t.id, label: t.name })), { value: '', label: t('הזמנה פרטית (בלי קבוצה)') }]}
           {...register('teamId')}
         />
         <div className="grid grid-cols-2 gap-3">
-          <FormField label="תאריך" type="date" error={formState.errors.date?.message} {...register('date')} />
+          <FormField label={t('תאריך')} type="date" error={formState.errors.date?.message} {...register('date')} />
           <SelectField
-            label="שעת התחלה"
+            label={t('שעת התחלה')}
             options={startTimes.map((t) => ({ value: t, label: t }))}
             error={formState.errors.startTime?.message}
             {...register('startTime')}
           />
         </div>
         <SelectField
-          label="משך"
+          label={t('משך')}
           options={durations.map((d) => ({ value: String(d), label: formatDuration(d) }))}
           error={formState.errors.durationMinutes?.message}
           {...register('durationMinutes')}
@@ -169,23 +170,23 @@ export function BookingFormDialog({
           allowsHalf={allowsHalf}
           takenAreas={takenAreas}
         />
-        <FormField label="הערות" maxLength={500} error={formState.errors.notes?.message} {...register('notes')} />
+        <FormField label={t('הערות')} maxLength={500} error={formState.errors.notes?.message} {...register('notes')} />
         {teamId ? (
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-0.5 size-5 accent-brand-600" {...register('createTeamEvent')} />
             <span>
-              צור אימון לקבוצה
-              <span className="block text-xs text-slate-500">השחקנים יראו את האימון בלו״ז שלהם ויוכלו לאשר הגעה.</span>
+              {t('צור אימון לקבוצה')}
+              <span className="block text-xs text-slate-500">{t('השחקנים יראו את האימון בלו״ז שלהם ויוכלו לאשר הגעה.')}</span>
             </span>
           </label>
         ) : null}
-        <p className="text-xs text-slate-500">המחיר מחושב בשרת לפי תעריף המגרש ושעות השיא.</p>
+        <p className="text-xs text-slate-500">{t('המחיר מחושב בשרת לפי תעריף המגרש ושעות השיא.')}</p>
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="ghost" onClick={onClose}>
-            ביטול
+            {t('ביטול')}
           </Button>
           <Button type="submit" isLoading={isSaving}>
-            הזמנה
+            {t('הזמנה')}
           </Button>
         </div>
       </form>

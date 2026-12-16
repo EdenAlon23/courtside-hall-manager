@@ -15,6 +15,7 @@ import { STATUS_LABELS, courtWithArea } from '../utils/bookingLabels'
 import { formatShekels } from '../utils/currency'
 import { buildDurations, buildStartTimes, dateOf, timeOf, timeRangeOf, todayInHall, utcRangeAround } from '../utils/hallTime'
 import { BallLoader } from '../components/BallLoader'
+import { getLang, t } from '../i18n'
 
 /**
  * Hall day view. Everyone sees free/taken slots (public availability, no personal data).
@@ -69,9 +70,9 @@ export function CalendarPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-black sm:text-3xl">יומן האולם</h1>
+          <h1 className="text-2xl font-black sm:text-3xl">{t('יומן האולם')}</h1>
           <Link to="/hall" className="rounded-full px-3 py-1 text-sm font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50">
-            🏟️ מפת האולם עכשיו
+            {t('🏟️ מפת האולם עכשיו')}
           </Link>
         </div>
         {canBook ? (
@@ -83,10 +84,10 @@ export function CalendarPage() {
                 setSeriesOpen(true)
               }}
             >
-              הזמנה קבועה
+              {t('הזמנה קבועה')}
             </Button>
             <Button onClick={() => openDraft(activeCourtId ?? '', startTimes.find((t) => t >= '18:00') ?? startTimes[0] ?? '')}>
-              הזמנה חדשה
+              {t('הזמנה חדשה')}
             </Button>
           </div>
         ) : null}
@@ -110,24 +111,24 @@ export function CalendarPage() {
 
       {!user ? (
         <p className="text-sm text-slate-600">
-          משבצות פנויות מוצגות לכולם. כדי להזמין,{' '}
+          {t('משבצות פנויות מוצגות לכולם. כדי להזמין,')}{' '}
           <button type="button" className="font-semibold text-brand-700 underline" onClick={() => void navigate('/login')}>
-            התחברו כמאמן
+            {t('התחברו כמאמן')}
           </button>
           .
         </p>
       ) : null}
 
-      {availability.isPending ? <BallLoader label="טוען זמינות…" /> : null}
+      {availability.isPending ? <BallLoader label={t('טוען זמינות…')} /> : null}
       {availability.isError ? (
         <p role="alert" className="text-red-700">
-          לא הצלחנו לטעון את היומן. ייתכן שהשרת מתעורר, נסו שוב בעוד רגע.
+          {t('לא הצלחנו לטעון את היומן. ייתכן שהשרת מתעורר, נסו שוב בעוד רגע.')}
         </p>
       ) : null}
 
       {courtsToShow.length > 0 ? (
         <>
-          <div role="tablist" aria-label="מגרשים" className="flex gap-2 overflow-x-auto sm:hidden">
+          <div role="tablist" aria-label={t('מגרשים')} className="flex gap-2 overflow-x-auto sm:hidden">
             {courtsToShow.map((court) => (
               <button
                 key={court.courtId}
@@ -197,7 +198,7 @@ export function CalendarPage() {
               {
                 onSuccess: (result) => {
                   setSeriesOpen(false)
-                  setNotice(`נוצרו ${result.created.length} הזמנות קבועות.`)
+                  setNotice(t('נוצרו {count} הזמנות קבועות.', { count: result.created.length }))
                 },
               },
             )
@@ -209,13 +210,19 @@ export function CalendarPage() {
   )
 }
 
-/** Right half (A) first, so in RTL each half cell sits on its side of the court. */
-const HALF_ORDER: Record<CourtArea, string> = { Full: 'order-1', HalfA: 'order-1', HalfB: 'order-2' }
+/** Half A is the right half of the court, so its cell goes on the right: first in RTL, second in LTR. */
+const HALF_ORDER: Record<CourtArea, string> =
+  getLang() === 'he' ? { Full: 'order-1', HalfA: 'order-1', HalfB: 'order-2' } : { Full: 'order-1', HalfA: 'order-2', HalfB: 'order-1' }
 
 function describeCreated(booking: Booking): string {
   const when = timeRangeOf(booking.startLocal, booking.endLocal)
   const status = booking.status === 'Pending' ? ` (${STATUS_LABELS.Pending})` : ''
-  return `ההזמנה נקלטה${status}: ${courtWithArea(booking.courtName, booking.area)}, ${when}, ${formatShekels(booking.price)}.`
+  return t('ההזמנה נקלטה{status}: {court}, {when}, {price}.', {
+    status,
+    court: courtWithArea(booking.courtName, booking.area),
+    when,
+    price: formatShekels(booking.price),
+  })
 }
 
 interface CourtColumnProps {
@@ -262,20 +269,20 @@ function CourtColumn({ court, bookings, hiddenOnMobile, canBook, scrollToTime, o
                     key={booking.id}
                     className={`flex min-w-0 flex-1 items-center rounded-lg px-2 text-snow shadow-[inset_0_1px_0_rgb(255_255_255/0.15)] ${HALF_ORDER[booking.area]}`}
                     style={{ backgroundColor: booking.teamColor ?? '#475569' }}
-                    title={courtWithArea(booking.teamName ?? 'הזמנה פרטית', booking.area)}
+                    title={courtWithArea(booking.teamName ?? t('הזמנה פרטית'), booking.area)}
                   >
                     {booking.startLocal === slot.startLocal ? (
                       <span className="truncate font-semibold">
                         {booking.area !== 'Full' ? '½ ' : ''}
-                        {booking.teamName ?? booking.notes ?? 'הזמנה פרטית'}
-                        {booking.status === 'Pending' ? ' · ממתין' : ''}
+                        {booking.teamName ?? booking.notes ?? t('הזמנה פרטית')}
+                        {booking.status === 'Pending' ? t(' · ממתין') : ''}
                       </span>
                     ) : null}
                   </span>
                 ))}
                 {hiddenHalves > 0 ? (
                   <span className={`flex flex-1 items-center rounded-lg bg-slate-100 px-2 text-slate-500 ${HALF_ORDER[hiddenArea]}`}>
-                    ½ תפוס
+                    {t('½ תפוס')}
                   </span>
                 ) : null}
                 {freeHalf ? (
@@ -284,7 +291,7 @@ function CourtColumn({ court, bookings, hiddenOnMobile, canBook, scrollToTime, o
                     onClick={() => onPick(time, freeHalf)}
                     className={`${HALF_ORDER[freeHalf]} flex flex-1 items-center rounded-lg px-2 text-start ring-1 ring-emerald-200/70 transition hover:bg-emerald-50 hover:ring-emerald-700/60 focus-visible:ring-2 focus-visible:ring-brand-500`}
                   >
-                    <span className="truncate text-emerald-700">{canBook ? '½ פנוי · להזמנה' : '½ פנוי'}</span>
+                    <span className="truncate text-emerald-700">{canBook ? t('½ פנוי · להזמנה') : t('½ פנוי')}</span>
                   </button>
                 ) : null}
               </li>
@@ -298,7 +305,7 @@ function CourtColumn({ court, bookings, hiddenOnMobile, canBook, scrollToTime, o
                 className="flex min-h-9 items-center gap-2 rounded-lg bg-slate-100 px-2 text-sm text-slate-500"
               >
                 <span className="w-11 tabular-nums">{time}</span>
-                <span>לא זמין</span>
+                <span>{t('לא זמין')}</span>
               </li>
             )
           }
@@ -310,7 +317,7 @@ function CourtColumn({ court, bookings, hiddenOnMobile, canBook, scrollToTime, o
                 className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-start text-sm ring-1 ring-emerald-200/70 transition hover:-translate-y-px hover:bg-emerald-50 hover:ring-emerald-700/60 focus-visible:ring-2 focus-visible:ring-brand-500"
               >
                 <span className="w-11 tabular-nums">{time}</span>
-                <span className="text-emerald-700">{canBook ? 'פנוי · להזמנה' : 'פנוי'}</span>
+                <span className="text-emerald-700">{canBook ? t('פנוי · להזמנה') : t('פנוי')}</span>
               </button>
             </li>
           )

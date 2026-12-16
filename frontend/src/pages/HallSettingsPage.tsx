@@ -6,6 +6,7 @@ import { DirectionsLinks } from '../components/ExternalLinks'
 import { HallSettingsFormDialog } from '../components/HallSettingsFormDialog'
 import { SuccessNotice } from '../components/SuccessNotice'
 import { timeRange } from '../utils/hallTime'
+import { t } from '../i18n'
 
 const hhmm = (time: string | null) => time?.slice(0, 5) ?? '—'
 
@@ -16,29 +17,29 @@ export function HallSettingsPage() {
   const [isEditing, setIsEditing] = useState(false)
   const [saved, setSaved] = useState(false)
 
-  if (isPending) return <BallLoader label="טוען…" />
+  if (isPending) return <BallLoader label={t('טוען…')} />
   if (isError)
     return (
       <p role="alert" className="text-red-700">
-        לא הצלחנו לטעון את ההגדרות.
+        {t('לא הצלחנו לטעון את ההגדרות.')}
       </p>
     )
 
   const rows: [string, string][] = [
-    ['שם האולם', data.name],
-    ['כתובת', data.address || 'לא הוגדרה'],
-    ['שעות פעילות', timeRange(hhmm(data.openTime), hhmm(data.closeTime))],
-    ['יחידת זמן', `${data.slotMinutes} דקות`],
-    ['הזמנה מינימלית', `${data.minBookingMinutes} דקות`],
-    ['ביטול ללא חיוב עד', `${data.cancellationHours} שעות לפני`],
-    ['שעות שיא', data.peakStart ? `${hhmm(data.peakStart)}–${hhmm(data.peakEnd)}` : 'אין'],
-    ['אישור מנהל להזמנות', data.requiresApproval ? 'כן' : 'לא'],
+    [t('שם האולם'), data.name],
+    [t('כתובת'), data.address || t('לא הוגדרה')],
+    [t('שעות פעילות'), timeRange(hhmm(data.openTime), hhmm(data.closeTime))],
+    [t('יחידת זמן'), t('{count} דקות', { count: data.slotMinutes })],
+    [t('הזמנה מינימלית'), t('{count} דקות', { count: data.minBookingMinutes })],
+    [t('ביטול ללא חיוב עד'), t('{count} שעות לפני', { count: data.cancellationHours })],
+    [t('שעות שיא'), data.peakStart ? `${hhmm(data.peakStart)}–${hhmm(data.peakEnd)}` : t('אין')],
+    [t('אישור מנהל להזמנות'), data.requiresApproval ? t('כן') : t('לא')],
   ]
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">הגדרות אולם</h1>
+        <h1 className="text-2xl font-extrabold">{t('הגדרות אולם')}</h1>
         <Button
           onClick={() => {
             update.reset()
@@ -46,10 +47,10 @@ export function HallSettingsPage() {
             setIsEditing(true)
           }}
         >
-          עריכה
+          {t('עריכה')}
         </Button>
       </div>
-      {saved ? <SuccessNotice message="ההגדרות נשמרו." onClose={() => setSaved(false)} /> : null}
+      {saved ? <SuccessNotice message={t('ההגדרות נשמרו.')} onClose={() => setSaved(false)} /> : null}
       <dl className="divide-y divide-slate-200 card rounded-2xl ring-1 ring-slate-200">
         {rows.map(([label, value]) => (
           <div key={label} className="flex justify-between gap-4 px-5 py-3 text-sm">

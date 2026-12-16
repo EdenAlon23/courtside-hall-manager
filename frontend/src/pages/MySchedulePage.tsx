@@ -6,6 +6,7 @@ import { BallLoader } from '../components/BallLoader'
 import { Button } from '../components/Button'
 import { useHallSettings } from '../hooks/useCourts'
 import { buildIcs, downloadIcs, hallLocation } from '../utils/externalLinks'
+import { t } from '../i18n'
 
 /** "What's next for me": events of every team the player is on, with one-tap RSVP. */
 export function MySchedulePage() {
@@ -27,29 +28,29 @@ export function MySchedulePage() {
           endUtc: e.endUtc,
           location: hallLocation(hall?.name, hall?.address, e.location),
         })),
-        'Courtside · הלו״ז שלי',
+        t('Courtside · הלו״ז שלי'),
       ),
     )
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">הלו״ז שלי</h1>
+        <h1 className="text-2xl font-extrabold">{t('הלו״ז שלי')}</h1>
         {upcoming.length > 0 ? (
           <Button variant="secondary" className="min-h-9 py-1 text-sm" onClick={exportAll}>
-            🗓️ כל האירועים ליומן ({upcoming.length})
+            🗓️ {t('כל האירועים ליומן ({count})', { count: upcoming.length })}
           </Button>
         ) : null}
       </div>
-      {events.isPending ? <BallLoader label="טוען…" /> : null}
-      {events.isError ? <p className="text-red-700">לא הצלחנו לטעון את האירועים.</p> : null}
+      {events.isPending ? <BallLoader label={t('טוען…')} /> : null}
+      {events.isError ? <p className="text-red-700">{t('לא הצלחנו לטעון את האירועים.')}</p> : null}
       {rsvp.isError ? (
         <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-red-200">
-          לא הצלחנו לשמור את התשובה. ייתכן שהאירוע כבר התחיל או בוטל.
+          {t('לא הצלחנו לשמור את התשובה. ייתכן שהאירוע כבר התחיל או בוטל.')}
         </p>
       ) : null}
       {events.data?.length === 0 ? (
-        <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">אין אירועים ב-30 הימים הקרובים.</p>
+        <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">{t('אין אירועים ב-30 הימים הקרובים.')}</p>
       ) : null}
       <ul className="space-y-2">
         {events.data?.map((event) => (

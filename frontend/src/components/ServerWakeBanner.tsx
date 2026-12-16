@@ -1,5 +1,6 @@
 import { useSlowServer } from '../hooks/useSlowServer'
 import { BallIcon } from './BallLoader'
+import { t } from '../i18n'
 
 /**
  * Shown only while a request is slow. On the free hosting plan that almost always means the API is booting after
@@ -13,7 +14,7 @@ export function ServerWakeBanner() {
       <div className="card flex max-w-md items-center gap-3 rounded-2xl px-4 py-3 text-sm shadow-glow">
         <BallIcon className="ball size-6 shrink-0 animate-bounce-ball" />
         <p>
-          <span className="font-semibold">השרת מתעורר…</span> אחרי זמן ללא פעילות הוא עולה מחדש, וזה לוקח עד דקה. הבקשה תמשיך לבד.
+          <span className="font-semibold">{t('השרת מתעורר…')}</span> {t('אחרי זמן ללא פעילות הוא עולה מחדש, וזה לוקח עד דקה. הבקשה תמשיך לבד.')}
         </p>
       </div>
     </div>
