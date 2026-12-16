@@ -14,13 +14,18 @@ export function DayNavigator({ date, onChange }: DayNavigatorProps) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button variant="secondary" aria-label={t('היום הקודם')} className="px-3" onClick={() => onChange(addDays(date, -1))}>
-        ›
+        {/* Chevrons point "back" and "forward" in reading direction: mirrored in RTL. */}
+        <span aria-hidden="true" className="inline-block rtl:rotate-180">
+          ‹
+        </span>
       </Button>
       <h2 className="min-w-40 text-center text-lg font-bold" aria-live="polite">
         {formatDayHeading(date)}
       </h2>
       <Button variant="secondary" aria-label={t('היום הבא')} className="px-3" onClick={() => onChange(addDays(date, 1))}>
-        ‹
+        <span aria-hidden="true" className="inline-block rtl:rotate-180">
+          ›
+        </span>
       </Button>
       {date !== today ? (
         <Button variant="ghost" onClick={() => onChange(today)}>

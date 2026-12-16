@@ -65,6 +65,28 @@ describe('occupancyAt on a court that cannot be split', () => {
 })
 
 describe('nowTimeInHall', () => {
+  it('shows a past or current slot with no booking as free, not taken', () => {
+    // The API marks every past slot unavailable; the Booked flags tell "nobody there" from "someone there".
+    const past: CourtAvailability = {
+      ...court,
+      slots: [
+        {
+          startLocal: '2027-01-12T18:00:00',
+          endLocal: '2027-01-12T18:30:00',
+          isAvailable: false,
+          halfAAvailable: false,
+          halfBAvailable: false,
+          halfABooked: false,
+          halfBBooked: true,
+        },
+      ],
+    }
+    const o = occupancyAt(past, [], '2027-01-12', '18:10')
+    expect(o.halfA).toEqual({ kind: 'free' })
+    expect(o.halfB).toEqual({ kind: 'taken' })
+    expect(occupancyAt({ ...past, allowsHalfBooking: false }, [], '2027-01-12', '18:10').halfA).toEqual({ kind: 'taken' })
+  })
+
   it('uses Israel time whatever the browser zone', () => {
     expect(nowTimeInHall(new Date('2027-01-12T16:05:00Z'))).toBe('18:05')
   })

@@ -53,8 +53,8 @@ export function TeamsPage() {
                   {team.isActive ? '' : t(' · לא פעילה')}
                 </span>
               </span>
-              <span aria-hidden="true" className="text-slate-400">
-                ‹
+              <span aria-hidden="true" className="inline-block text-slate-400 rtl:rotate-180">
+                ›
               </span>
             </Link>
           </li>

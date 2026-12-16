@@ -101,6 +101,9 @@ export interface AvailabilitySlot {
   isAvailable: boolean
   halfAAvailable: boolean
   halfBAvailable: boolean
+  /** A booking covers this half, whether the slot is past or future (the *Available flags are false for any past slot). */
+  halfABooked?: boolean
+  halfBBooked?: boolean
 }
 
 export interface CourtAvailability {
