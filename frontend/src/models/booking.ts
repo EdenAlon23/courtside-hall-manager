@@ -1,6 +1,12 @@
 /** Mirrors Courtside.Core.Enums.BookingStatus (serialized as a string). */
 export type BookingStatus = 'Pending' | 'Confirmed' | 'Cancelled' | 'Completed'
 
+/**
+ * Mirrors Courtside.Core.Enums.CourtArea: the whole court or one half.
+ * Two halves can be booked at the same time; a full court blocks both.
+ */
+export type CourtArea = 'Full' | 'HalfA' | 'HalfB'
+
 /** Mirrors Courtside.Core.Enums.PaymentMethod. */
 export type PaymentMethod = 'Cash' | 'Transfer' | 'Bit' | 'Card'
 
@@ -18,6 +24,7 @@ export interface Booking {
   id: string
   courtId: string
   courtName: string
+  area: CourtArea
   teamId: string | null
   teamName: string | null
   teamColor: string | null
@@ -60,6 +67,7 @@ export interface CreateBookingRequest {
   notes: string | null
   /** Also create a "practice" team event players can RSVP to (cancelled together with the booking). */
   createTeamEvent?: boolean
+  area?: CourtArea
 }
 
 export type DayOfWeek = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'
@@ -73,6 +81,7 @@ export interface CreateSeriesRequest {
   fromDate: IsoDate
   toDate: IsoDate
   notes: string | null
+  area?: CourtArea
 }
 
 export type SeriesOccurrenceState = 'Available' | 'Conflict' | 'Past'
@@ -88,12 +97,16 @@ export interface SeriesResult {
 export interface AvailabilitySlot {
   startLocal: LocalDateTime
   endLocal: LocalDateTime
+  /** The whole court is free. */
   isAvailable: boolean
+  halfAAvailable: boolean
+  halfBAvailable: boolean
 }
 
 export interface CourtAvailability {
   courtId: string
   courtName: string
+  allowsHalfBooking: boolean
   slots: AvailabilitySlot[]
 }
 
@@ -110,6 +123,7 @@ export interface BookingAlternative {
   courtName: string
   startLocal: LocalDateTime
   endLocal: LocalDateTime
+  area: CourtArea
 }
 
 export interface RecordPaymentRequest {

@@ -26,6 +26,7 @@ export function CourtFormDialog({ court, isSaving, error, onSave, onClose }: Cou
       hourlyRate: court?.hourlyRate ?? 150,
       peakHourlyRate: court?.peakHourlyRate ?? '',
       isActive: court?.isActive ?? true,
+      allowsHalfBooking: court?.allowsHalfBooking ?? true,
       sortOrder: court?.sortOrder ?? 0,
     },
   })
@@ -41,6 +42,7 @@ export function CourtFormDialog({ court, isSaving, error, onSave, onClose }: Cou
       hourlyRate: values.hourlyRate,
       peakHourlyRate: values.peakHourlyRate === '' || values.peakHourlyRate === undefined ? null : values.peakHourlyRate,
       isActive: values.isActive,
+      allowsHalfBooking: values.allowsHalfBooking,
       sortOrder: values.sortOrder,
     })
 
@@ -86,6 +88,13 @@ export function CourtFormDialog({ court, isSaving, error, onSave, onClose }: Cou
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" className="size-5 accent-brand-600" {...register('isActive')} />
           מגרש פעיל
+        </label>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-0.5 size-5 accent-brand-600" {...register('allowsHalfBooking')} />
+          <span>
+            אפשר להזמין חצי מגרש
+            <span className="block text-xs text-slate-500">שתי קבוצות יכולות להתאמן במקביל, כל אחת בחצי ובחצי מחיר.</span>
+          </span>
         </label>
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="ghost" onClick={() => dialogRef.current?.close()}>

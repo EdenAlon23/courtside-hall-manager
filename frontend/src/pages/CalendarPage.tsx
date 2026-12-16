@@ -9,8 +9,8 @@ import { SuccessNotice } from '../components/SuccessNotice'
 import { useAuth } from '../hooks/useAuth'
 import { useAvailability, useBookingsInRange, useCreateBooking, useCreateSeries, useTeams } from '../hooks/useBookings'
 import { useCourts, useHallSettings } from '../hooks/useCourts'
-import type { Booking, CourtAvailability, IsoDate } from '../models/booking'
-import { STATUS_LABELS } from '../utils/bookingLabels'
+import type { Booking, CourtArea, CourtAvailability, IsoDate } from '../models/booking'
+import { STATUS_LABELS, courtWithArea } from '../utils/bookingLabels'
 import { formatShekels } from '../utils/currency'
 import { buildDurations, buildStartTimes, dateOf, timeOf, timeRangeOf, todayInHall, utcRangeAround } from '../utils/hallTime'
 import { BallLoader } from '../components/BallLoader'
@@ -49,13 +49,13 @@ export function CalendarPage() {
     : []
   const durations = settings.data ? buildDurations(settings.data.slotMinutes, settings.data.minBookingMinutes) : []
 
-  const openDraft = (courtId: string, startTime: string) => {
+  const openDraft = (courtId: string, startTime: string, area: CourtArea = 'Full') => {
     if (!canBook) {
       void navigate('/login')
       return
     }
     createBooking.reset()
-    setDraft({ courtId, date, startTime })
+    setDraft({ courtId, date, startTime, area })
   }
 
   const courtsToShow = availability.data?.courts ?? []
@@ -144,7 +144,7 @@ export function CalendarPage() {
                 hiddenOnMobile={court.courtId !== activeCourtId}
                 canBook={canBook}
                 scrollToTime={scrollToTime}
-                onPick={(startTime) => openDraft(court.courtId, startTime)}
+                onPick={(startTime, area) => openDraft(court.courtId, startTime, area)}
               />
             ))}
           </div>
@@ -158,6 +158,7 @@ export function CalendarPage() {
           teams={teams.data ?? []}
           startTimes={startTimes}
           durations={durations}
+          availability={availability.data}
           isSaving={createBooking.isPending}
           error={createBooking.error}
           onSubmit={(request) =>
@@ -204,7 +205,7 @@ export function CalendarPage() {
 function describeCreated(booking: Booking): string {
   const when = timeRangeOf(booking.startLocal, booking.endLocal)
   const status = booking.status === 'Pending' ? ` (${STATUS_LABELS.Pending})` : ''
-  return `ההזמנה נקלטה${status}: ${booking.courtName}, ${when}, ${formatShekels(booking.price)}.`
+  return `ההזמנה נקלטה${status}: ${courtWithArea(booking.courtName, booking.area)}, ${when}, ${formatShekels(booking.price)}.`
 }
 
 interface CourtColumnProps {
@@ -213,7 +214,7 @@ interface CourtColumnProps {
   hiddenOnMobile: boolean
   canBook: boolean
   scrollToTime: string
-  onPick: (startTime: string) => void
+  onPick: (startTime: string, area?: CourtArea) => void
 }
 
 function CourtColumn({ court, bookings, hiddenOnMobile, canBook, scrollToTime, onPick }: CourtColumnProps) {
@@ -234,22 +235,44 @@ function CourtColumn({ court, bookings, hiddenOnMobile, canBook, scrollToTime, o
       <ul ref={listRef} className="relative max-h-[60vh] space-y-1 overflow-y-auto pe-1">
         {court.slots.map((slot) => {
           const time = timeOf(slot.startLocal)
-          const booking = bookings.find((b) => b.startLocal <= slot.startLocal && b.endLocal > slot.startLocal)
-          if (booking) {
-            const isFirst = booking.startLocal === slot.startLocal
+          const here = bookings.filter((b) => b.startLocal <= slot.startLocal && b.endLocal > slot.startLocal)
+          const freeHalf: CourtArea | null = slot.isAvailable ? null : slot.halfAAvailable ? 'HalfA' : slot.halfBAvailable ? 'HalfB' : null
+          if (here.length > 0 || (!slot.isAvailable && freeHalf)) {
+            // Halves taken by bookings this user can't see (another coach's) still show as taken, without a name.
+            const takenHalves = slot.isAvailable ? 0 : freeHalf ? 1 : 2
+            const visibleHalves = here.some((b) => b.area === 'Full') ? 2 : here.length
+            const hiddenHalves = Math.max(0, takenHalves - visibleHalves)
+            // A half-court slot shows what is on each half: the booking(s) we may see, and a button for the free half.
             return (
-              <li
-                key={time}
-                data-time={time}
-                className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-sm text-snow shadow-[inset_0_1px_0_rgb(255_255_255/0.15)]"
-                style={{ backgroundColor: booking.teamColor ?? '#475569' }}
-              >
-                <span className="w-11 tabular-nums opacity-80">{time}</span>
-                {isFirst ? (
-                  <span className="truncate font-semibold">
-                    {booking.teamName ?? booking.notes ?? 'הזמנה פרטית'}
-                    {booking.status === 'Pending' ? ' · ממתין' : ''}
+              <li key={time} data-time={time} className="flex min-h-9 items-stretch gap-1 text-sm">
+                <span className="flex w-11 shrink-0 items-center tabular-nums text-slate-500">{time}</span>
+                {here.map((booking) => (
+                  <span
+                    key={booking.id}
+                    className="flex min-w-0 flex-1 items-center rounded-lg px-2 text-snow shadow-[inset_0_1px_0_rgb(255_255_255/0.15)]"
+                    style={{ backgroundColor: booking.teamColor ?? '#475569' }}
+                    title={courtWithArea(booking.teamName ?? 'הזמנה פרטית', booking.area)}
+                  >
+                    {booking.startLocal === slot.startLocal ? (
+                      <span className="truncate font-semibold">
+                        {booking.area !== 'Full' ? '½ ' : ''}
+                        {booking.teamName ?? booking.notes ?? 'הזמנה פרטית'}
+                        {booking.status === 'Pending' ? ' · ממתין' : ''}
+                      </span>
+                    ) : null}
                   </span>
+                ))}
+                {hiddenHalves > 0 ? (
+                  <span className="flex flex-1 items-center rounded-lg bg-slate-100 px-2 text-slate-500">½ תפוס</span>
+                ) : null}
+                {freeHalf ? (
+                  <button
+                    type="button"
+                    onClick={() => onPick(time, freeHalf)}
+                    className="flex flex-1 items-center rounded-lg px-2 text-start ring-1 ring-emerald-200/70 transition hover:bg-emerald-50 hover:ring-emerald-700/60 focus-visible:ring-2 focus-visible:ring-brand-500"
+                  >
+                    <span className="truncate text-emerald-700">{canBook ? '½ פנוי · להזמנה' : '½ פנוי'}</span>
+                  </button>
                 ) : null}
               </li>
             )

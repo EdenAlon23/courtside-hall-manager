@@ -1,4 +1,4 @@
-import type { BookingAlternative, BookingStatus, IsoDate, LocalDateTime } from './booking'
+import type { BookingAlternative, BookingStatus, CourtArea, IsoDate, LocalDateTime } from './booking'
 
 /** Mirrors Courtside.Core.Dtos.AiQuotaDto. IsLiveModel is false while the rule-based fallback answers (no API key). */
 export interface AiQuota {
@@ -11,6 +11,7 @@ export interface AiQuota {
 export interface BookingPreview {
   courtId: string
   courtName: string
+  area: CourtArea
   teamId: string | null
   teamName: string | null
   startLocal: LocalDateTime
