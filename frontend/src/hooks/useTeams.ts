@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo } from 'react'
 import type {
   AddPlayerRequest,
   RsvpStatus,
@@ -23,6 +24,37 @@ const MESSAGES = ['messages'] as const
 export const useTeamList = () => useQuery({ queryKey: [...TEAMS, 'details'], queryFn: teamService.list })
 
 export const useTeam = (id: string) => useQuery({ queryKey: [...TEAMS, 'one', id], queryFn: () => teamService.get(id) })
+
+/** The team image as an object URL; cached per version, so a new upload is fetched once and old URLs are released. */
+export function useTeamImage(teamId: string, version: string | null | undefined) {
+  const query = useQuery({
+    queryKey: [...TEAMS, 'image', teamId, version],
+    queryFn: () => teamService.image(teamId, version ?? ''),
+    enabled: Boolean(version),
+    staleTime: Infinity,
+    gcTime: 10 * 60_000,
+  })
+  const blob = query.data
+  const url = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob])
+  useEffect(() => () => (url ? URL.revokeObjectURL(url) : undefined), [url])
+  return version ? url : null
+}
+
+export function useSetTeamImage(teamId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (image: Blob) => teamService.setImage(teamId, image),
+    onSuccess: () => client.invalidateQueries({ queryKey: TEAMS }),
+  })
+}
+
+export function useDeleteTeamImage(teamId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => teamService.deleteImage(teamId),
+    onSuccess: () => client.invalidateQueries({ queryKey: TEAMS }),
+  })
+}
 
 export const useCoaches = (enabled: boolean) =>
   useQuery({ queryKey: [...TEAMS, 'coaches'], queryFn: teamService.coaches, enabled, staleTime: 5 * 60_000 })

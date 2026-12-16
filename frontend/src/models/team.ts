@@ -26,6 +26,8 @@ export interface TeamDetails {
   coachName: string
   playerCount: number
   canManage: boolean
+  /** When the team image last changed (ISO); null when the team has no image. */
+  imageUpdatedAt?: string | null
 }
 
 export interface UpsertTeamRequest {

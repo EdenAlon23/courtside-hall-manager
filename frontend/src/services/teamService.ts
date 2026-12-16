@@ -28,6 +28,13 @@ export const teamService = {
   create: (request: UpsertTeamRequest) => apiRequest<TeamDetails>('POST', '/teams', { body: request }),
   update: (id: string, request: UpsertTeamRequest) => apiRequest<TeamDetails>('PUT', team(id), { body: request }),
   coaches: () => apiRequest<CoachOption[]>('GET', '/teams/coaches'),
+  image: (id: string, version: string) => apiRequest<Blob>('GET', `${team(id)}/image?v=${encodeURIComponent(version)}`, { asBlob: true }),
+  setImage: (id: string, image: Blob) => {
+    const form = new FormData()
+    form.append('file', image, 'team-image')
+    return apiRequest<{ imageUpdatedAt: string }>('PUT', `${team(id)}/image`, { body: form })
+  },
+  deleteImage: (id: string) => apiRequest<void>('DELETE', `${team(id)}/image`),
 
   roster: (teamId: string) => apiRequest<RosterEntry[]>('GET', `${team(teamId)}/players`),
   addPlayer: (teamId: string, request: AddPlayerRequest) => apiRequest<RosterEntry>('POST', `${team(teamId)}/players`, { body: request }),

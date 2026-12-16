@@ -1,3 +1,4 @@
+import { TeamAvatar } from '../components/TeamAvatar'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Button } from '../components/Button'
@@ -42,7 +43,7 @@ export function TeamsPage() {
               to={`/teams/${team.id}`}
               className={`flex items-center gap-3 card rounded-2xl p-4 shadow-sm ring-1 ring-slate-200 hover:ring-brand-500 ${team.isActive ? '' : 'opacity-60'}`}
             >
-              <span aria-hidden="true" className="size-10 shrink-0 rounded-xl" style={{ backgroundColor: team.color }} />
+              <TeamAvatar team={team} className="size-10" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-bold">{team.name}</span>
                 <span className="block text-sm text-slate-600">

@@ -1,3 +1,4 @@
+import { TeamAvatar } from '../components/TeamAvatar'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Button } from '../components/Button'
@@ -110,7 +111,7 @@ export function TeamPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
-        <span aria-hidden="true" className="size-10 rounded-xl" style={{ backgroundColor: current.color }} />
+        <TeamAvatar team={current} className="size-14" />
         <div className="min-w-0 flex-1">
           <Link to="/teams" className="text-sm text-slate-500 hover:underline">
             קבוצות ›

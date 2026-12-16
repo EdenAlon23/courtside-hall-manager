@@ -39,7 +39,10 @@ export interface ProblemDetails {
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 interface RequestOptions {
+  /** JSON-serialized, except FormData, which is sent as multipart (the browser sets the boundary). */
   body?: unknown
+  /** Read the response as a Blob (images) instead of JSON. */
+  asBlob?: boolean
   signal?: AbortSignal | undefined
   /** Internal: skip the refresh-and-retry step (used by the refresh call itself). */
   skipAuthRetry?: boolean
@@ -63,26 +66,27 @@ export async function apiRequest<T>(method: HttpMethod, path: string, options: R
   if (response.status === 401 && !options.skipAuthRetry && refreshHandler && accessToken) {
     const renewed = await refreshHandler()
     if (renewed) {
-      return parse<T>(await send(method, path, options))
+      return parse<T>(await send(method, path, options), options.asBlob)
     }
   }
-  return parse<T>(response)
+  return parse<T>(response, options.asBlob)
 }
 
 export const apiGet = <T>(path: string, signal?: AbortSignal) => apiRequest<T>('GET', path, { signal })
 
 function send(method: HttpMethod, path: string, { body, signal }: RequestOptions): Promise<Response> {
+  const isForm = body instanceof FormData
   const headers: Record<string, string> = { Accept: 'application/json' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`
 
   const init: RequestInit = { method, headers, credentials: 'same-origin' }
-  if (body !== undefined) init.body = JSON.stringify(body)
+  if (body !== undefined) init.body = isForm ? body : JSON.stringify(body)
   if (signal) init.signal = signal
   return trackRequest(() => fetch(`${API_BASE}${path}`, init))
 }
 
-async function parse<T>(response: Response): Promise<T> {
+async function parse<T>(response: Response, asBlob = false): Promise<T> {
   if (!response.ok) {
     const problem = (await response.json().catch(() => ({}))) as ProblemDetails
     throw new ApiError(
@@ -94,5 +98,6 @@ async function parse<T>(response: Response): Promise<T> {
     )
   }
   if (response.status === 204) return undefined as T
+  if (asBlob) return (await response.blob()) as T
   return (await response.json()) as T
 }
