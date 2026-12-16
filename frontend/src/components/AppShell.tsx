@@ -21,6 +21,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'בית', icon: '🏠', guestOnly: true },
   { to: '/calendar', label: 'יומן', icon: '📅' },
+  { to: '/hall', label: 'האולם', icon: '🏟️', desktopOnlyWhenLoggedIn: true },
   { to: '/bookings', label: 'הזמנות', icon: '📋', roles: ['Admin', 'Coach'] },
   { to: '/teams', label: 'קבוצות', icon: '👥', roles: ['Admin', 'Coach'] },
   { to: '/schedule', label: 'הלו״ז שלי', icon: '🗓️', roles: ['Player'] },

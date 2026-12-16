@@ -14,6 +14,7 @@ import { NotFoundPage } from './pages/NotFoundPage'
 const BookingsPage = lazy(() => import('./pages/BookingsPage').then((m) => ({ default: m.BookingsPage })))
 const CourtsPage = lazy(() => import('./pages/CourtsPage').then((m) => ({ default: m.CourtsPage })))
 const HallSettingsPage = lazy(() => import('./pages/HallSettingsPage').then((m) => ({ default: m.HallSettingsPage })))
+const HallPage = lazy(() => import('./pages/HallPage').then((m) => ({ default: m.HallPage })))
 const InboxPage = lazy(() => import('./pages/InboxPage').then((m) => ({ default: m.InboxPage })))
 const MySchedulePage = lazy(() => import('./pages/MySchedulePage').then((m) => ({ default: m.MySchedulePage })))
 const PaymentsPage = lazy(() => import('./pages/PaymentsPage').then((m) => ({ default: m.PaymentsPage })))
@@ -89,6 +90,7 @@ export function App() {
                   </RequireAuth>
                 }
               />
+              <Route path="/hall" element={<HallPage />} />
               <Route path="/courts" element={<CourtsPage />} />
               <Route
                 path="/admin/settings"
