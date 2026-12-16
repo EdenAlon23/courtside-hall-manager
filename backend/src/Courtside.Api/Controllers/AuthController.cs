@@ -85,6 +85,29 @@ public sealed class AuthController(IAuthService authService, IConfiguration conf
     [ProducesResponseType<UserDto>(StatusCodes.Status200OK)]
     public Task<UserDto> Me(CancellationToken ct) => authService.GetCurrentUserAsync(User.GetUserId(), ct);
 
+    /// <summary>Updates the signed-in user's name and phone. Shared demo accounts get 403.</summary>
+    [Authorize]
+    [HttpPut("me")]
+    [ProducesResponseType<UserDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public Task<UserDto> UpdateMe(UpdateProfileRequest request, CancellationToken ct) =>
+        authService.UpdateProfileAsync(User.GetUserId(), request, ct);
+
+    /// <summary>Changes the password and signs out every other session; this one gets a new refresh cookie.</summary>
+    [Authorize]
+    [HttpPost("change-password")]
+    [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status423Locked)]
+    public async Task<ActionResult<AuthResponse>> ChangePassword(ChangePasswordRequest request, CancellationToken ct)
+    {
+        var result = await authService.ChangePasswordAsync(User.GetUserId(), request, ClientIp, ct);
+        RefreshTokenCookie.Write(Response, result.RefreshToken, result.RefreshTokenExpiresAt);
+        return Ok(result.Response);
+    }
+
     private string? ClientIp => HttpContext.Connection.RemoteIpAddress?.ToString();
 
     /// <summary>

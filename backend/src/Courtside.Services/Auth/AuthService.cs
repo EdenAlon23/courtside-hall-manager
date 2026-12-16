@@ -21,6 +21,8 @@ internal sealed class AuthService(
     IRefreshTokenFactory refreshTokenFactory,
     IValidator<RegisterRequest> registerValidator,
     IValidator<LoginRequest> loginValidator,
+    IValidator<UpdateProfileRequest> profileValidator,
+    IValidator<ChangePasswordRequest> passwordValidator,
     IClock clock) : IAuthService
 {
     public static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(7);
@@ -136,6 +138,63 @@ internal sealed class AuthService(
     {
         var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException(nameof(User), userId);
         return user.ToDto();
+    }
+
+    public async Task<UserDto> UpdateProfileAsync(Guid userId, UpdateProfileRequest request, CancellationToken ct)
+    {
+        await profileValidator.EnsureValidAsync(request, ct);
+        var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException(nameof(User), userId);
+        EnsureNotSharedDemo(user);
+
+        user.FullName = request.FullName.Trim();
+        user.PhoneE164 = PhoneNumbers.NormalizeIsraeli(request.Phone);
+        user.UpdatedAt = clock.UtcNow;
+        await unitOfWork.SaveChangesAsync(ct);
+        return user.ToDto();
+    }
+
+    public async Task<AuthResult> ChangePasswordAsync(Guid userId, ChangePasswordRequest request, string? ipAddress, CancellationToken ct)
+    {
+        await passwordValidator.EnsureValidAsync(request, ct);
+        var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException(nameof(User), userId);
+        EnsureNotSharedDemo(user);
+
+        // A wrong current password is a field error (400), not 401: the caller is signed in, and a 401 would make
+        // the client try to refresh the session. It still counts toward the lockout, like a failed login.
+        var now = clock.UtcNow;
+        if (user.IsLockedOut(now))
+        {
+            throw new AccountLockedException(user.LockoutEndUtc!.Value);
+        }
+
+        if (!passwordHasher.Verify(request.CurrentPassword, user.PasswordHash))
+        {
+            user.RegisterFailedLogin(now);
+            await unitOfWork.SaveChangesAsync(ct);
+            throw new RequestValidationException(new Dictionary<string, string[]>
+            {
+                ["currentPassword"] = ["Current password is incorrect."],
+            });
+        }
+
+        user.PasswordHash = passwordHasher.Hash(request.NewPassword);
+        user.UpdatedAt = now;
+        // Anyone holding an old session (a lost phone, a shared computer) is signed out; this browser gets new tokens.
+        await refreshTokens.RevokeAllForUserAsync(user.Id, now, ct);
+        var result = IssueTokens(user, ipAddress, now);
+        await unitOfWork.SaveChangesAsync(ct);
+        return result;
+    }
+
+    /// <summary>The demo logins are shared by everyone who tries the live site, so they stay as seeded.</summary>
+    internal static bool IsSharedDemoAccount(string email) => email.EndsWith("@courtside.demo", StringComparison.Ordinal);
+
+    private static void EnsureNotSharedDemo(User user)
+    {
+        if (IsSharedDemoAccount(user.Email))
+        {
+            throw new ForbiddenException("Demo accounts are shared and cannot be changed.");
+        }
     }
 
     internal static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
