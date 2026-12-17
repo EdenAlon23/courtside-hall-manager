@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AiBookingBox } from '../components/AiBookingBox'
 import { BookingFormDialog, type BookingDraft } from '../components/BookingFormDialog'
+import { CourtAvailabilityDialog, CourtPicker } from '../components/CourtPicker'
 import { Button } from '../components/Button'
 import { DayNavigator } from '../components/DayNavigator'
 import { HolidayBadges } from '../components/HolidayBadges'
@@ -20,7 +21,8 @@ import { getLang, t } from '../i18n'
 /**
  * Hall day view. Everyone sees free/taken slots (public availability, no personal data).
  * Coaches and admins also see the bookings they are allowed to see, labeled with the team, and can book a free slot in one tap.
- * Mobile: one court at a time (tabs). Desktop: all courts side by side.
+ * Court pictures on top open each court's availability in a popup. Mobile: one court column at a time (the picked picture).
+ * Desktop: all courts side by side.
  */
 export function CalendarPage() {
   const { user } = useAuth()
@@ -28,6 +30,8 @@ export function CalendarPage() {
   const canBook = user?.role === 'Admin' || user?.role === 'Coach'
   const [date, setDate] = useState<IsoDate>(todayInHall())
   const [selectedCourt, setSelectedCourt] = useState<string | null>(null)
+  /** The court whose availability popup is open (from the court pictures). */
+  const [popupCourtId, setPopupCourtId] = useState<string | null>(null)
   const [draft, setDraft] = useState<BookingDraft | null>(null)
   const [isSeriesOpen, setSeriesOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -65,6 +69,7 @@ export function CalendarPage() {
   const firstBookingTime = bookingsOfDay.map((b) => timeOf(b.startLocal)).sort()[0]
   const scrollToTime = firstBookingTime && firstBookingTime < '16:00' ? firstBookingTime : '16:00'
   const activeCourtId = selectedCourt ?? courtsToShow[0]?.courtId ?? null
+  const popupCourt = courtsToShow.find((c) => c.courtId === popupCourtId) ?? null
 
   return (
     <div className="space-y-5">
@@ -128,20 +133,7 @@ export function CalendarPage() {
 
       {courtsToShow.length > 0 ? (
         <>
-          <div role="tablist" aria-label={t('מגרשים')} className="flex gap-2 overflow-x-auto sm:hidden">
-            {courtsToShow.map((court) => (
-              <button
-                key={court.courtId}
-                type="button"
-                role="tab"
-                aria-selected={court.courtId === activeCourtId}
-                onClick={() => setSelectedCourt(court.courtId)}
-                className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${court.courtId === activeCourtId ? 'bg-brand-600 text-snow shadow-glow' : 'bg-white ring-1 ring-slate-300'}`}
-              >
-                {court.courtName}
-              </button>
-            ))}
-          </div>
+          <CourtPicker courts={courtsToShow} activeCourtId={activeCourtId} onOpen={setPopupCourtId} />
 
           <div className="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
             {courtsToShow.map((court) => (
@@ -157,6 +149,28 @@ export function CalendarPage() {
             ))}
           </div>
         </>
+      ) : null}
+
+      {popupCourt ? (
+        <CourtAvailabilityDialog
+          court={popupCourt}
+          date={date}
+          canBook={canBook}
+          onBook={(startTime, area) => {
+            setPopupCourtId(null)
+            setSelectedCourt(popupCourt.courtId)
+            openDraft(popupCourt.courtId, startTime, area)
+          }}
+          onShowInCalendar={() => {
+            setPopupCourtId(null)
+            setSelectedCourt(popupCourt.courtId)
+            // After the dialog closes, bring that court's column into view (on mobile it is the only one shown).
+            requestAnimationFrame(() =>
+              document.getElementById(`court-${popupCourt.courtId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+            )
+          }}
+          onClose={() => setPopupCourtId(null)}
+        />
       ) : null}
 
       {draft && courts.data && settings.data ? (
@@ -245,6 +259,7 @@ function CourtColumn({ court, bookings, hiddenOnMobile, canBook, scrollToTime, o
 
   return (
     <section
+      id={`court-${court.courtId}`}
       aria-label={court.courtName}
       className={`card rounded-2xl p-3 shadow-sm ring-1 ring-slate-200 ${hiddenOnMobile ? 'hidden sm:block' : ''}`}
     >

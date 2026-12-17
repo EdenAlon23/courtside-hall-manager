@@ -9,11 +9,14 @@ export function CourtDiagram({
   halfAFill = 'transparent',
   halfBFill = 'transparent',
   className = '',
+  drawLines = false,
   children,
 }: {
   halfAFill?: string
   halfBFill?: string
   className?: string
+  /** Animate the court lines being painted in when the drawing appears. */
+  drawLines?: boolean
   children?: ReactNode
 }) {
   return (
@@ -28,19 +31,19 @@ export function CourtDiagram({
         <rect x="0" y="0" width="280" height="150" rx="8" fill="url(#court-wood)" />
         <rect x="140" y="0" width="140" height="150" rx="8" fill={halfAFill} className="transition-[fill] duration-200" />
         <rect x="0" y="0" width="140" height="150" rx="8" fill={halfBFill} className="transition-[fill] duration-200" />
-        <g fill="none" stroke="#fdba74" strokeOpacity="0.85" strokeWidth="1.5">
-          <rect x="6" y="6" width="268" height="138" rx="2" />
-          <line x1="140" y1="6" x2="140" y2="144" />
-          <circle cx="140" cy="75" r="18" />
+        <g fill="none" stroke="#fdba74" strokeOpacity="0.85" strokeWidth="1.5" className={drawLines ? 'court-draw' : undefined}>
+          <rect pathLength={1} x="6" y="6" width="268" height="138" rx="2" />
+          <line pathLength={1} x1="140" y1="6" x2="140" y2="144" />
+          <circle pathLength={1} cx="140" cy="75" r="18" />
           {/* Keys, free-throw circles and three-point arcs at both ends */}
-          <rect x="6" y="50" width="58" height="50" />
-          <rect x="216" y="50" width="58" height="50" />
-          <circle cx="64" cy="75" r="18" />
-          <circle cx="216" cy="75" r="18" />
-          <path d="M6 14 H20 A67.5 67.5 0 0 1 20 136 H6" />
-          <path d="M274 14 H260 A67.5 67.5 0 0 0 260 136 H274" />
-          <circle cx="18" cy="75" r="4" />
-          <circle cx="262" cy="75" r="4" />
+          <rect pathLength={1} x="6" y="50" width="58" height="50" />
+          <rect pathLength={1} x="216" y="50" width="58" height="50" />
+          <circle pathLength={1} cx="64" cy="75" r="18" />
+          <circle pathLength={1} cx="216" cy="75" r="18" />
+          <path pathLength={1} d="M6 14 H20 A67.5 67.5 0 0 1 20 136 H6" />
+          <path pathLength={1} d="M274 14 H260 A67.5 67.5 0 0 0 260 136 H274" />
+          <circle pathLength={1} cx="18" cy="75" r="4" />
+          <circle pathLength={1} cx="262" cy="75" r="4" />
         </g>
       </svg>
       {children}
