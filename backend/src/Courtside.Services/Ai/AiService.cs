@@ -69,7 +69,9 @@ internal sealed class AiService(
         var missing = MissingFields(intent);
         if (missing.Count > 0)
         {
-            var question = intent.ClarificationQuestion ?? $"חסר לי: {string.Join(", ", missing)}. אפשר לפרט?";
+            var question = intent.ClarificationQuestion ?? (ServerText.IsHebrew
+                ? $"חסר לי: {string.Join(", ", missing)}. אפשר לפרט?"
+                : $"I still need the {string.Join(", ", missing)}. Could you add it?");
             return ToProposal(intent, isComplete: false, question, preview: null, [], quota);
         }
 
@@ -203,10 +205,10 @@ internal sealed class AiService(
     private static List<string> MissingFields(BookingIntent intent)
     {
         var missing = new List<string>();
-        if (intent.CourtId is null) missing.Add("מגרש");
-        if (intent.Date is null) missing.Add("תאריך");
-        if (intent.StartTime is null) missing.Add("שעת התחלה");
-        if (intent.DurationMinutes is null) missing.Add("משך");
+        if (intent.CourtId is null) missing.Add(ServerText.Localize("court"));
+        if (intent.Date is null) missing.Add(ServerText.Localize("date"));
+        if (intent.StartTime is null) missing.Add(ServerText.Localize("start time"));
+        if (intent.DurationMinutes is null) missing.Add(ServerText.Localize("duration"));
         return missing;
     }
 

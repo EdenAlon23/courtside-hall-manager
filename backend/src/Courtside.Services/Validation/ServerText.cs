@@ -26,9 +26,16 @@ public static class ServerText
         ["A series can span at most 26 weeks."] = "סדרה יכולה להימשך עד 26 שבועות.",
         ["Enter a valid Israeli phone number."] = "נא להזין מספר טלפון ישראלי תקין.",
         ["Color must be #RRGGBB."] = "הצבע חייב להיות בפורמט ‎#RRGGBB.",
+        ["court"] = "מגרש",
+        ["date"] = "תאריך",
+        ["start time"] = "שעת התחלה",
+        ["duration"] = "משך",
     };
 
     /// <summary>The message in the current UI culture: Hebrew for "he", the English source otherwise.</summary>
+    /// <summary>True when the request asked for Hebrew (the default when no Accept-Language is sent).</summary>
+    public static bool IsHebrew => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "he";
+
     public static string Localize(string english) =>
         CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "he" && Hebrew.TryGetValue(english, out var hebrew) ? hebrew : english;
 }

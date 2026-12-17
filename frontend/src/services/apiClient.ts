@@ -9,6 +9,7 @@
 
 import { trackRequest } from './requestActivity'
 import { getLang } from '../i18n'
+import { localizeData } from '../i18n/dataText'
 const API_BASE = import.meta.env.VITE_API_BASE ?? '/api/v1'
 
 export class ApiError extends Error {
@@ -101,5 +102,6 @@ async function parse<T>(response: Response, asBlob = false): Promise<T> {
   }
   if (response.status === 204) return undefined as T
   if (asBlob) return (await response.blob()) as T
-  return (await response.json()) as T
+  // Demo data is stored in Hebrew; in English mode the known values are swapped for English (i18n/dataText.ts).
+  return localizeData((await response.json()) as T)
 }

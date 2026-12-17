@@ -230,6 +230,69 @@ h3 {
   animation: hover-ball 3.2s ease-in-out 1.2s infinite both;
 }
 
+/* Court picker: a ball dribbles across each court that still has room, the floor catches a light sweep on hover,
+   and the "how open" meter fills in. The ball moves on two axes from two wrappers so each axis keeps its own timing. */
+@keyframes dribble-x {
+  0% {
+    inset-inline-start: 0%;
+  }
+  100% {
+    inset-inline-start: calc(100% - 1.25rem);
+  }
+}
+@keyframes dribble-y {
+  0%,
+  100% {
+    transform: translateY(-14px) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.66, 0);
+  }
+  50% {
+    transform: translateY(0) scale(1.08, 0.9) rotate(120deg);
+    animation-timing-function: cubic-bezier(0.33, 1, 0.66, 1);
+  }
+}
+@keyframes sweep {
+  from {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  to {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+@keyframes meter-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+.court-dribble-x {
+  animation: dribble-x 2.6s ease-in-out infinite alternate;
+}
+.court-dribble-y {
+  animation: dribble-y 0.65s infinite;
+}
+.court-sweep {
+  overflow: hidden;
+}
+.court-sweep::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.14), transparent);
+  transform: translateX(-120%) skewX(-18deg);
+}
+.group:hover .court-sweep::before,
+.group:focus-visible .court-sweep::before {
+  animation: sweep 900ms ease-out;
+}
+.court-meter {
+  transform-origin: var(--meter-origin, left);
+  animation: meter-fill 900ms cubic-bezier(0.2, 0.8, 0.2, 1) 300ms both;
+}
+[dir='rtl'] .court-meter {
+  --meter-origin: right;
+}
+
 /* Motion is decoration only: people who ask the OS for less motion get none of it. */
 @media (prefers-reduced-motion: reduce) {
   *,

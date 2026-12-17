@@ -17,7 +17,7 @@ public interface IHolidayService
 }
 
 /// <summary>
-/// Reads the free Hebcal REST API (no key) for Israeli holidays in Hebrew. Results are cached per calendar month for 12 hours,
+/// Reads the free Hebcal REST API (no key) for Israeli holidays in Hebrew and English. Results are cached per calendar month for 12 hours,
 /// so a busy calendar makes at most one upstream call per month shown, and Hebcal being down only hides the holiday badges.
 /// </summary>
 internal sealed partial class HebcalHolidayService(HttpClient http, IMemoryCache cache, ILogger<HebcalHolidayService> logger) : IHolidayService
@@ -37,36 +37,40 @@ internal sealed partial class HebcalHolidayService(HttpClient http, IMemoryCache
         for (var month = new DateOnly(from.Year, from.Month, 1); month <= to; month = month.AddMonths(1))
         {
             var items = await GetMonthAsync(month, ct);
-            result.AddRange(items.Where(h => h.Date >= from && h.Date <= to));
+            // The API's request localization sets the UI culture from Accept-Language: Hebrew titles for "he", English otherwise.
+            var hebrew = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "he";
+            result.AddRange(items
+                .Where(h => h.Date >= from && h.Date <= to)
+                .Select(h => new HolidayDto(h.Date, hebrew ? h.HebrewTitle : h.EnglishTitle, h.Category, h.IsYomTov)));
         }
         return result;
     }
 
-    private async Task<IReadOnlyList<HolidayDto>> GetMonthAsync(DateOnly month, CancellationToken ct)
+    private async Task<IReadOnlyList<CachedHoliday>> GetMonthAsync(DateOnly month, CancellationToken ct)
     {
         var key = $"hebcal:{month:yyyy-MM}";
-        if (cache.TryGetValue(key, out IReadOnlyList<HolidayDto>? cached) && cached is not null)
+        if (cache.TryGetValue(key, out IReadOnlyList<CachedHoliday>? cached) && cached is not null)
         {
             return cached;
         }
 
         var end = month.AddMonths(1).AddDays(-1);
         // i=on: Israel schedule (one-day yom tov). maj/min/mod: major, minor and modern (Yom HaAtzmaut etc.) holidays.
-        var url = string.Create(CultureInfo.InvariantCulture, $"hebcal?v=1&cfg=json&lg=he&i=on&maj=on&min=on&mod=on&nx=off&ss=off&mf=off&c=off&s=off&geo=none&start={month:yyyy-MM-dd}&end={end:yyyy-MM-dd}");
+        var url = string.Create(CultureInfo.InvariantCulture, $"hebcal?v=1&cfg=json&lg=s&i=on&maj=on&min=on&mod=on&nx=off&ss=off&mf=off&c=off&s=off&geo=none&start={month:yyyy-MM-dd}&end={end:yyyy-MM-dd}");
         try
         {
             var response = await http.GetFromJsonAsync<HebcalResponse>(url, ct);
-            var items = new List<HolidayDto>();
+            var items = new List<CachedHoliday>();
             foreach (var item in response?.Items ?? [])
             {
                 // Dates come as "2026-12-05" (or with a time for candle-lighting entries, which we don't request).
                 if (item.Category is "holiday" && item.Date.Length >= 10 &&
                     DateOnly.TryParseExact(item.Date.AsSpan(0, 10), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
                 {
-                    items.Add(new HolidayDto(date, string.IsNullOrWhiteSpace(item.Hebrew) ? item.Title : item.Hebrew, item.Subcat ?? "holiday", item.Yomtov));
+                    items.Add(new CachedHoliday(date, item.Title, string.IsNullOrWhiteSpace(item.Hebrew) ? item.Title : item.Hebrew, item.Subcat ?? "holiday", item.Yomtov));
                 }
             }
-            cache.Set(key, (IReadOnlyList<HolidayDto>)items, CacheFor);
+            cache.Set(key, (IReadOnlyList<CachedHoliday>)items, CacheFor);
             return items;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
@@ -77,13 +81,16 @@ internal sealed partial class HebcalHolidayService(HttpClient http, IMemoryCache
             }
             LogHebcalUnavailable(logger, ex, month);
             // Short negative cache, so a Hebcal outage doesn't add a slow call to every calendar load.
-            cache.Set(key, (IReadOnlyList<HolidayDto>)[], TimeSpan.FromMinutes(10));
+            cache.Set(key, (IReadOnlyList<CachedHoliday>)[], TimeSpan.FromMinutes(10));
             return [];
         }
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Hebcal unavailable for {Month}; showing no holidays")]
     private static partial void LogHebcalUnavailable(ILogger logger, Exception exception, DateOnly month);
+
+    /// <summary>One holiday in both languages, so one cached Hebcal call serves Hebrew and English visitors.</summary>
+    private sealed record CachedHoliday(DateOnly Date, string EnglishTitle, string HebrewTitle, string Category, bool IsYomTov);
 
     private sealed record HebcalResponse([property: JsonPropertyName("items")] List<HebcalItem>? Items);
 
