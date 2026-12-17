@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 
 using Courtside.Core.Abstractions;
 using Courtside.Core.Enums;
+using Courtside.Services.Validation;
 
 namespace Courtside.Services.Ai;
 
@@ -57,7 +58,7 @@ internal sealed partial class RuleBasedAiAssistant : IAiAssistant
 
         var found = new[] { court is not null, date is not null, start is not null, duration is not null }.Count(f => f);
         string? question = court is null && context.Courts.Count > 1
-            ? $"באיזה מגרש? ({string.Join(", ", context.Courts.Select(c => c.Name))})"
+            ? (ServerText.IsHebrew ? "באיזה מגרש?" : "Which court?") + $" ({string.Join(", ", context.Courts.Select(c => c.Name))})"
             : null;
         if (court is null && context.Courts.Count == 1)
         {
@@ -73,6 +74,11 @@ internal sealed partial class RuleBasedAiAssistant : IAiAssistant
     {
         var intent = context.Intent.Trim().TrimEnd('.', '!');
         var team = context.TeamName is null ? string.Empty : StripDemo(context.TeamName);
+        if (!ServerText.IsHebrew)
+        {
+            return Task.FromResult(new AiResult<MessageDraft>(EnglishDraft(context.Tone, team, intent), 0, 0));
+        }
+
         var draft = context.Tone == MessageTone.Formal
             ? new MessageDraft(
                 "עדכון מהצוות המקצועי",
@@ -254,6 +260,14 @@ internal sealed partial class RuleBasedAiAssistant : IAiAssistant
         }
         return best;
     }
+
+    private static MessageDraft EnglishDraft(MessageTone tone, string team, string intent) => tone == MessageTone.Formal
+        ? new MessageDraft(
+            "Update from the coaching staff",
+            (team.Length == 0 ? "Dear players" : $"Dear {team} players") + $",\nPlease note: {intent}.\nPlease confirm your attendance in the app.\nThank you,\nThe coaching staff")
+        : new MessageDraft(
+            "Team update",
+            $"Hey {team}".TrimEnd() + $"! 🏀\n{intent}.\nLet us know in the app if you're coming. See you on the court! 💪");
 
     private static string StripDemo(string name) => name.Replace("(דמו)", string.Empty, StringComparison.Ordinal).Trim();
 

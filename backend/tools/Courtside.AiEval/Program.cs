@@ -1,10 +1,15 @@
 // Usage: Ai__AnthropicApiKey=... dotnet run --project tools/Courtside.AiEval [-- rules]
 // Runs the 30 Hebrew sentences through the configured provider and prints the score (target: 24/30).
+using System.Globalization;
+
 using Courtside.Core.Abstractions;
 using Courtside.Services.Ai;
 
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+
+// The set is Hebrew, so clarification questions should be too (the API gets this from Accept-Language).
+CultureInfo.CurrentUICulture = new CultureInfo("he");
 
 var evalSet = BookingEvalSet.Load(Path.Combine(AppContext.BaseDirectory, "booking-eval-he.json"));
 var key = Environment.GetEnvironmentVariable("Ai__AnthropicApiKey");

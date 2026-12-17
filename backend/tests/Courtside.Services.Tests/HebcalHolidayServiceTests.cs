@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 
@@ -45,6 +46,7 @@ public sealed class HebcalHolidayServiceTests
     [Fact]
     public async Task Get_ReturnsOnlyHolidaysInRange_InHebrew()
     {
+        CultureInfo.CurrentUICulture = new CultureInfo("he");
         var (service, _) = Create(_ => Json(December2026));
 
         var result = await service.GetAsync(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 10), CancellationToken.None);
@@ -55,7 +57,18 @@ public sealed class HebcalHolidayServiceTests
     }
 
     [Fact]
-    public async Task Get_CachesPerMonth_AndAsksForIsraeliScheduleInHebrew()
+    public async Task Get_InEnglish_ReturnsEnglishTitles()
+    {
+        CultureInfo.CurrentUICulture = new CultureInfo("en");
+        var (service, _) = Create(_ => Json(December2026));
+
+        var result = await service.GetAsync(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 10), CancellationToken.None);
+
+        Assert.Equal("Chanukah: 1 Candle", Assert.Single(result).Title);
+    }
+
+    [Fact]
+    public async Task Get_CachesPerMonth_AndAsksForIsraeliSchedule()
     {
         string? query = null;
         var (service, handler) = Create(r =>
@@ -69,7 +82,7 @@ public sealed class HebcalHolidayServiceTests
 
         Assert.Equal(1, handler.Calls);
         Assert.Contains("i=on", query, StringComparison.Ordinal);
-        Assert.Contains("lg=he", query, StringComparison.Ordinal);
+        Assert.Contains("lg=s", query, StringComparison.Ordinal);
         Assert.Contains("start=2026-12-01", query, StringComparison.Ordinal);
     }
 
