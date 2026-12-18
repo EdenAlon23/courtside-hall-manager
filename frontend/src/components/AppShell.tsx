@@ -26,6 +26,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/hall', label: t('האולם'), icon: '🏟️', desktopOnlyWhenLoggedIn: true },
   { to: '/bookings', label: t('הזמנות'), icon: '📋', roles: ['Admin', 'Coach'] },
   { to: '/teams', label: t('קבוצות'), icon: '👥', roles: ['Admin', 'Coach'] },
+  { to: '/stats', label: t('סטטיסטיקה'), icon: '📊', roles: ['Admin', 'Coach', 'Player'] },
   { to: '/schedule', label: t('הלו״ז שלי'), icon: '🗓️', roles: ['Player'] },
   { to: '/inbox', label: t('הודעות'), icon: '✉️', roles: ['Player'] },
   { to: '/courts', label: t('מגרשים'), icon: '🏀', desktopOnlyWhenLoggedIn: true },

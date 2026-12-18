@@ -20,6 +20,7 @@ const MySchedulePage = lazy(() => import('./pages/MySchedulePage').then((m) => (
 const PaymentsPage = lazy(() => import('./pages/PaymentsPage').then((m) => ({ default: m.PaymentsPage })))
 const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })))
 const RegisterPage = lazy(() => import('./pages/RegisterPage').then((m) => ({ default: m.RegisterPage })))
+const StatsPage = lazy(() => import('./pages/StatsPage').then((m) => ({ default: m.StatsPage })))
 const TeamPage = lazy(() => import('./pages/TeamPage').then((m) => ({ default: m.TeamPage })))
 const TeamsPage = lazy(() => import('./pages/TeamsPage').then((m) => ({ default: m.TeamsPage })))
 
@@ -63,6 +64,14 @@ export function App() {
                 element={
                   <RequireAuth roles={['Admin', 'Coach']}>
                     <TeamPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/stats"
+                element={
+                  <RequireAuth>
+                    <StatsPage />
                   </RequireAuth>
                 }
               />
