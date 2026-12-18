@@ -312,10 +312,6 @@ h3 {
   }
 }
 .stats-ball {
-  background:
-    radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.35), transparent 30%),
-    linear-gradient(90deg, transparent 47%, rgb(0 0 0 / 0.45) 47% 53%, transparent 53%),
-    radial-gradient(circle at 50% 50%, #fb923c, #c2410c 70%);
   box-shadow: 0 0 28px rgb(249 115 22 / 0.45);
   animation: stats-float 3.2s ease-in-out infinite;
 }
