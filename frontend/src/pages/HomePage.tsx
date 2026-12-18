@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { Basketball } from '../components/Basketball'
 import { ApiStatusBadge } from '../components/ApiStatusBadge'
 import { useAuth } from '../hooks/useAuth'
 import { DirectionsLinks } from '../components/ExternalLinks'
@@ -118,15 +119,7 @@ function HeroCourt() {
         <path d="M128 248h44" pathLength={1} style={{ animationDelay: '800ms' }} />
         <circle cx="150" cy="236" r="7" pathLength={1} style={{ animationDelay: '900ms' }} />
       </svg>
-      <svg
-        viewBox="0 0 64 64"
-        className="hero-ball absolute top-[28%] left-1/2 size-16 -translate-x-1/2 drop-shadow-[0_0_24px_rgb(249_115_22/0.7)]"
-      >
-        <circle cx="32" cy="32" r="30" fill="#F97316" />
-        <g fill="none" stroke="#1c0d04" strokeWidth="3" strokeLinecap="round">
-          <path d="M2 32h60M32 2v60M11 11c10 10 10 32 0 42M53 11c-10 10-10 32 0 42" />
-        </g>
-      </svg>
+      <Basketball className="hero-ball absolute top-[28%] left-1/2 size-16 -translate-x-1/2 drop-shadow-[0_0_24px_rgb(249_115_22/0.7)]" />
     </div>
   )
 }

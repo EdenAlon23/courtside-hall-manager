@@ -1,3 +1,4 @@
+import { Basketball } from './Basketball'
 import { t } from '../i18n'
 /** Loading state: a small bouncing basketball with its shadow. Under reduced motion it is a still ball with the label. */
 export function BallLoader({ label = t('טוען…') }: { label?: string }) {
@@ -12,15 +13,7 @@ export function BallLoader({ label = t('טוען…') }: { label?: string }) {
   )
 }
 
-/** The Courtside ball, drawn inline so it can be animated and needs no extra request. */
+/** The Courtside ball: the shaded basketball, kept under this name for the logo, loaders and markers. */
 export function BallIcon({ className = '' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
-      <circle cx="32" cy="32" r="30" fill="#F97316" />
-      <g fill="none" stroke="#1c0d04" strokeWidth="3.5" strokeLinecap="round">
-        <circle cx="32" cy="32" r="30" />
-        <path d="M2 32h60M32 2v60M11 11c10 10 10 32 0 42M53 11c-10 10-10 32 0 42" />
-      </g>
-    </svg>
-  )
+  return <Basketball className={className} />
 }
