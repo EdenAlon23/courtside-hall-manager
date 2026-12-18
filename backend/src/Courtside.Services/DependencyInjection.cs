@@ -8,7 +8,9 @@ using Courtside.Services.Courts;
 using Courtside.Services.Events;
 using Courtside.Services.Holidays;
 using Courtside.Services.Messaging;
+using Courtside.Services.Nba;
 using Courtside.Services.Security;
+using Courtside.Services.Stats;
 using Courtside.Services.Teams;
 using Courtside.Services.Time;
 using Courtside.Services.Users;
@@ -52,6 +54,15 @@ public static class DependencyInjection
         {
             c.BaseAddress = new Uri("https://www.hebcal.com/");
             c.Timeout = TimeSpan.FromSeconds(4);
+        });
+
+        // NBA season stats, scoreboard and images from ESPN's public JSON (no key). Cached in EspnNbaDataService.
+        services.AddScoped<IStatsService, StatsService>();
+        services.AddSingleton<INbaDataService, EspnNbaDataService>();
+        services.AddHttpClient(EspnNbaDataService.HttpClientName, c =>
+        {
+            c.Timeout = TimeSpan.FromSeconds(8);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("Courtside/1.0");
         });
 
         // Channel providers. The demo simulates SMS, WhatsApp and e-mail; real providers would be registered here instead.

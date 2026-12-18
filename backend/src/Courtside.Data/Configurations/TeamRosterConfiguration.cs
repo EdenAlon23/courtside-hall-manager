@@ -106,3 +106,43 @@ internal sealed class MessageRecipientConfiguration : IEntityTypeConfiguration<M
         builder.HasOne(r => r.Player).WithMany().HasForeignKey(r => r.PlayerId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class TeamGameConfiguration : IEntityTypeConfiguration<TeamGame>
+{
+    public void Configure(EntityTypeBuilder<TeamGame> builder)
+    {
+        builder.ToTable("TeamGames", t => t.HasCheckConstraint(
+            "CK_TeamGames_Scores", "(\"TeamScore\" IS NULL OR \"TeamScore\" >= 0) AND (\"OpponentScore\" IS NULL OR \"OpponentScore\" >= 0)"));
+        builder.HasKey(g => g.Id);
+        builder.Property(g => g.Opponent).HasMaxLength(TeamGame.MaxOpponentLength);
+
+        // The team's game log is read newest first.
+        builder.HasIndex(g => new { g.TeamId, g.PlayedOn });
+        builder.HasOne(g => g.Team).WithMany().HasForeignKey(g => g.TeamId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<User>().WithMany().HasForeignKey(g => g.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasMany(g => g.Lines).WithOne(l => l.Game).HasForeignKey(l => l.GameId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class PlayerGameStatConfiguration : IEntityTypeConfiguration<PlayerGameStat>
+{
+    public void Configure(EntityTypeBuilder<PlayerGameStat> builder)
+    {
+        // The database guards the invariants too, so no client (or bug) can store an impossible box score.
+        builder.ToTable("PlayerGameStats", t =>
+        {
+            t.HasCheckConstraint("CK_PlayerGameStats_NonNegative",
+                "\"Minutes\" BETWEEN 0 AND 60 AND \"Points\" >= 0 AND \"Rebounds\" >= 0 AND \"Assists\" >= 0 AND \"Steals\" >= 0 " +
+                "AND \"Blocks\" >= 0 AND \"Turnovers\" >= 0 AND \"FieldGoalsMade\" >= 0 AND \"ThreePointersMade\" >= 0 AND \"FreeThrowsMade\" >= 0");
+            t.HasCheckConstraint("CK_PlayerGameStats_MadeLeAttempted",
+                "\"FieldGoalsMade\" <= \"FieldGoalsAttempted\" AND \"ThreePointersMade\" <= \"ThreePointersAttempted\" " +
+                "AND \"FreeThrowsMade\" <= \"FreeThrowsAttempted\" AND \"ThreePointersAttempted\" <= \"FieldGoalsAttempted\" " +
+                "AND \"ThreePointersMade\" <= \"FieldGoalsMade\"");
+        });
+        builder.HasKey(l => new { l.GameId, l.PlayerId });
+
+        // Per-player averages scan by player.
+        builder.HasIndex(l => l.PlayerId);
+        builder.HasOne(l => l.Player).WithMany().HasForeignKey(l => l.PlayerId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

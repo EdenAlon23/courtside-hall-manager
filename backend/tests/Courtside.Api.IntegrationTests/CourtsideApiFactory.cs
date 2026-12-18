@@ -1,7 +1,10 @@
+using Courtside.Core.Dtos;
 using Courtside.Data.Persistence;
+using Courtside.Services.Nba;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -43,6 +46,8 @@ public sealed class CourtsideApiFactory : WebApplicationFactory<Program>, IAsync
         builder.UseSetting("RateLimiting:GlobalPermitPerMinute", "100000");
         // Tests run the outbox deterministically through IOutboxProcessor instead of a timer.
         builder.UseSetting("Messaging:OutboxWorkerEnabled", "false");
+        // A fixed NBA league instead of ESPN, so the twins tests are deterministic and offline.
+        builder.ConfigureTestServices(services => services.AddSingleton<INbaDataService, FakeNbaDataService>());
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -54,5 +59,40 @@ public sealed class CourtsideApiFactory : WebApplicationFactory<Program>, IAsync
             await scope.ServiceProvider.GetRequiredService<CourtsideDbContext>().Database.EnsureDeletedAsync();
         }
         await base.DisposeAsync();
+    }
+}
+
+/// <summary>A small synthetic league: a few clear archetypes plus filler, enough for z-scores to be meaningful.</summary>
+internal sealed class FakeNbaDataService : INbaDataService
+{
+    private static readonly NbaSnapshot Snapshot = Build();
+
+    public Task<NbaSnapshot?> GetSnapshotAsync(CancellationToken ct) => Task.FromResult<NbaSnapshot?>(Snapshot);
+
+    public Task<NbaScoreboardDto> GetScoreboardAsync(CancellationToken ct) =>
+        Task.FromResult(new NbaScoreboardDto(
+            [new NbaGameDto("1", DateTimeOffset.UtcNow, "in", "Q3 5:12", new NbaScoreTeamDto("AAA", "Alphas", "#112233", 70, false),
+                new NbaScoreTeamDto("BBB", "Betas", null, 66, false))],
+            true,
+            DateTimeOffset.UtcNow));
+
+    public Task<NbaImage?> GetImageAsync(NbaImageKind kind, string key, CancellationToken ct) =>
+        Task.FromResult(key == "1001" ? new NbaImage([0x89, 0x50, 0x4E, 0x47], "image/png") : null);
+
+    private static NbaSnapshot Build()
+    {
+        var players = new List<NbaPlayer>();
+        for (var i = 0; i < 40; i++)
+        {
+            var big = i % 4 == 0;
+            var shooter = i % 4 == 1;
+            var playmaker = i % 4 == 2;
+            players.Add(new NbaPlayer(1000 + i, $"Player {i}", "AAA", "Alphas", big ? "C" : "G", new StatProfile(
+                30, 30 + i % 5, 12 + i % 10, big ? 10 + i % 3 : 4 + i % 2, playmaker ? 8 + i % 3 : 2 + i % 2, 1 + i % 2 * 0.5, big ? 2 : 0.3,
+                1.5 + i % 3 * 0.5, 10 + i % 4, shooter ? 7 : big ? 0.5 : 3, 3 + i % 3, 44 + i % 9, shooter ? 40 : 33 + i % 4, 75 + i % 12)));
+        }
+        var teams = Enumerable.Range(0, 8).Select(i => new NbaTeam($"{i}", $"T{i}", $"Team {i}", "#000000", $"{10 + i}-{10 - i}", new StatProfile(
+            25, 48, 108 + i * 2, 42 + i, 24 + i % 4, 7 + i % 3, 4 + i % 2, 13 + i % 3, 88 + i, 34 + i * 2, 21 + i % 4, 45 + i, 35 + i % 3, 76 + i))).ToList();
+        return new NbaSnapshot("2026-27", DateTimeOffset.UtcNow, players, teams);
     }
 }

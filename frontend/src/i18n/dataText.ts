@@ -39,6 +39,10 @@ export const DATA_EN: Record<string, string> = {
     "Hi everyone! From now on all of the team's practices and messages are here. Please confirm for the next practice. Maya",
   // Hall
   'ראשון לציון': 'Rishon LeZion',
+  'כוכבי השרון (דמו)': 'Sharon Stars (demo)',
+  'נמרי הדרום (דמו)': 'Southern Tigers (demo)',
+  'ברקי העמק (דמו)': 'Valley Lightning (demo)',
+  'גלי החוף (דמו)': 'Coast Waves (demo)',
 }
 
 /** "מגרש 4" → "Court 4", for courts the manager adds with the default naming. */

@@ -4,6 +4,8 @@ import { Link, useParams } from 'react-router'
 import { Button } from '../components/Button'
 import { EventCard } from '../components/EventCard'
 import { EventFormDialog } from '../components/EventFormDialog'
+import { GameFormDialog } from '../components/GameFormDialog'
+import { GameLog } from '../components/GameLog'
 import { MessageComposerDialog, type MessageDraft } from '../components/MessageComposerDialog'
 import { Modal } from '../components/Modal'
 import { PlayerCard } from '../components/PlayerCard'
@@ -12,6 +14,8 @@ import { RecipientsDialog } from '../components/RecipientsDialog'
 import { RsvpListDialog } from '../components/RsvpListDialog'
 import { TeamFormDialog } from '../components/TeamFormDialog'
 import { useAuth } from '../hooks/useAuth'
+import { useDeleteGame, useRecordGame, useTeamGames } from '../hooks/useStats'
+import type { TeamGame } from '../models/stats'
 import {
   useAddPlayer,
   useCancelEvent,
@@ -33,10 +37,11 @@ import { dateOf, formatDayHeading, timeOf, todayInHall, utcRangeAround } from '.
 import { BallLoader } from '../components/BallLoader'
 import { t } from '../i18n'
 
-type Tab = 'roster' | 'events' | 'messages'
+type Tab = 'roster' | 'games' | 'events' | 'messages'
 
 const TABS: { key: Tab; label: string }[] = [
   { key: 'roster', label: t('סגל') },
+  { key: 'games', label: t('משחקים') },
   { key: 'events', label: t('אירועים') },
   { key: 'messages', label: t('הודעות') },
 ]
@@ -49,6 +54,8 @@ type Dialog =
   | { kind: 'rsvps'; event: TeamEvent }
   | { kind: 'compose'; draft: MessageDraft | null }
   | { kind: 'recipients'; message: Message }
+  | { kind: 'game' }
+  | { kind: 'deleteGame'; game: TeamGame }
 
 /** Team workspace for its coach (or an admin): roster with phones, events with RSVP, and messages with delivery status. */
 export function TeamPage() {
@@ -61,6 +68,7 @@ export function TeamPage() {
   const { fromUtc, toUtc } = utcRangeAround(todayInHall(), 60)
   const events = useTeamEvents(id, fromUtc, toUtc)
   const messages = useTeamMessages(id)
+  const games = useTeamGames(id)
   const coaches = useCoaches(isAdmin)
   const [tab, setTab] = useState<Tab>('roster')
   const [dialog, setDialog] = useState<Dialog | null>(null)
@@ -73,9 +81,11 @@ export function TeamPage() {
   const saveEvent = useSaveEvent()
   const cancelEvent = useCancelEvent()
   const send = useSendMessage()
+  const recordGame = useRecordGame(id)
+  const deleteGame = useDeleteGame(id)
 
   const open = (next: Dialog) => {
-    for (const mutation of [saveTeam, addPlayer, updatePlayer, removePlayer, saveEvent, send]) mutation.reset()
+    for (const mutation of [saveTeam, addPlayer, updatePlayer, removePlayer, saveEvent, send, recordGame, deleteGame]) mutation.reset()
     setDialog(next)
   }
   const close = () => setDialog(null)
@@ -134,7 +144,7 @@ export function TeamPage() {
         ) : null}
       </div>
 
-      <div role="tablist" aria-label={t('אזורי הקבוצה')} className="grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1">
+      <div role="tablist" aria-label={t('אזורי הקבוצה')} className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-100 p-1">
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -171,6 +181,32 @@ export function TeamPage() {
               />
             ))}
           </ul>
+        </section>
+      ) : null}
+
+      {tab === 'games' ? (
+        <section className="space-y-3" aria-label={t('משחקים')}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-slate-600">{t('הסטטיסטיקה של כל משחק נכנסת לממוצעים ולהשוואה ל-NBA.')}</p>
+            <div className="flex gap-2">
+              <Link
+                to="/stats"
+                className="inline-flex min-h-11 items-center rounded-xl px-4 font-semibold text-cyan-300 hover:bg-slate-100"
+              >
+                {t('לטבלת השחקנים ›')}
+              </Link>
+              {canManage ? (
+                <Button onClick={() => open({ kind: 'game' })} disabled={players.length === 0}>
+                  {t('+ רישום משחק')}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+          {games.isPending ? <BallLoader label={t('טוען משחקים…')} /> : null}
+          {games.data?.length === 0 ? (
+            <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">{t('עדיין לא נרשמו משחקים.')}</p>
+          ) : null}
+          {games.data ? <GameLog games={games.data} canManage={canManage} onDelete={(game) => open({ kind: 'deleteGame', game })} /> : null}
         </section>
       ) : null}
 
@@ -239,7 +275,9 @@ export function TeamPage() {
                     </span>
                   ) : null}
                   {message.delivery.failed > 0 ? (
-                    <span className="rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-800">{t('{count} נכשלו', { count: message.delivery.failed })}</span>
+                    <span className="rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-800">
+                      {t('{count} נכשלו', { count: message.delivery.failed })}
+                    </span>
                   ) : null}
                   <Button variant="ghost" className="ms-auto" onClick={() => open({ kind: 'recipients', message })}>
                     {t('פירוט משלוח')}
@@ -302,6 +340,34 @@ export function TeamPage() {
           onSave={(request) => saveEvent.mutate({ teamId: current.id, eventId: dialog.event?.id ?? null, request }, { onSuccess: close })}
           onClose={close}
         />
+      ) : null}
+
+      {dialog?.kind === 'game' ? (
+        <GameFormDialog
+          roster={players}
+          isSaving={recordGame.isPending}
+          error={recordGame.error}
+          onSave={(request) => recordGame.mutate(request, { onSuccess: close })}
+          onClose={close}
+        />
+      ) : null}
+
+      {dialog?.kind === 'deleteGame' ? (
+        <Modal title={t('למחוק את המשחק?')} onClose={close}>
+          <p className="text-sm text-slate-600">{t('השורות של כל השחקנים במשחק יימחקו, והממוצעים יתעדכנו.')}</p>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={close}>
+              {t('ביטול')}
+            </Button>
+            <Button
+              variant="danger"
+              isLoading={deleteGame.isPending}
+              onClick={() => deleteGame.mutate(dialog.game.id, { onSuccess: close })}
+            >
+              {t('מחיקה')}
+            </Button>
+          </div>
+        </Modal>
       ) : null}
 
       {dialog?.kind === 'rsvps' ? <RsvpListDialog event={dialog.event} onClose={close} /> : null}
