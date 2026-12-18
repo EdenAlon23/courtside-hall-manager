@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Basketball } from '../components/Basketball'
 import { BallLoader } from '../components/BallLoader'
 import { NbaScoreboardStrip } from '../components/stats/NbaScoreboardStrip'
 import { NbaHeadshot, NbaLogo } from '../components/stats/NbaHeadshot'
@@ -51,7 +52,9 @@ export function StatsPage() {
             </p>
           ) : null}
         </div>
-        <span aria-hidden="true" className="stats-ball absolute end-5 top-6 size-16 rounded-full" />
+        <span aria-hidden="true" className="stats-ball absolute end-5 top-6 size-16 rounded-full">
+          <Basketball className="size-full" />
+        </span>
       </header>
 
       <NbaScoreboardStrip />
