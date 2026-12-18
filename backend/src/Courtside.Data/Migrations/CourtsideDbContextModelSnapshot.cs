@@ -470,6 +470,65 @@ namespace Courtside.Data.Migrations
                     b.ToTable("Players", (string)null);
                 });
 
+            modelBuilder.Entity("Courtside.Core.Entities.PlayerGameStat", b =>
+                {
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<short>("Assists")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("Blocks")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("FieldGoalsAttempted")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("FieldGoalsMade")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("FreeThrowsAttempted")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("FreeThrowsMade")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("Minutes")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("Points")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("Rebounds")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("Steals")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("ThreePointersAttempted")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("ThreePointersMade")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("Turnovers")
+                        .HasColumnType("smallint");
+
+                    b.HasKey("GameId", "PlayerId");
+
+                    b.HasIndex("PlayerId");
+
+                    b.ToTable("PlayerGameStats", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PlayerGameStats_MadeLeAttempted", "\"FieldGoalsMade\" <= \"FieldGoalsAttempted\" AND \"ThreePointersMade\" <= \"ThreePointersAttempted\" AND \"FreeThrowsMade\" <= \"FreeThrowsAttempted\" AND \"ThreePointersAttempted\" <= \"FieldGoalsAttempted\" AND \"ThreePointersMade\" <= \"FieldGoalsMade\"");
+
+                            t.HasCheckConstraint("CK_PlayerGameStats_NonNegative", "\"Minutes\" BETWEEN 0 AND 60 AND \"Points\" >= 0 AND \"Rebounds\" >= 0 AND \"Assists\" >= 0 AND \"Steals\" >= 0 AND \"Blocks\" >= 0 AND \"Turnovers\" >= 0 AND \"FieldGoalsMade\" >= 0 AND \"ThreePointersMade\" >= 0 AND \"FreeThrowsMade\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Courtside.Core.Entities.RecurringSeries", b =>
                 {
                     b.Property<Guid>("Id")
@@ -661,6 +720,46 @@ namespace Courtside.Data.Migrations
                     b.ToTable("TeamEvents", null, t =>
                         {
                             t.HasCheckConstraint("CK_TeamEvents_Range", "\"EndUtc\" > \"StartUtc\"");
+                        });
+                });
+
+            modelBuilder.Entity("Courtside.Core.Entities.TeamGame", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Opponent")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<short?>("OpponentScore")
+                        .HasColumnType("smallint");
+
+                    b.Property<DateOnly>("PlayedOn")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uuid");
+
+                    b.Property<short?>("TeamScore")
+                        .HasColumnType("smallint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("TeamId", "PlayedOn");
+
+                    b.ToTable("TeamGames", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TeamGames_Scores", "(\"TeamScore\" IS NULL OR \"TeamScore\" >= 0) AND (\"OpponentScore\" IS NULL OR \"OpponentScore\" >= 0)");
                         });
                 });
 
@@ -903,6 +1002,25 @@ namespace Courtside.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Courtside.Core.Entities.PlayerGameStat", b =>
+                {
+                    b.HasOne("Courtside.Core.Entities.TeamGame", "Game")
+                        .WithMany("Lines")
+                        .HasForeignKey("GameId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Courtside.Core.Entities.Player", "Player")
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Game");
+
+                    b.Navigation("Player");
+                });
+
             modelBuilder.Entity("Courtside.Core.Entities.RecurringSeries", b =>
                 {
                     b.HasOne("Courtside.Core.Entities.Court", null)
@@ -967,6 +1085,23 @@ namespace Courtside.Data.Migrations
                     b.Navigation("Team");
                 });
 
+            modelBuilder.Entity("Courtside.Core.Entities.TeamGame", b =>
+                {
+                    b.HasOne("Courtside.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Courtside.Core.Entities.Team", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Team");
+                });
+
             modelBuilder.Entity("Courtside.Core.Entities.TeamImage", b =>
                 {
                     b.HasOne("Courtside.Core.Entities.Team", null)
@@ -1013,6 +1148,11 @@ namespace Courtside.Data.Migrations
             modelBuilder.Entity("Courtside.Core.Entities.TeamEvent", b =>
                 {
                     b.Navigation("Rsvps");
+                });
+
+            modelBuilder.Entity("Courtside.Core.Entities.TeamGame", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("Courtside.Core.Entities.User", b =>

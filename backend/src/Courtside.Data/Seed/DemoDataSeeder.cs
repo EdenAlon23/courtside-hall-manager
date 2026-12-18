@@ -89,6 +89,7 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
         await db.SaveChangesAsync(ct);
         await SeedTeamsAndBookingsAsync(now, ct);
         await SeedRostersEventsAndMessagesAsync(now, ct);
+        await SeedGamesAsync(now, ct);
     }
 
     // (team index, name, phone, jersey, consent, links to the demo player login). All names and numbers are fictional;
@@ -276,5 +277,104 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
         }
 
         await db.SaveChangesAsync(ct);
+    }
+
+    // Fictional opponents for the demo game log.
+    private static readonly string[] DemoOpponents = ["כוכבי השרון (דמו)", "נמרי הדרום (דמו)", "ברקי העמק (דמו)", "גלי החוף (דמו)"];
+
+    // Style per demo player, so the NBA comparison has something to find: shooter, big, playmaker, slasher or all-round.
+    private enum Style { Shooter, Big, Playmaker, Slasher, AllRound }
+
+    private static readonly Dictionary<string, Style> DemoStyles = new(StringComparer.Ordinal)
+    {
+        ["עומר השחקן (דמו)"] = Style.Playmaker,
+        ["נועם לוי (דמו)"] = Style.Shooter,
+        ["איתי כהן (דמו)"] = Style.Big,
+        ["יואב מזרחי (דמו)"] = Style.Slasher,
+        ["דניאל פרץ (דמו)"] = Style.AllRound,
+        ["רון אברהם (דמו)"] = Style.Big,
+        ["עידו שפירא (דמו)"] = Style.Shooter,
+        ["תומר ביטון (דמו)"] = Style.Playmaker,
+    };
+
+    /// <summary>Four past games per demo team with generated, internally consistent box scores (points = 2·FGM + 3PM + FTM).</summary>
+    private async Task SeedGamesAsync(DateTimeOffset now, CancellationToken ct)
+    {
+        if (await db.TeamGames.AnyAsync(ct))
+        {
+            return;
+        }
+        var coach = await db.Users.SingleOrDefaultAsync(u => u.Email == "coach@courtside.demo", ct);
+        var teamNames = DemoTeams.Select(t => t.Name).ToArray();
+        var teams = (await db.Teams.Where(t => teamNames.Contains(t.Name)).ToListAsync(ct))
+            .OrderBy(t => Array.IndexOf(teamNames, t.Name)).ToList();
+        if (coach is null || teams.Count < DemoTeams.Length)
+        {
+            return;
+        }
+
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, clock.HallTimeZone).DateTime);
+        var random = new Random(2026); // fixed seed: the demo looks the same after every reset
+        for (var teamIndex = 0; teamIndex < teams.Count; teamIndex++)
+        {
+            var team = teams[teamIndex];
+            var roster = await db.TeamMembers.Where(m => m.TeamId == team.Id).Include(m => m.Player).ToListAsync(ct);
+            for (var gameIndex = 0; gameIndex < 4; gameIndex++)
+            {
+                var game = new TeamGame
+                {
+                    Id = Guid.CreateVersion7(),
+                    TeamId = team.Id,
+                    PlayedOn = today.AddDays(-7 * (gameIndex + 1) - teamIndex),
+                    Opponent = DemoOpponents[(gameIndex + teamIndex) % DemoOpponents.Length],
+                    CreatedByUserId = coach.Id,
+                    CreatedAt = now,
+                };
+                foreach (var member in roster)
+                {
+                    var style = DemoStyles.GetValueOrDefault(member.Player!.FullName, Style.AllRound);
+                    game.Lines.Add(GenerateLine(game.Id, member.PlayerId, style, random));
+                }
+                var teamPoints = game.Lines.Sum(l => l.Points);
+                game.OpponentScore = (short)Math.Max(0, teamPoints + random.Next(-12, 13));
+                db.TeamGames.Add(game);
+            }
+        }
+        await db.SaveChangesAsync(ct);
+    }
+
+    private static PlayerGameStat GenerateLine(Guid gameId, Guid playerId, Style style, Random r)
+    {
+        int Range(int min, int max) => r.Next(min, max + 1);
+        var (twoA, threeA, ftA, reb, ast, stl, blk, tov, twoPct, threePct, ftPct) = style switch
+        {
+            Style.Shooter => (Range(3, 6), Range(6, 10), Range(1, 3), Range(2, 4), Range(1, 3), Range(0, 2), 0, Range(0, 2), 0.48, 0.40, 0.88),
+            Style.Big => (Range(7, 11), Range(0, 1), Range(3, 6), Range(8, 13), Range(1, 2), Range(0, 1), Range(1, 3), Range(1, 3), 0.58, 0.20, 0.62),
+            Style.Playmaker => (Range(4, 7), Range(3, 5), Range(2, 4), Range(3, 5), Range(6, 10), Range(1, 3), 0, Range(2, 4), 0.47, 0.35, 0.82),
+            Style.Slasher => (Range(8, 12), Range(1, 3), Range(5, 8), Range(4, 6), Range(2, 4), Range(1, 2), Range(0, 1), Range(2, 3), 0.52, 0.30, 0.75),
+            _ => (Range(5, 8), Range(2, 4), Range(2, 4), Range(4, 7), Range(2, 5), Range(1, 2), Range(0, 1), Range(1, 3), 0.50, 0.34, 0.78),
+        };
+        int Made(int attempts, double pct) => Enumerable.Range(0, attempts).Count(_ => r.NextDouble() < pct);
+        var twoM = Made(twoA, twoPct);
+        var threeM = Made(threeA, threePct);
+        var ftM = Made(ftA, ftPct);
+        return new PlayerGameStat
+        {
+            GameId = gameId,
+            PlayerId = playerId,
+            Minutes = (short)Range(20, 32),
+            Points = (short)(2 * twoM + 3 * threeM + ftM),
+            Rebounds = (short)reb,
+            Assists = (short)ast,
+            Steals = (short)stl,
+            Blocks = (short)blk,
+            Turnovers = (short)tov,
+            FieldGoalsMade = (short)(twoM + threeM),
+            FieldGoalsAttempted = (short)(twoA + threeA),
+            ThreePointersMade = (short)threeM,
+            ThreePointersAttempted = (short)threeA,
+            FreeThrowsMade = (short)ftM,
+            FreeThrowsAttempted = (short)ftA,
+        };
     }
 }

@@ -133,3 +133,20 @@ public interface IAiUsageRepository
     Task<int> CountSinceAsync(Guid userId, DateTimeOffset sinceUtc, CancellationToken ct);
     void Add(AiUsageLog log);
 }
+
+public interface IGameRepository
+{
+    /// <summary>A team's games, newest first, with each line's player. Read-only.</summary>
+    Task<IReadOnlyList<TeamGame>> ListByTeamAsync(Guid teamId, int take, CancellationToken ct);
+
+    Task<TeamGame?> GetAsync(Guid teamId, Guid gameId, CancellationToken ct);
+
+    /// <summary>All stat lines of games played by the given teams, with the game (for its team). Read-only.</summary>
+    Task<IReadOnlyList<PlayerGameStat>> ListLinesAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken ct);
+
+    /// <summary>Roster rows of the given teams with the player. Read-only.</summary>
+    Task<IReadOnlyList<TeamMember>> ListMembersAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken ct);
+
+    void Add(TeamGame game);
+    void Remove(TeamGame game);
+}
