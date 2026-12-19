@@ -23,6 +23,7 @@ public sealed class CourtsController(ICourtService courtService) : ControllerBas
 
     [HttpPost]
     [Authorize(Policy = Policies.Admin)]
+    [DemoReadOnly]
     [ProducesResponseType<CourtDto>(StatusCodes.Status201Created)]
     public async Task<ActionResult<CourtDto>> Create(UpsertCourtRequest request, CancellationToken ct)
     {
@@ -32,11 +33,13 @@ public sealed class CourtsController(ICourtService courtService) : ControllerBas
 
     [HttpPut("{id:guid}")]
     [Authorize(Policy = Policies.Admin)]
+    [DemoReadOnly]
     public Task<CourtDto> Update(Guid id, UpsertCourtRequest request, CancellationToken ct) =>
         courtService.UpdateAsync(id, request, ct);
 
     [HttpDelete("{id:guid}")]
     [Authorize(Policy = Policies.Admin)]
+    [DemoReadOnly]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
@@ -56,6 +59,7 @@ public sealed class HallSettingsController(IHallSettingsService settingsService)
 
     [HttpPut]
     [Authorize(Policy = Policies.Admin)]
+    [DemoReadOnly]
     public Task<HallSettingsDto> Update(UpdateHallSettingsRequest request, CancellationToken ct) =>
         settingsService.UpdateAsync(request, ct);
 }

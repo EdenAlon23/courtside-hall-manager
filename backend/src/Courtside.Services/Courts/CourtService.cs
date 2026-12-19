@@ -49,6 +49,12 @@ internal sealed class CourtService(
         await validator.EnsureValidAsync(request, ct);
         var court = await courts.GetByIdAsync(id, ct) ?? throw new NotFoundException(nameof(Court), id);
         await EnsureUniqueNameAsync(request.Name, id, ct);
+        if (court.AllowsHalfBooking && !request.AllowsHalfBooking
+            && await bookings.AnyUpcomingHalfBookingsAsync(id, clock.UtcNow, ct))
+        {
+            // Turning halves off would leave half bookings on a court that no longer has halves (hall map, pricing).
+            throw new ConflictException(ServerText.Localize(ServerText.HalvesInUse));
+        }
 
         Apply(court, request, clock.UtcNow);
         await unitOfWork.SaveChangesAsync(ct);

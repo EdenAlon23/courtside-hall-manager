@@ -14,6 +14,7 @@ internal static class ApiPipelineExtensions
 
     public static WebApplication UseCourtsidePipeline(this WebApplication app)
     {
+        app.Use(ClientAddress.CaptureAsync);
         app.UseForwardedHeaders();
 
         // Accept-Language ("he" or "en", Hebrew by default) sets the culture, so validation messages come back in the

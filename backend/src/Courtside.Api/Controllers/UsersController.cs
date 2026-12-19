@@ -11,6 +11,8 @@ namespace Courtside.Api.Controllers;
 [ApiController]
 [Route("api/v1/users")]
 [Authorize(Policy = Policies.Admin)]
+// The demo admin is shared by every visitor: it can neither change accounts nor list real users' e-mails and phones.
+[DemoReadOnly]
 public sealed class UsersController(IUserService userService) : ControllerBase
 {
     /// <summary>Lists users, optionally filtered by name or e-mail.</summary>

@@ -32,10 +32,36 @@ internal sealed class MessagingService(
 {
     private const int HistorySize = 50;
 
+    /// <summary>A second identical send by the same coach inside this window is treated as a double click.</summary>
+    public static readonly TimeSpan DuplicateWindow = TimeSpan.FromSeconds(30);
+
+    // One send at a time per sender, so two parallel double-click requests can't both pass the duplicate check.
+    // Render runs a single instance; with several instances this would need a DB-level guard.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, SemaphoreSlim> SendLocks = new();
+
     public async Task<MessageDto> SendAsync(CurrentUser user, SendMessageRequest request, CancellationToken ct)
     {
         await validator.EnsureValidAsync(request, ct);
+        var gate = SendLocks.GetOrAdd(user.UserId, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try
+        {
+            return await SendCoreAsync(user, request, ct);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<MessageDto> SendCoreAsync(CurrentUser user, SendMessageRequest request, CancellationToken ct)
+    {
         var (team, recipients) = await ResolveRecipientsAsync(user, request, ct);
+        if (await messages.RecentDuplicateExistsAsync(user.UserId, team?.Id, request.Body.Trim(), clock.UtcNow - DuplicateWindow, ct))
+        {
+            throw new ConflictException(ServerText.Localize(ServerText.DuplicateMessage));
+        }
+
         if (recipients.Count == 0)
         {
             throw new RequestValidationException(new Dictionary<string, string[]> { ["playerIds"] = ["There is no one to send to."] });

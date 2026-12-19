@@ -14,7 +14,23 @@ internal static class TestHelpers
     public static (string Email, string Password) Demo(string role) =>
         DemoDataSeeder.DemoUsers.Where(u => u.Role.ToString() == role).Select(u => (u.Email, u.Password)).Single();
 
+    /// <summary>
+    /// Logs in as the given role. "Admin" is a real (non-demo) hall admin: the shared demo admin is read-only for
+    /// users, courts and hall settings. Coach and Player are the seeded demo accounts (owners of the demo data).
+    /// </summary>
     public static async Task<HttpClient> LoginAsAsync(this CourtsideApiFactory factory, string role)
+    {
+        if (role == "Admin")
+        {
+            var (adminEmail, adminPassword) = await factory.EnsureHallAdminAsync();
+            return await StaffHelpers.LoginAsync(factory.CreateClient(), adminEmail, adminPassword);
+        }
+
+        return await factory.LoginAsDemoAsync(role);
+    }
+
+    /// <summary>Logs in with one of the public demo accounts (admin/coach/player @courtside.demo).</summary>
+    public static async Task<HttpClient> LoginAsDemoAsync(this CourtsideApiFactory factory, string role)
     {
         var client = factory.CreateClient();
         var (email, password) = Demo(role);

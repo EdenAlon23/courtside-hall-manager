@@ -60,22 +60,29 @@ internal static class ApiServiceCollectionExtensions
             .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
             .AllowCredentials()));
 
-        // Baseline per-IP limit; stricter named policies (auth, AI) are added with those features.
+        // Two keys per request (see ClientAddress): the visitor, and the connection that really reached the edge.
+        // A visitor gets the per-client limits; a spoofed X-Forwarded-For only changes the client key, so the
+        // per-edge caps (shared by everyone behind one Vercel egress IP, hence higher) still stop a flood.
         var globalPermitPerMinute = configuration.GetValue("RateLimiting:GlobalPermitPerMinute", 100);
         var authPermitPerMinute = configuration.GetValue("RateLimiting:AuthPermitPerMinute", 10);
+        var edgePermitPerMinute = configuration.GetValue("RateLimiting:EdgePermitPerMinute", 1000);
+        var edgeAuthPermitPerMinute = configuration.GetValue("RateLimiting:EdgeAuthPermitPerMinute", 100);
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions { PermitLimit = globalPermitPerMinute, Window = TimeSpan.FromMinutes(1) }));
+            options.GlobalLimiter = PartitionedRateLimiter.CreateChained(
+                PartitionedRateLimiter.Create<HttpContext, string>(context =>
+                    PerMinute("client:" + ClientAddress.Of(context).Client, globalPermitPerMinute)),
+                PartitionedRateLimiter.Create<HttpContext, string>(context =>
+                    PerMinute("edge:" + ClientAddress.Of(context).Edge, edgePermitPerMinute)),
+                PartitionedRateLimiter.Create<HttpContext, string>(context =>
+                    context.Request.Path.StartsWithSegments("/api/v1/auth")
+                        ? PerMinute("edge-auth:" + ClientAddress.Of(context).Edge, edgeAuthPermitPerMinute)
+                        : RateLimitPartition.GetNoLimiter("not-auth")));
 
-            // Login/register/refresh: tight per-IP window to slow down credential stuffing.
+            // Login/register/refresh: tight per-visitor window to slow down credential stuffing.
             options.AddPolicy(AuthRateLimitPolicy, context =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions { PermitLimit = authPermitPerMinute, Window = TimeSpan.FromMinutes(1) }));
+                PerMinute("auth:" + ClientAddress.Of(context).Client, authPermitPerMinute));
         });
 
         // Render terminates TLS at its proxy; trust X-Forwarded-* so HTTPS redirection and client IPs are correct.
@@ -94,4 +101,11 @@ internal static class ApiServiceCollectionExtensions
 
         return services;
     }
+
+    private static RateLimitPartition<string> PerMinute(string key, int permits) =>
+        RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = permits,
+            Window = TimeSpan.FromMinutes(1),
+        });
 }

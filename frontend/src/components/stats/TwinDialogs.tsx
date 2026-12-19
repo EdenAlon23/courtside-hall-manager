@@ -43,12 +43,12 @@ export function PlayerTwinDialog({ player, onClose }: { player: PlayerTwin; onCl
             <StatTiles averages={best.stats} tone="cyan" />
           </div>
           <div className="space-y-2">
-            <h3 className="font-mono text-xs font-semibold ltr:tracking-widest text-slate-500 ltr:uppercase">{t('השוואה ל-36 דקות')}</h3>
+            <h3 className="ltr:font-mono text-xs font-semibold ltr:tracking-widest text-slate-500 ltr:uppercase">{t('השוואה ל-36 דקות')}</h3>
             <ComparisonBars rows={playerComparison(player.averages, best.stats)} oursLabel={player.fullName} theirsLabel={best.name} />
           </div>
           {player.matches.length > 1 ? (
             <div className="space-y-2">
-              <h3 className="font-mono text-xs font-semibold ltr:tracking-widest text-slate-500 ltr:uppercase">{t('דומים נוספים')}</h3>
+              <h3 className="ltr:font-mono text-xs font-semibold ltr:tracking-widest text-slate-500 ltr:uppercase">{t('דומים נוספים')}</h3>
               <ul className="grid gap-2 sm:grid-cols-2">
                 {player.matches.slice(1).map((m) => (
                   <li key={m.nbaId} className="flex items-center gap-3 rounded-xl bg-slate-50 p-2 ring-1 ring-slate-200">
@@ -111,7 +111,7 @@ export function TeamTwinDialog({ team, onClose }: { team: TeamTwin; onClose: () 
             </div>
           </div>
           <div className="space-y-2">
-            <h3 className="font-mono text-xs font-semibold ltr:tracking-widest text-slate-500 ltr:uppercase">{t('ממוצע למשחק')}</h3>
+            <h3 className="ltr:font-mono text-xs font-semibold ltr:tracking-widest text-slate-500 ltr:uppercase">{t('ממוצע למשחק')}</h3>
             <ComparisonBars rows={teamComparison(team.averages, best.stats)} oursLabel={team.name} theirsLabel={best.name} />
           </div>
           {team.matches.length > 1 ? (

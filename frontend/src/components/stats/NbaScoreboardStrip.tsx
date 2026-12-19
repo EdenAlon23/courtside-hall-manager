@@ -15,7 +15,7 @@ export function NbaScoreboardStrip() {
   const live = games.filter((g) => g.state === 'in').length
   return (
     <section aria-label={t('משחקי ה-NBA היום')} className="space-y-2">
-      <h2 className="flex items-center gap-2 font-mono text-xs font-semibold ltr:tracking-widest text-slate-500 ltr:uppercase">
+      <h2 className="flex items-center gap-2 ltr:font-mono text-xs font-semibold ltr:tracking-widest text-slate-500 ltr:uppercase">
         {live > 0 ? <span className="live-dot size-2 rounded-full bg-red-500" aria-hidden="true" /> : null}
         {live > 0 ? t('NBA בלייב · {count} משחקים עכשיו', { count: live }) : t('NBA היום')}
       </h2>
@@ -37,7 +37,7 @@ function GameChip({ game }: { game: NbaGame }) {
     >
       <p
         dir="ltr"
-        className={`mb-1.5 text-center font-mono text-[10px] font-semibold ltr:tracking-wider ltr:uppercase ${isLive ? 'text-red-400' : 'text-slate-500'}`}
+        className={`mb-1.5 text-center ltr:font-mono text-[10px] font-semibold ltr:tracking-wider ltr:uppercase ${isLive ? 'text-red-400' : 'text-slate-500'}`}
       >
         {status}
       </p>

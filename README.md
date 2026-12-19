@@ -69,6 +69,7 @@ Built by **Eden Alon** · [eden-alon.com](https://eden-alon.com/) ([עברית](
 | CodeQL (C#, TypeScript, Actions) | Every push/PR + weekly |
 | Trivy | API container image on every backend change + weekly; fails on Critical, all findings go to the Security tab |
 | OWASP ZAP baseline | Passive DAST of the live demo, weekly + on demand; findings are filed as a GitHub issue |
+| QA edge-case audit | Weekly run of [tools/qa](tools/qa) (~120 API probes + a 312-page UI sweep) on a local stack; reports in [docs/qa](docs/qa), each fixed finding gets an xUnit gate |
 | Dependabot, dependency review, secret scanning | Weekly updates, PRs blocked on High-severity dependencies |
 
 Security design (JWT with rotating HttpOnly `SameSite=Strict` refresh cookie, Argon2id, strict CSP and headers, rate limiting, server-side validation, IDOR checks returning 404, Postgres exclusion constraint against double booking) is described in [spec §5](docs/system-spec/03-design-level-spec.md). Report vulnerabilities via [SECURITY.md](SECURITY.md).
@@ -135,7 +136,7 @@ The free API host sleeps when idle, so the first request can take up to a minute
 | Coach | `coach@courtside.demo` | `Demo!Coach2026` |
 | Player | `player@courtside.demo` | `Demo!Player2026` |
 
-The login page also has one-click demo buttons. These accounts are public on purpose and hold fictional data only.
+The login page also has one-click demo buttons. These accounts are public on purpose and hold fictional data only. Because anyone can use them, the demo admin can view but not change users, courts or hall settings, the demo logins can't be locked out, deactivated or demoted, and their profiles are read-only (see the [QA audit](docs/qa/2026-12-19-edge-case-audit.md)).
 
 ## License
 

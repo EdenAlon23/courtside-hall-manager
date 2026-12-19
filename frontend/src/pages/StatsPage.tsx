@@ -38,7 +38,7 @@ export function StatsPage() {
     <div className="space-y-6">
       <header className="relative overflow-hidden rounded-3xl p-5 ring-1 ring-cyan-400/20 stats-hero">
         <div className="relative z-10 space-y-2 pe-20">
-          <p className="font-mono text-xs font-semibold tracking-[0.25em] text-cyan-300 ltr:uppercase">{t('הטבלה · מול ה-NBA')}</p>
+          <p className="ltr:font-mono text-xs font-semibold ltr:tracking-[0.25em] text-cyan-300 ltr:uppercase">{t('הטבלה · מול ה-NBA')}</p>
           <h1 className="font-display text-3xl font-black">{t('למי אתם הכי דומים ב-NBA?')}</h1>
           <p className="max-w-prose text-sm text-slate-600">
             {t('הסטטיסטיקה מהמשחקים שלכם מושווית לנתוני העונה של כל שחקני ה-NBA. לחצו על שחקן כדי לראות את ההשוואה המלאה.')}
@@ -92,7 +92,7 @@ export function StatsPage() {
                 type="button"
                 aria-pressed={sort === s.key}
                 onClick={() => setSort(s.key)}
-                className="min-h-9 rounded-full px-3 font-mono text-xs font-semibold text-slate-600 ring-1 ring-slate-200 transition aria-pressed:bg-brand-500/15 aria-pressed:text-brand-300 aria-pressed:ring-brand-500/50"
+                className="min-h-9 rounded-full px-3 ltr:font-mono text-xs font-semibold text-slate-600 ring-1 ring-slate-200 transition aria-pressed:bg-brand-500/15 aria-pressed:text-brand-300 aria-pressed:ring-brand-500/50"
               >
                 {s.label}
               </button>
@@ -214,7 +214,7 @@ function TeamCard({ team, index, onOpen }: { team: TeamTwin; index: number; onOp
         <div className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
           <NbaLogo abbreviation={best.abbreviation} className="size-12 transition group-hover:scale-110 group-hover:rotate-6" />
           <span className="min-w-0 flex-1">
-            <span className="block font-mono text-[10px] ltr:tracking-widest text-cyan-300 ltr:uppercase">{t('התאומה ב-NBA')}</span>
+            <span className="block ltr:font-mono text-[10px] ltr:tracking-widest text-cyan-300 ltr:uppercase">{t('התאומה ב-NBA')}</span>
             <span dir="ltr" className="block truncate font-bold">
               {best.name}
             </span>

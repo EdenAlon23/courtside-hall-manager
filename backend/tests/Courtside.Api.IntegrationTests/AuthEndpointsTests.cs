@@ -82,7 +82,8 @@ public sealed class AuthEndpointsTests(CourtsideApiFactory factory)
         var secondCookie = CookieValue(GetRefreshCookie(refresh1)!);
         Assert.NotEqual(firstCookie, secondCookie);
 
-        // Replaying the first (already rotated) token is treated as theft...
+        // Replaying the first (already rotated) token, after the short grace for racing tabs, is treated as theft...
+        await Task.Delay(TimeSpan.FromSeconds(2.5));
         var replay = await SendRefreshAsync(client, firstCookie);
         Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
 

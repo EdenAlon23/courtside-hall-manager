@@ -16,7 +16,7 @@ export function StatTiles({ averages, tone = 'brand' }: { averages: StatAverages
               : 'bg-slate-50 ring-slate-200'
           }`}
         >
-          <dt className="font-mono text-[10px] font-semibold ltr:tracking-wider text-slate-500 ltr:uppercase">{tile.label}</dt>
+          <dt className="ltr:font-mono text-[10px] font-semibold ltr:tracking-wider text-slate-500 ltr:uppercase">{tile.label}</dt>
           <dd
             className={`font-display text-lg font-black tabular-nums ${i === 0 ? (tone === 'brand' ? 'text-brand-300' : 'text-cyan-300') : ''}`}
           >

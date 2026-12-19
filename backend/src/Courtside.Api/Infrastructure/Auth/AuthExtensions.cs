@@ -41,6 +41,9 @@ internal static class AuthExtensions
                     NameClaimType = JwtRegisteredClaimNames.Name,
                     RoleClaimType = ClaimTypes.Role,
                 };
+                // Access tokens live 15 minutes. Without this check a deactivated or demoted user would keep their
+                // old rights until expiry. One indexed primary-key lookup per authenticated request (~2 ms).
+                options.Events = new JwtBearerEvents { OnTokenValidated = RejectStaleAccountAsync };
             });
 
         services.AddAuthorizationBuilder()
@@ -48,6 +51,23 @@ internal static class AuthExtensions
             .AddPolicy(Policies.CoachOrAdmin, p => p.RequireRole(nameof(Core.Enums.UserRole.Admin), nameof(Core.Enums.UserRole.Coach)));
 
         return services;
+    }
+
+    private static async Task RejectStaleAccountAsync(TokenValidatedContext context)
+    {
+        var principal = context.Principal;
+        if (principal is null || !Guid.TryParse(principal.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId))
+        {
+            context.Fail("Invalid subject.");
+            return;
+        }
+
+        var users = context.HttpContext.RequestServices.GetRequiredService<Core.Abstractions.Repositories.IUserRepository>();
+        var state = await users.GetAuthStateAsync(userId, context.HttpContext.RequestAborted);
+        if (state is not { IsActive: true } current || current.Role.ToString() != principal.FindFirstValue(ClaimTypes.Role))
+        {
+            context.Fail("Account deactivated or role changed.");
+        }
     }
 
     public static Guid GetUserId(this ClaimsPrincipal principal) =>

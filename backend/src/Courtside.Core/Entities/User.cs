@@ -27,6 +27,12 @@ public sealed class User
 
     public ICollection<RefreshToken> RefreshTokens { get; } = [];
 
+    /// <summary>The seeded demo logins are shared by every visitor of the live site, so they stay exactly as seeded.</summary>
+    public const string SharedDemoDomain = "@courtside.demo";
+
+    /// <summary>True for the public demo accounts (not mapped to a column).</summary>
+    public bool IsSharedDemo => Email.EndsWith(SharedDemoDomain, StringComparison.Ordinal);
+
     public bool IsLockedOut(DateTimeOffset now) => LockoutEndUtc is { } end && end > now;
 
     public void RegisterFailedLogin(DateTimeOffset now)
