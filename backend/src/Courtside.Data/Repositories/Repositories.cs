@@ -16,6 +16,15 @@ internal sealed class UserRepository(CourtsideDbContext db) : IUserRepository
     public Task<User?> GetByIdAsync(Guid id, CancellationToken ct) =>
         db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
 
+    public async Task<(bool IsActive, Core.Enums.UserRole Role)?> GetAuthStateAsync(Guid id, CancellationToken ct)
+    {
+        var state = await db.Users.AsNoTracking()
+            .Where(u => u.Id == id)
+            .Select(u => new { u.IsActive, u.Role })
+            .FirstOrDefaultAsync(ct);
+        return state is null ? null : (state.IsActive, state.Role);
+    }
+
     public Task<User?> GetByEmailAsync(string normalizedEmail, CancellationToken ct) =>
         db.Users.FirstOrDefaultAsync(u => u.Email == normalizedEmail, ct);
 
@@ -58,6 +67,11 @@ internal sealed class RefreshTokenRepository(CourtsideDbContext db) : IRefreshTo
         db.RefreshTokens
             .Where(t => t.UserId == userId && t.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
+
+    public async Task<bool> TryRevokeAsync(Guid tokenId, DateTimeOffset now, CancellationToken ct) =>
+        await db.RefreshTokens
+            .Where(t => t.Id == tokenId && t.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct) == 1;
 
     public void Add(RefreshToken token) => db.RefreshTokens.Add(token);
 }
@@ -177,6 +191,10 @@ internal sealed class BookingRepository(CourtsideDbContext db) : IBookingReposit
 
     public Task<bool> AnyForCourtAsync(Guid courtId, CancellationToken ct) =>
         db.Bookings.AnyAsync(b => b.CourtId == courtId, ct);
+
+    public Task<bool> AnyUpcomingHalfBookingsAsync(Guid courtId, DateTimeOffset nowUtc, CancellationToken ct) =>
+        db.Bookings.AnyAsync(b => b.CourtId == courtId && b.Area != Core.Enums.CourtArea.Full
+            && b.Status != Core.Enums.BookingStatus.Cancelled && b.EndUtc > nowUtc, ct);
 
     public void Add(Booking booking) => db.Bookings.Add(booking);
 

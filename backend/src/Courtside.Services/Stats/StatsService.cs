@@ -218,6 +218,10 @@ internal sealed class RecordGameRequestValidator : AbstractValidator<RecordGameR
         RuleFor(r => r.Lines).Must(l => l.Select(x => x.PlayerId).Distinct().Count() == l.Count)
             .WithMessage(_ => ServerText.Localize("Each player can appear once per game."));
         RuleForEach(r => r.Lines).SetValidator(new StatLineValidator());
+        RuleFor(r => r.Lines)
+            .Must((r, lines) => r.TeamScore is not { } score || lines.Sum(l => (int)l.Points) <= score)
+            .WithName("teamScore")
+            .WithMessage(_ => ServerText.Localize(ServerText.PointsExceedScore));
     }
 }
 

@@ -12,6 +12,9 @@ public static class BookingRules
 {
     public const int MaxBookingMinutes = 8 * 60;
 
+    /// <summary>How far ahead a booking may start. Keeps typos like 2099 out of the calendar and the reports.</summary>
+    public static readonly TimeSpan MaxBookingHorizon = TimeSpan.FromDays(366);
+
     /// <summary>Converts a hall-local wall-clock time to UTC. Returns null for a time that does not exist (spring-forward gap).</summary>
     public static DateTimeOffset? TryToUtc(DateTime local, TimeZoneInfo hallTimeZone)
     {
@@ -72,6 +75,10 @@ public static class BookingRules
         else if (checkPast && startUtc <= nowUtc)
         {
             errors["startLocal"] = ["Bookings cannot start in the past."];
+        }
+        else if (checkPast && startUtc > nowUtc.Add(MaxBookingHorizon))
+        {
+            errors["startLocal"] = [Validation.ServerText.Localize(Validation.ServerText.BookingTooFarAhead)];
         }
 
         return errors;

@@ -25,6 +25,8 @@ internal sealed partial class GlobalExceptionHandler(
             AccountLockedException => (StatusCodes.Status423Locked, exception.Message),
             AiQuotaExceededException => (StatusCodes.Status429TooManyRequests, exception.Message),
             AiUnavailableException => (StatusCodes.Status503ServiceUnavailable, exception.Message),
+            // Kestrel's own request errors (body over the 30 MB limit -> 413, malformed request -> 400) keep their status.
+            BadHttpRequestException badRequest => (badRequest.StatusCode, "The request could not be processed."),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred."),
         };
 

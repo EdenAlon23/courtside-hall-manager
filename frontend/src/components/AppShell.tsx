@@ -34,13 +34,13 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/admin/settings', label: t('הגדרות'), icon: '⚙️', roles: ['Admin'] },
 ]
 
-/** Mobile-first layout: bottom navigation on phones, inline nav in the header from sm and up. */
+/** Mobile-first layout: bottom navigation on phones, inline nav in the header from lg (1024px) up: the admin has 8 links, which overflow a tablet. */
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth()
   const items = NAV_ITEMS.filter((item) => (!item.guestOnly || !user) && (!item.roles || (user && item.roles.includes(user.role))))
 
   return (
-    <div className="relative isolate flex min-h-dvh flex-col pb-16 sm:pb-0">
+    <div className="relative isolate flex min-h-dvh flex-col pb-16 lg:pb-0">
       <CourtBackdrop />
       <header className="sticky top-0 z-20 border-b border-snow/5 bg-night/75 text-snow backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
@@ -50,7 +50,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               Court<span className="text-brand-500">side</span>
             </span>
           </Link>
-          <nav aria-label={t('ניווט ראשי')} className="ms-6 hidden gap-1 sm:flex">
+          <nav aria-label={t('ניווט ראשי')} className="ms-6 hidden gap-1 lg:flex">
             {items.map((item) => (
               <NavLink
                 key={item.to}
@@ -73,12 +73,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                   aria-label={t('הפרופיל שלי: {name}', { name: user.fullName })}
                   className="rounded-lg px-2 py-1.5 hover:bg-snow/10 hover:text-snow"
                 >
-                  <span className="hidden sm:inline">
+                  <span className="hidden lg:inline">
                     {user.fullName} · <span className="text-brand-300">{ROLE_LABELS[user.role]}</span>
                   </span>
-                  <span className="sm:hidden">{t('פרופיל')}</span>
+                  <span className="lg:hidden">{t('פרופיל')}</span>
                 </Link>
-                <button type="button" onClick={() => void logout()} className="rounded-lg px-3 py-1.5 hover:bg-snow/10">
+                <button type="button" onClick={() => void logout()} className="whitespace-nowrap rounded-lg px-3 py-1.5 hover:bg-snow/10">
                   {t('יציאה')}
                 </button>
               </>
@@ -94,7 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <ServerWakeBanner />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:py-8">{children}</main>
 
-      <footer className="hidden px-4 py-6 text-center text-xs text-slate-500 sm:block">
+      <footer className="hidden px-4 py-6 text-center text-xs text-slate-500 lg:block">
         {t('פרויקט גמר · קורס LLM')} ·{' '}
         <a className="underline hover:text-brand-600" href="https://github.com/EdenAlon23/courtside-hall-manager">
           {t('קוד מקור ב-GitHub')}
@@ -107,7 +107,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <nav
         aria-label={t('ניווט תחתון')}
-        className="fixed inset-x-0 bottom-0 z-20 flex border-t border-snow/5 bg-night/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 flex border-t border-snow/5 bg-night/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
       >
         {items
           .filter((item) => !user || !item.desktopOnlyWhenLoggedIn)

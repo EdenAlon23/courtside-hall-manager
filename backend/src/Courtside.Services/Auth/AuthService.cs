@@ -27,6 +27,9 @@ internal sealed class AuthService(
 {
     public static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(7);
 
+    /// <summary>How long a just-rotated refresh token is still honored for a racing sibling request.</summary>
+    public static readonly TimeSpan ConcurrentRefreshGrace = TimeSpan.FromSeconds(2);
+
     // A real hash of a random value: verifying against it when the e-mail is unknown keeps response time
     // the same as for a wrong password, so attackers cannot discover which e-mails are registered.
     private static readonly Lazy<string> DummyHash = new(() => new Security.Argon2PasswordHasher().Hash(Guid.NewGuid().ToString()));
@@ -81,8 +84,13 @@ internal sealed class AuthService(
 
         if (!passwordHasher.Verify(request.Password, user.PasswordHash) || !user.IsActive)
         {
-            user.RegisterFailedLogin(now);
-            await unitOfWork.SaveChangesAsync(ct);
+            // The public demo logins are never locked: anyone could otherwise lock them for everyone with five
+            // wrong passwords (for example during a presentation). The per-IP auth rate limit still applies.
+            if (!user.IsSharedDemo)
+            {
+                user.RegisterFailedLogin(now);
+                await unitOfWork.SaveChangesAsync(ct);
+            }
             throw new AuthenticationFailedException();
         }
 
@@ -98,21 +106,33 @@ internal sealed class AuthService(
         var stored = await refreshTokens.GetByHashAsync(refreshTokenFactory.Hash(rawRefreshToken), ct)
             ?? throw new AuthenticationFailedException("Session expired.");
 
-        if (stored.RevokedAt is not null)
-        {
-            // Reuse of an already-rotated token means it was likely stolen: kill every session of this user.
-            await refreshTokens.RevokeAllForUserAsync(stored.UserId, now, ct);
-            await unitOfWork.SaveChangesAsync(ct);
-            throw new AuthenticationFailedException("Session expired.");
-        }
-
         var user = stored.User;
-        if (!stored.IsActive(now) || user is null || !user.IsActive)
+        if (stored.RevokedAt is null && (!stored.IsActive(now) || user is null || !user.IsActive))
         {
             throw new AuthenticationFailedException("Session expired.");
         }
 
-        var result = IssueTokens(user, ipAddress, now, out var replacement);
+        // Atomic claim: of two requests racing with the same token (two tabs reloading at once), exactly one wins.
+        var wonRotation = stored.RevokedAt is null && await refreshTokens.TryRevokeAsync(stored.Id, now, ct);
+        if (!wonRotation)
+        {
+            var revokedAt = stored.RevokedAt ?? now;
+            var rotatedNotRevoked = stored.RevokedAt is null || stored.ReplacedByTokenId is not null; // not logout / sign-out-everywhere
+            if (rotatedNotRevoked && now - revokedAt <= ConcurrentRefreshGrace && user is { IsActive: true } && stored.ExpiresAt > now)
+            {
+                // A sibling request rotated this token a moment ago (same browser, parallel tabs). Give this one its
+                // own session instead of signing the user out; the browser keeps whichever cookie arrives last.
+                var sibling = IssueTokens(user, ipAddress, now);
+                await unitOfWork.SaveChangesAsync(ct);
+                return sibling;
+            }
+
+            // Reuse of a token rotated long ago means it was likely stolen: kill every session of this user.
+            await refreshTokens.RevokeAllForUserAsync(stored.UserId, now, ct);
+            throw new AuthenticationFailedException("Session expired.");
+        }
+
+        var result = IssueTokens(user!, ipAddress, now, out var replacement);
         stored.RevokedAt = now;
         stored.ReplacedByTokenId = replacement.Id;
         await unitOfWork.SaveChangesAsync(ct);
@@ -187,13 +207,11 @@ internal sealed class AuthService(
     }
 
     /// <summary>The demo logins are shared by everyone who tries the live site, so they stay as seeded.</summary>
-    internal static bool IsSharedDemoAccount(string email) => email.EndsWith("@courtside.demo", StringComparison.Ordinal);
-
     private static void EnsureNotSharedDemo(User user)
     {
-        if (IsSharedDemoAccount(user.Email))
+        if (user.IsSharedDemo)
         {
-            throw new ForbiddenException("Demo accounts are shared and cannot be changed.");
+            throw new ForbiddenException(ServerText.Localize(ServerText.DemoReadOnly));
         }
     }
 

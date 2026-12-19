@@ -83,6 +83,9 @@ internal sealed class MessageRepository(CourtsideDbContext db) : IMessageReposit
         return await query.OrderByDescending(m => m.CreatedAt).Take(take).ToListAsync(ct);
     }
 
+    public Task<bool> RecentDuplicateExistsAsync(Guid senderUserId, Guid? teamId, string body, DateTimeOffset sinceUtc, CancellationToken ct) =>
+        db.Messages.AnyAsync(m => m.SenderUserId == senderUserId && m.TeamId == teamId && m.Body == body && m.CreatedAt >= sinceUtc, ct);
+
     public async Task<IReadOnlyList<MessageRecipient>> GetInboxAsync(Guid playerId, int take, CancellationToken ct) =>
         await db.MessageRecipients.AsNoTracking()
             .Include(r => r.Message!).ThenInclude(m => m.Sender)

@@ -44,6 +44,8 @@ public sealed class CourtsideApiFactory : WebApplicationFactory<Program>, IAsync
         // Every test client shares one IP; the production limit (10/min) is covered by its own config default.
         builder.UseSetting("RateLimiting:AuthPermitPerMinute", "1000");
         builder.UseSetting("RateLimiting:GlobalPermitPerMinute", "100000");
+        builder.UseSetting("RateLimiting:EdgePermitPerMinute", "100000");
+        builder.UseSetting("RateLimiting:EdgeAuthPermitPerMinute", "100000");
         // Tests run the outbox deterministically through IOutboxProcessor instead of a timer.
         builder.UseSetting("Messaging:OutboxWorkerEnabled", "false");
         // A fixed NBA league instead of ESPN, so the twins tests are deterministic and offline.
@@ -51,6 +53,48 @@ public sealed class CourtsideApiFactory : WebApplicationFactory<Program>, IAsync
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
+
+    public const string HallAdminEmail = "hall-admin@courtside.test";
+    public const string HallAdminPassword = "Hall!Admin2026x";
+    private readonly SemaphoreSlim _adminGate = new(1, 1);
+    private bool _adminCreated;
+
+    /// <summary>A real admin account (not a shared demo login), inserted straight into the database once per factory.</summary>
+    public async Task<(string Email, string Password)> EnsureHallAdminAsync()
+    {
+        await _adminGate.WaitAsync();
+        try
+        {
+            if (!_adminCreated)
+            {
+                await using var scope = Services.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<CourtsideDbContext>();
+                if (!await db.Users.AnyAsync(u => u.Email == HallAdminEmail))
+                {
+                    var hasher = scope.ServiceProvider.GetRequiredService<Core.Abstractions.Security.IPasswordHasher>();
+                    var now = DateTimeOffset.UtcNow;
+                    db.Users.Add(new Core.Entities.User
+                    {
+                        Id = Guid.CreateVersion7(),
+                        FullName = "Hall Admin",
+                        Email = HallAdminEmail,
+                        PasswordHash = hasher.Hash(HallAdminPassword),
+                        Role = Core.Enums.UserRole.Admin,
+                        CreatedAt = now,
+                        UpdatedAt = now,
+                    });
+                    await db.SaveChangesAsync();
+                }
+                _adminCreated = true;
+            }
+        }
+        finally
+        {
+            _adminGate.Release();
+        }
+
+        return (HallAdminEmail, HallAdminPassword);
+    }
 
     async Task IAsyncLifetime.DisposeAsync()
     {

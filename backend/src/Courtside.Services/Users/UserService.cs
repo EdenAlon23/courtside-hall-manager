@@ -40,6 +40,7 @@ internal sealed class UserService(IUserRepository users, IRefreshTokenRepository
         }
 
         var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException(nameof(User), userId);
+        EnsureNotSharedDemo(user);
         user.Role = role;
         user.UpdatedAt = clock.UtcNow;
         // Existing access tokens carry the old role for up to 15 minutes; force re-login so the change applies now.
@@ -56,6 +57,7 @@ internal sealed class UserService(IUserRepository users, IRefreshTokenRepository
         }
 
         var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException(nameof(User), userId);
+        EnsureNotSharedDemo(user);
         user.IsActive = isActive;
         user.UpdatedAt = clock.UtcNow;
         if (!isActive)
@@ -64,5 +66,14 @@ internal sealed class UserService(IUserRepository users, IRefreshTokenRepository
         }
         await unitOfWork.SaveChangesAsync(ct);
         return user.ToDto();
+    }
+
+    /// <summary>The demo logins must keep working for every visitor, so nobody can demote or deactivate them.</summary>
+    private static void EnsureNotSharedDemo(User user)
+    {
+        if (user.IsSharedDemo)
+        {
+            throw new ForbiddenException(Validation.ServerText.Localize(Validation.ServerText.DemoReadOnly));
+        }
     }
 }

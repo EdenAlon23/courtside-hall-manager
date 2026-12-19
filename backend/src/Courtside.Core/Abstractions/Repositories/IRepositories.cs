@@ -13,6 +13,9 @@ public interface IUserRepository
     /// <summary>Active users who can coach a team (Coach or Admin).</summary>
     Task<IReadOnlyList<User>> ListStaffAsync(CancellationToken ct);
 
+    /// <summary>Read-only role and active flag, checked on every authenticated request (null when the user is gone).</summary>
+    Task<(bool IsActive, Enums.UserRole Role)?> GetAuthStateAsync(Guid id, CancellationToken ct);
+
     void Add(User user);
 }
 
@@ -20,6 +23,12 @@ public interface IRefreshTokenRepository
 {
     Task<RefreshToken?> GetByHashAsync(string tokenHash, CancellationToken ct);
     Task RevokeAllForUserAsync(Guid userId, DateTimeOffset now, CancellationToken ct);
+
+    /// <summary>
+    /// Atomically marks the token revoked, but only if no other request did it first
+    /// (UPDATE ... WHERE RevokedAt IS NULL). Returns false when it lost the race.
+    /// </summary>
+    Task<bool> TryRevokeAsync(Guid tokenId, DateTimeOffset now, CancellationToken ct);
     void Add(RefreshToken token);
 }
 
@@ -58,6 +67,9 @@ public interface IBookingRepository
     Task<IReadOnlyList<Booking>> ListWithOutstandingBalanceAsync(CancellationToken ct);
 
     Task<bool> AnyForCourtAsync(Guid courtId, CancellationToken ct);
+
+    /// <summary>Active half-court bookings on the court that have not ended yet.</summary>
+    Task<bool> AnyUpcomingHalfBookingsAsync(Guid courtId, DateTimeOffset nowUtc, CancellationToken ct);
 
     void Add(Booking booking);
     void AddSeries(RecurringSeries series);
@@ -115,6 +127,9 @@ public interface IMessageRepository
     Task<IReadOnlyList<Message>> ListAsync(Guid? teamId, Guid? visibleToCoachId, int take, CancellationToken ct);
 
     /// <summary>Delivered in-app rows for the given player records (the logged-in player's inbox).</summary>
+    /// <summary>True when the sender already sent this exact body since <paramref name="sinceUtc"/> (double-submit guard).</summary>
+    Task<bool> RecentDuplicateExistsAsync(Guid senderUserId, Guid? teamId, string body, DateTimeOffset sinceUtc, CancellationToken ct);
+
     Task<IReadOnlyList<MessageRecipient>> GetInboxAsync(Guid playerId, int take, CancellationToken ct);
 
     Task<MessageRecipient?> GetRecipientAsync(Guid recipientId, CancellationToken ct);

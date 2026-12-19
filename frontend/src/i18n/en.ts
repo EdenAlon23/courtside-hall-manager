@@ -587,4 +587,5 @@ export const en: Record<string, string> = {
   "נלקחים בחשבון גם אחוזי הקליעה וחלק השלשות מהזריקות. 100% = פרופיל זהה.": "Shooting percentages and the share of shots that are threes count too. 100% = an identical profile.",
   "קבוצות מושוות לפי יחסים ולא לפי כמויות, למשל אסיסטים לנקודה וחלק השלשות מהזריקות,": "Teams are compared on ratios rather than totals, such as assists per point and the share of shots that are threes,",
   "כי משחק נוער קצר יותר ממשחק NBA.": "because a youth game is shorter than an NBA game.",
+  "בחשבון הדמו אפשר לצפות בהגדרות האולם והמגרשים, אבל לא לשנות אותן, כי החשבון משותף לכל המבקרים.": "The demo account can view the hall settings and courts but not change them, because every visitor shares it.",
 }

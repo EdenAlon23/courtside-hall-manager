@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Button } from '../components/Button'
 import { CourtFormDialog } from '../components/CourtFormDialog'
+import { DemoReadOnlyNote } from '../components/DemoReadOnlyNote'
 import { useAuth } from '../hooks/useAuth'
+import { isSharedDemoAccount } from '../models/auth'
 import { useCourts, useDeleteCourt, useSaveCourt } from '../hooks/useCourts'
 import type { Court } from '../models/court'
 import { formatShekels } from '../utils/currency'
@@ -10,6 +12,8 @@ import { t } from '../i18n'
 export function CourtsPage() {
   const { user } = useAuth()
   const isAdmin = user?.role === 'Admin'
+  // The shared demo admin may look but not change (the server refuses it too).
+  const canEdit = isAdmin && !(user && isSharedDemoAccount(user))
   const { data: courts, isPending, isError } = useCourts(isAdmin)
   const saveCourt = useSaveCourt()
   const deleteCourt = useDeleteCourt()
@@ -19,8 +23,9 @@ export function CourtsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-extrabold">{t('מגרשים')}</h1>
-        {isAdmin ? <Button onClick={() => setEditing('new')}>{t('+ מגרש חדש')}</Button> : null}
+        {canEdit ? <Button onClick={() => setEditing('new')}>{t('+ מגרש חדש')}</Button> : null}
       </div>
+      {isAdmin && !canEdit ? <DemoReadOnlyNote /> : null}
 
       {isPending ? (
         <ul className="grid gap-4 sm:grid-cols-2" aria-hidden="true">
@@ -47,7 +52,7 @@ export function CourtsPage() {
                 <span className="font-semibold">{formatShekels(court.hourlyRate)}</span> {t('לשעה')}
                 {court.peakHourlyRate ? <span className="text-slate-500"> · {t('שעות שיא')} {formatShekels(court.peakHourlyRate)}</span> : null}
               </p>
-              {isAdmin ? (
+              {canEdit ? (
                 <div className="flex gap-2 pt-1">
                   <Button variant="secondary" className="text-sm" onClick={() => setEditing(court)}>
                     {t('עריכה')}

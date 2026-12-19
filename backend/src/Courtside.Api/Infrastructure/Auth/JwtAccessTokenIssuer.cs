@@ -21,6 +21,18 @@ internal sealed class JwtAccessTokenIssuer(IOptions<JwtOptions> options, IClock 
         var now = clock.UtcNow;
         var expires = now.AddMinutes(jwt.AccessTokenMinutes);
 
+        var claims = new List<Claim>
+        {
+            new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new(ClaimTypes.Role, user.Role.ToString()),
+            new(JwtRegisteredClaimNames.Name, user.FullName),
+        };
+        if (user.IsSharedDemo)
+        {
+            claims.Add(new Claim(DemoClaims.Type, "true"));
+        }
+
         var descriptor = new SecurityTokenDescriptor
         {
             Issuer = jwt.Issuer,
@@ -28,13 +40,7 @@ internal sealed class JwtAccessTokenIssuer(IOptions<JwtOptions> options, IClock 
             IssuedAt = now.UtcDateTime,
             NotBefore = now.UtcDateTime,
             Expires = expires.UtcDateTime,
-            Subject = new ClaimsIdentity(
-            [
-                new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
-                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-                new Claim(ClaimTypes.Role, user.Role.ToString()),
-                new Claim(JwtRegisteredClaimNames.Name, user.FullName),
-            ]),
+            Subject = new ClaimsIdentity(claims),
             SigningCredentials = new SigningCredentials(
                 new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey)), SecurityAlgorithms.HmacSha256),
         };

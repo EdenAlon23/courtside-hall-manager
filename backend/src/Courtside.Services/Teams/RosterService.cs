@@ -203,6 +203,7 @@ internal sealed class AddPlayerToTeamRequestValidator : AbstractValidator<AddPla
             RuleFor(r => r.GuardianPhone)
                 .Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null).WithMessage(_ => ServerText.Localize("Enter a valid Israeli phone number."))
                 .When(r => !string.IsNullOrWhiteSpace(r.GuardianPhone));
+            RuleFor(r => r.BirthDate).Must(BirthDates.IsPlausible).WithMessage(_ => ServerText.Localize(ServerText.BirthDateInFuture));
         });
         RuleFor(r => r.JerseyNumber).InclusiveBetween((short)0, (short)99).When(r => r.JerseyNumber.HasValue);
         RuleFor(r => r.Role).IsInEnum();
@@ -220,5 +221,13 @@ internal sealed class UpdatePlayerRequestValidator : AbstractValidator<UpdatePla
         RuleFor(r => r.GuardianPhone)
             .Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null).WithMessage(_ => ServerText.Localize("Enter a valid Israeli phone number."))
             .When(r => !string.IsNullOrWhiteSpace(r.GuardianPhone));
+        RuleFor(r => r.BirthDate).Must(BirthDates.IsPlausible).WithMessage(_ => ServerText.Localize(ServerText.BirthDateInFuture));
     }
+}
+
+internal static class BirthDates
+{
+    /// <summary>Empty, or a real past date (a day of slack for time zones). Catches typos like 2030.</summary>
+    public static bool IsPlausible(DateOnly? birthDate) =>
+        birthDate is not { } date || (date <= DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1) && date.Year >= 1900);
 }

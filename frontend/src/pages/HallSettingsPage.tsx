@@ -2,9 +2,12 @@ import { useState } from 'react'
 import { useHallSettings, useUpdateHallSettings } from '../hooks/useCourts'
 import { BallLoader } from '../components/BallLoader'
 import { Button } from '../components/Button'
+import { DemoReadOnlyNote } from '../components/DemoReadOnlyNote'
 import { DirectionsLinks } from '../components/ExternalLinks'
 import { HallSettingsFormDialog } from '../components/HallSettingsFormDialog'
 import { SuccessNotice } from '../components/SuccessNotice'
+import { useAuth } from '../hooks/useAuth'
+import { isSharedDemoAccount } from '../models/auth'
 import { timeRange } from '../utils/hallTime'
 import { t } from '../i18n'
 
@@ -12,6 +15,8 @@ const hhmm = (time: string | null) => time?.slice(0, 5) ?? '—'
 
 /** Admin-only (route guard). Shows the hall rules and edits them in a dialog. */
 export function HallSettingsPage() {
+  const { user } = useAuth()
+  const isDemo = user ? isSharedDemoAccount(user) : false
   const { data, isPending, isError } = useHallSettings()
   const update = useUpdateHallSettings()
   const [isEditing, setIsEditing] = useState(false)
@@ -40,16 +45,19 @@ export function HallSettingsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold">{t('הגדרות אולם')}</h1>
-        <Button
-          onClick={() => {
-            update.reset()
-            setSaved(false)
-            setIsEditing(true)
-          }}
-        >
-          {t('עריכה')}
-        </Button>
+        {isDemo ? null : (
+          <Button
+            onClick={() => {
+              update.reset()
+              setSaved(false)
+              setIsEditing(true)
+            }}
+          >
+            {t('עריכה')}
+          </Button>
+        )}
       </div>
+      {isDemo ? <DemoReadOnlyNote /> : null}
       {saved ? <SuccessNotice message={t('ההגדרות נשמרו.')} onClose={() => setSaved(false)} /> : null}
       <dl className="divide-y divide-slate-200 card rounded-2xl ring-1 ring-slate-200">
         {rows.map(([label, value]) => (

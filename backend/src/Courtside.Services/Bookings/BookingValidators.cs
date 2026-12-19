@@ -14,6 +14,7 @@ internal sealed class CreateBookingRequestValidator : AbstractValidator<CreateBo
         RuleFor(r => r.TeamId).NotEqual(Guid.Empty).When(r => r.TeamId.HasValue);
         RuleFor(r => r.DurationMinutes).InclusiveBetween(15, BookingRules.MaxBookingMinutes);
         RuleFor(r => r.Notes).MaximumLength(500);
+        RuleFor(r => r.Area).IsInEnum();
     }
 }
 
@@ -24,6 +25,7 @@ internal sealed class UpdateBookingRequestValidator : AbstractValidator<UpdateBo
         RuleFor(r => r.CourtId).NotEmpty();
         RuleFor(r => r.DurationMinutes).InclusiveBetween(15, BookingRules.MaxBookingMinutes);
         RuleFor(r => r.Notes).MaximumLength(500);
+        RuleFor(r => r.Area).IsInEnum();
     }
 }
 
@@ -41,6 +43,7 @@ internal sealed class CreateSeriesRequestValidator : AbstractValidator<CreateSer
         RuleFor(r => r.CourtId).NotEmpty();
         RuleFor(r => r.TeamId).NotEqual(Guid.Empty).When(r => r.TeamId.HasValue);
         RuleFor(r => r.DayOfWeek).IsInEnum();
+        RuleFor(r => r.Area).IsInEnum();
         RuleFor(r => r.DurationMinutes).InclusiveBetween(15, BookingRules.MaxBookingMinutes);
         RuleFor(r => r.ToDate).GreaterThanOrEqualTo(r => r.FromDate).WithMessage(_ => ServerText.Localize("End date must be on or after the start date."));
         RuleFor(r => r.ToDate)

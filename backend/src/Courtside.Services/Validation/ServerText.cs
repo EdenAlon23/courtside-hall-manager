@@ -9,6 +9,13 @@ namespace Courtside.Services.Validation;
 /// </summary>
 public static class ServerText
 {
+    public const string DemoReadOnly = "Demo accounts are shared and cannot be changed.";
+    public const string BookingTooFarAhead = "Bookings can be made at most a year ahead.";
+    public const string BirthDateInFuture = "Birth date can't be in the future.";
+    public const string PointsExceedScore = "Players' points add up to more than the team score.";
+    public const string DuplicateMessage = "This message was just sent. Wait a few seconds before sending it again.";
+    public const string HalvesInUse = "This court has upcoming half-court bookings. Cancel or move them before turning off half-court booking.";
+
     internal static readonly IReadOnlyDictionary<string, string> Hebrew = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["Choose at least one channel."] = "יש לבחור לפחות ערוץ אחד.",
@@ -33,6 +40,12 @@ public static class ServerText
         ["Made shots can't exceed attempts."] = "מספר הקליעות לא יכול לעלות על מספר הניסיונות.",
         ["Three-pointers are part of the field goals."] = "שלשות נספרות גם בזריקות מהשדה.",
         ["Points don't match the made shots."] = "הנקודות לא תואמות לקליעות.",
+        [DemoReadOnly] = "חשבונות הדמו משותפים לכל המבקרים ולכן אי אפשר לשנות אותם.",
+        [BookingTooFarAhead] = "אפשר להזמין עד שנה מראש.",
+        [BirthDateInFuture] = "תאריך הלידה לא יכול להיות בעתיד.",
+        [PointsExceedScore] = "סכום הנקודות של השחקנים גבוה מהתוצאה של הקבוצה.",
+        [DuplicateMessage] = "ההודעה הזו נשלחה הרגע. יש להמתין כמה שניות לפני שליחה חוזרת.",
+        [HalvesInUse] = "למגרש יש הזמנות עתידיות של חצי מגרש. יש לבטל או להזיז אותן לפני ביטול האפשרות.",
         ["court"] = "מגרש",
         ["date"] = "תאריך",
         ["start time"] = "שעת התחלה",
