@@ -25,10 +25,13 @@ public interface IRefreshTokenRepository
     Task RevokeAllForUserAsync(Guid userId, DateTimeOffset now, CancellationToken ct);
 
     /// <summary>
-    /// Atomically marks the token revoked, but only if no other request did it first
-    /// (UPDATE ... WHERE RevokedAt IS NULL). Returns false when it lost the race.
+    /// Atomically marks the token as rotated into <paramref name="replacementId"/>, but only if no other request
+    /// revoked it first (UPDATE ... WHERE RevokedAt IS NULL). Returns false when it lost the race.
     /// </summary>
-    Task<bool> TryRevokeAsync(Guid tokenId, DateTimeOffset now, CancellationToken ct);
+    Task<bool> TryRotateAsync(Guid tokenId, Guid replacementId, DateTimeOffset now, CancellationToken ct);
+
+    /// <summary>Fresh read (no tracking) of whether a token was rotated (has a replacement) or plainly revoked.</summary>
+    Task<bool> WasRotatedAsync(Guid tokenId, CancellationToken ct);
     void Add(RefreshToken token);
 }
 

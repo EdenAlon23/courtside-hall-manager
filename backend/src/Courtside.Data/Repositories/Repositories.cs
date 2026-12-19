@@ -68,10 +68,15 @@ internal sealed class RefreshTokenRepository(CourtsideDbContext db) : IRefreshTo
             .Where(t => t.UserId == userId && t.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
 
-    public async Task<bool> TryRevokeAsync(Guid tokenId, DateTimeOffset now, CancellationToken ct) =>
+    public async Task<bool> TryRotateAsync(Guid tokenId, Guid replacementId, DateTimeOffset now, CancellationToken ct) =>
         await db.RefreshTokens
             .Where(t => t.Id == tokenId && t.RevokedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct) == 1;
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(t => t.RevokedAt, now)
+                .SetProperty(t => t.ReplacedByTokenId, replacementId), ct) == 1;
+
+    public Task<bool> WasRotatedAsync(Guid tokenId, CancellationToken ct) =>
+        db.RefreshTokens.AsNoTracking().AnyAsync(t => t.Id == tokenId && t.ReplacedByTokenId != null, ct);
 
     public void Add(RefreshToken token) => db.RefreshTokens.Add(token);
 }

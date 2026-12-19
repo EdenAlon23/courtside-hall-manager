@@ -107,36 +107,44 @@ internal sealed class AuthService(
             ?? throw new AuthenticationFailedException("Session expired.");
 
         var user = stored.User;
-        if (stored.RevokedAt is null && (!stored.IsActive(now) || user is null || !user.IsActive))
+        if (user is null || !user.IsActive || stored.ExpiresAt <= now)
         {
             throw new AuthenticationFailedException("Session expired.");
         }
 
-        // Atomic claim: of two requests racing with the same token (two tabs reloading at once), exactly one wins.
-        var wonRotation = stored.RevokedAt is null && await refreshTokens.TryRevokeAsync(stored.Id, now, ct);
-        if (!wonRotation)
+        if (stored.RevokedAt is { } revokedAt)
         {
-            var revokedAt = stored.RevokedAt ?? now;
-            var rotatedNotRevoked = stored.RevokedAt is null || stored.ReplacedByTokenId is not null; // not logout / sign-out-everywhere
-            if (rotatedNotRevoked && now - revokedAt <= ConcurrentRefreshGrace && user is { IsActive: true } && stored.ExpiresAt > now)
+            // Rotated a moment ago by a sibling request (two tabs reloading together): give this one its own session.
+            if (stored.ReplacedByTokenId is not null && now - revokedAt <= ConcurrentRefreshGrace)
             {
-                // A sibling request rotated this token a moment ago (same browser, parallel tabs). Give this one its
-                // own session instead of signing the user out; the browser keeps whichever cookie arrives last.
                 var sibling = IssueTokens(user, ipAddress, now);
                 await unitOfWork.SaveChangesAsync(ct);
                 return sibling;
             }
 
-            // Reuse of a token rotated long ago means it was likely stolen: kill every session of this user.
+            // Reuse of a token rotated long ago, or of a signed-out one, means it was likely stolen: end every session.
             await refreshTokens.RevokeAllForUserAsync(stored.UserId, now, ct);
             throw new AuthenticationFailedException("Session expired.");
         }
 
-        var result = IssueTokens(user!, ipAddress, now, out var replacement);
-        stored.RevokedAt = now;
-        stored.ReplacedByTokenId = replacement.Id;
+        // Insert the new token first, then claim the old one with a conditional UPDATE. Of two racing requests exactly
+        // one claims it; the row lock makes the other re-check RevokedAt and get 0 rows.
+        var result = IssueTokens(user, ipAddress, now, out var replacement);
         await unitOfWork.SaveChangesAsync(ct);
-        return result;
+        if (await refreshTokens.TryRotateAsync(stored.Id, replacement.Id, now, ct))
+        {
+            return result;
+        }
+
+        if (await refreshTokens.WasRotatedAsync(stored.Id, ct))
+        {
+            return result; // lost the race to a sibling tab: keep this freshly issued session
+        }
+
+        // Lost to a sign-out or "sign out everywhere": the new token must not outlive it.
+        replacement.RevokedAt = now;
+        await unitOfWork.SaveChangesAsync(ct);
+        throw new AuthenticationFailedException("Session expired.");
     }
 
     public async Task LogoutAsync(string? rawRefreshToken, CancellationToken ct)
