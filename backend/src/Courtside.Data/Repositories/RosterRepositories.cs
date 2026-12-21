@@ -38,6 +38,13 @@ internal sealed class PlayerRepository(CourtsideDbContext db) : IPlayerRepositor
     public void AddMembership(TeamMember membership) => db.TeamMembers.Add(membership);
 
     public void RemoveMembership(TeamMember membership) => db.TeamMembers.Remove(membership);
+
+    public async Task RemoveWithHistoryAsync(Player player, CancellationToken ct)
+    {
+        // Delivery rows reference the player with Restrict (they are history), so they go first, in the same SaveChanges.
+        db.MessageRecipients.RemoveRange(await db.MessageRecipients.Where(r => r.PlayerId == player.Id).ToListAsync(ct));
+        db.Players.Remove(player);
+    }
 }
 
 internal sealed class TeamEventRepository(CourtsideDbContext db) : ITeamEventRepository

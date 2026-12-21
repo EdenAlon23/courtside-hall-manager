@@ -75,7 +75,7 @@ internal static class StaffHelpers
         var email = $"coach-{Guid.NewGuid():N}@courtside.test";
         const string password = "Another!Coach2026";
         var anonymous = factory.CreateClient();
-        (await anonymous.PostAsJsonAsync("/api/v1/auth/register", new { fullName = "Second Coach", email, password })).EnsureSuccessStatusCode();
+        (await anonymous.PostAsJsonAsync("/api/v1/auth/register", new { fullName = "Second Coach", email, password, acceptedPrivacyPolicy = true })).EnsureSuccessStatusCode();
 
         var admin = await factory.LoginAsAsync("Admin");
         var users = await admin.GetFromJsonAsync<PagedUsers>(new Uri($"/api/v1/users?search={email}", UriKind.Relative));

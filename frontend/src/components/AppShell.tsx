@@ -102,7 +102,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         ·{' '}
         <a className="underline hover:text-brand-600" href={getLang() === 'he' ? 'https://eden-alon.com/he/' : 'https://eden-alon.com/'}>
           {t('האתר של עדן אלון')}
-        </a>
+        </a>{' '}
+        ·{' '}
+        <Link className="underline hover:text-brand-600" to="/privacy">
+          {t('מדיניות הפרטיות')}
+        </Link>
       </footer>
 
       <nav

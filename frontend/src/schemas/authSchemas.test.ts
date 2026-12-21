@@ -1,7 +1,11 @@
 import { registerSchema } from './authSchemas'
 
 describe('registerSchema', () => {
-  const valid = { fullName: 'עומר', email: 'omer@example.com', password: 'Strong-Pass-2026', phone: '' }
+  const valid = { fullName: 'עומר', email: 'omer@example.com', password: 'Strong-Pass-2026', phone: '', acceptedPrivacyPolicy: true }
+
+  it('requires accepting the privacy notice', () => {
+    expect(registerSchema.safeParse({ ...valid, acceptedPrivacyPolicy: false }).success).toBe(false)
+  })
 
   it('accepts a valid registration', () => {
     expect(registerSchema.safeParse(valid).success).toBe(true)

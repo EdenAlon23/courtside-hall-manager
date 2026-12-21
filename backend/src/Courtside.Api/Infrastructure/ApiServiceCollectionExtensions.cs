@@ -24,6 +24,7 @@ internal static class ApiServiceCollectionExtensions
         services.AddProblemDetails();
         services.AddExceptionHandler<GlobalExceptionHandler>();
         services.AddHostedService<OutboxWorker>();
+        services.AddHostedService<RetentionWorker>();
 
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen(options =>

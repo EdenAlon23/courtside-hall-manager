@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { AuthResponse, User } from '../models/auth'
 import { setAccessToken, setRefreshHandler } from '../services/apiClient'
 import { authService } from '../services/authService'
+import { privacyService } from '../services/privacyService'
 import { hasSessionHint, setSessionHint } from '../utils/sessionHint'
 
 import { AuthContext, type AuthContextValue, type AuthStatus } from './authContextValue'
@@ -67,6 +68,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return updated
       },
       changePassword: async (request) => applySession(await authService.changePassword(request)),
+      deleteAccount: async (request) => {
+        await privacyService.deleteAccount(request)
+        clearSession()
+      },
     }),
     [user, status, applySession, clearSession],
   )

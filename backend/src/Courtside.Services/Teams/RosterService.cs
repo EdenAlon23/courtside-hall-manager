@@ -2,6 +2,7 @@ using Courtside.Core.Abstractions;
 using Courtside.Core.Abstractions.Repositories;
 using Courtside.Core.Dtos;
 using Courtside.Core.Entities;
+using Courtside.Core.Enums;
 using Courtside.Core.Exceptions;
 using Courtside.Services.Validation;
 
@@ -65,7 +66,9 @@ internal sealed class RosterService(
                 PhoneE164 = PhoneNumbers.NormalizeIsraeli(request.Phone)!,
                 CreatedAt = now,
             };
-            ApplyContactDetails(player, request.Email, request.BirthDate, request.GuardianName, request.GuardianPhone, request.ConsentMessaging, now);
+            ApplyContactDetails(player, request.Email, request.BirthDate, request.GuardianName, request.GuardianPhone, request.ConsentMessaging, request.ConsentGivenBy, user.UserId, now);
+            // The validator requires the coach's confirmation that the player (or guardian) was told about the data.
+            player.PrivacyNoticeAt = now;
             players.Add(player);
         }
 
@@ -106,8 +109,16 @@ internal sealed class RosterService(
     {
         await GetManagedTeamAsync(user, teamId, ct);
         var membership = await players.GetMembershipAsync(teamId, playerId, ct) ?? throw new NotFoundException(nameof(Player), playerId);
-        // Only the roster link is removed; the player record (and message history) stays for other teams and audits.
         players.RemoveMembership(membership);
+
+        // Off their last team and without an app account, nobody needs the card anymore: the phone, birth date and
+        // guardian details are deleted for good, with the delivery history that copied the phone (data minimization).
+        // A player with an account keeps the card; it is theirs, and goes when they delete the account.
+        var player = await players.GetByIdAsync(playerId, ct);
+        if (player is { UserId: null } && player.Memberships.All(m => m.TeamId == teamId))
+        {
+            await players.RemoveWithHistoryAsync(player, ct);
+        }
         await unitOfWork.SaveChangesAsync(ct);
     }
 
@@ -124,7 +135,7 @@ internal sealed class RosterService(
         var now = clock.UtcNow;
         player.FullName = request.FullName.Trim();
         player.PhoneE164 = PhoneNumbers.NormalizeIsraeli(request.Phone)!;
-        ApplyContactDetails(player, request.Email, request.BirthDate, request.GuardianName, request.GuardianPhone, request.ConsentMessaging, now);
+        ApplyContactDetails(player, request.Email, request.BirthDate, request.GuardianName, request.GuardianPhone, request.ConsentMessaging, request.ConsentGivenBy, user.UserId, now);
         await unitOfWork.SaveChangesAsync(ct);
         return await ReloadEntryAsync(teamId, playerId, ct);
     }
@@ -154,7 +165,8 @@ internal sealed class RosterService(
     }
 
     private static void ApplyContactDetails(
-        Player player, string? email, DateOnly? birthDate, string? guardianName, string? guardianPhone, bool consent, DateTimeOffset now)
+        Player player, string? email, DateOnly? birthDate, string? guardianName, string? guardianPhone, bool consent,
+        ConsentGivenBy? consentGivenBy, Guid recordedBy, DateTimeOffset now)
     {
         player.Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToLowerInvariant();
         player.BirthDate = birthDate;
@@ -165,12 +177,15 @@ internal sealed class RosterService(
         if (consent && !player.ConsentMessaging)
         {
             player.ConsentAt = now;
+            player.ConsentRecordedByUserId = recordedBy;
         }
         else if (!consent)
         {
             player.ConsentAt = null;
+            player.ConsentRecordedByUserId = null;
         }
         player.ConsentMessaging = consent;
+        player.ConsentGivenBy = consent ? consentGivenBy ?? player.ConsentGivenBy ?? ConsentGivenBy.Player : null;
         player.UpdatedAt = now;
     }
 
@@ -187,7 +202,8 @@ internal sealed class RosterService(
             p.GuardianName,
             p.GuardianPhoneE164,
             p.BirthDate,
-            [.. p.Memberships.Where(m => m.TeamId != membership.TeamId && m.Team is not null).Select(m => m.Team!.Name)]);
+            [.. p.Memberships.Where(m => m.TeamId != membership.TeamId && m.Team is not null).Select(m => m.Team!.Name)],
+            p.ConsentGivenBy);
 }
 
 internal sealed class AddPlayerToTeamRequestValidator : AbstractValidator<AddPlayerToTeamRequest>
@@ -197,6 +213,7 @@ internal sealed class AddPlayerToTeamRequestValidator : AbstractValidator<AddPla
         When(r => r.PlayerId is null, () =>
         {
             RuleFor(r => r.FullName).NotEmpty().MaximumLength(100);
+            RuleFor(r => r.PrivacyNoticeGiven).Equal(true).WithMessage(_ => ServerText.Localize(ServerText.PlayerNoticeRequired));
             RuleFor(r => r.Phone).NotEmpty().Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null).WithMessage(_ => ServerText.Localize("Enter a valid Israeli phone number."));
             RuleFor(r => r.Email).EmailAddress().MaximumLength(254).When(r => !string.IsNullOrWhiteSpace(r.Email));
             RuleFor(r => r.GuardianName).MaximumLength(100);

@@ -14,6 +14,7 @@ const player: RosterEntry = {
   jerseyNumber: 7,
   role: 'Captain',
   consentMessaging: false,
+  consentGivenBy: null,
   hasAppAccount: true,
   guardianName: null,
   guardianPhoneE164: null,

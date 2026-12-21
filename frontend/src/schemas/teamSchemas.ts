@@ -33,6 +33,8 @@ export const playerSchema = z.object({
   guardianName: optionalText(100),
   guardianPhone: optionalPhone,
   consentMessaging: z.boolean(),
+  consentGivenBy: z.enum(['Player', 'Guardian']),
+  privacyNoticeGiven: z.boolean(),
   jerseyNumber: jersey,
   role: z.enum(['Player', 'Captain']),
 })

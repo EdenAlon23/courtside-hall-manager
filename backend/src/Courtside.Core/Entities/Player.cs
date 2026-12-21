@@ -1,3 +1,5 @@
+using Courtside.Core.Enums;
+
 namespace Courtside.Core.Entities;
 
 /// <summary>
@@ -23,6 +25,15 @@ public sealed class Player
     public bool ConsentMessaging { get; set; }
 
     public DateTimeOffset? ConsentAt { get; set; }
+
+    /// <summary>Who gave the messaging consent (null while there is none).</summary>
+    public ConsentGivenBy? ConsentGivenBy { get; set; }
+
+    /// <summary>The coach or admin who recorded the consent, as proof of who collected it. Kept as a plain id (no FK).</summary>
+    public Guid? ConsentRecordedByUserId { get; set; }
+
+    /// <summary>When the coach confirmed the player (or guardian) was told what is stored and why (Privacy Protection Law, section 11).</summary>
+    public DateTimeOffset? PrivacyNoticeAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 

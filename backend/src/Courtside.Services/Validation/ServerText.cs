@@ -16,6 +16,12 @@ public static class ServerText
     public const string DuplicateMessage = "This message was just sent. Wait a few seconds before sending it again.";
     public const string HalvesInUse = "This court has upcoming half-court bookings. Cancel or move them before turning off half-court booking.";
 
+    public const string PrivacyNotAccepted = "Please confirm you have read the privacy notice.";
+    public const string PlayerNoticeRequired = "Confirm the player (or a parent) was told what is stored and why.";
+    public const string StillCoaching = "You still coach active teams. Ask the hall admin to assign another coach first.";
+    public const string LastAdmin = "You are the only admin. Make someone else an admin before deleting your account.";
+    public const string WrongPassword = "Password is incorrect.";
+
     internal static readonly IReadOnlyDictionary<string, string> Hebrew = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["Choose at least one channel."] = "יש לבחור לפחות ערוץ אחד.",
@@ -46,6 +52,11 @@ public static class ServerText
         [PointsExceedScore] = "סכום הנקודות של השחקנים גבוה מהתוצאה של הקבוצה.",
         [DuplicateMessage] = "ההודעה הזו נשלחה הרגע. יש להמתין כמה שניות לפני שליחה חוזרת.",
         [HalvesInUse] = "למגרש יש הזמנות עתידיות של חצי מגרש. יש לבטל או להזיז אותן לפני ביטול האפשרות.",
+        [PrivacyNotAccepted] = "יש לאשר שקראת את הודעת הפרטיות.",
+        [PlayerNoticeRequired] = "יש לאשר שהשחקן (או ההורה) יודע אילו פרטים נשמרים ולמה.",
+        [StillCoaching] = "את/ה עדיין מאמן/ת קבוצות פעילות. יש לבקש ממנהל האולם להעביר אותן למאמן אחר קודם.",
+        [LastAdmin] = "את/ה המנהל/ת היחיד/ה. יש למנות מנהל נוסף לפני מחיקת החשבון.",
+        [WrongPassword] = "הסיסמה שגויה.",
         ["court"] = "מגרש",
         ["date"] = "תאריך",
         ["start time"] = "שעת התחלה",

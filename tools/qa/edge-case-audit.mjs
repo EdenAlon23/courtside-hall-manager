@@ -36,7 +36,7 @@ async function login(email, password) {
 }
 async function register(prefix) {
   const email = `${prefix}_${run}@qa.test`, password = 'Qa!Passw0rd123'
-  const r = await req('POST', '/auth/register', { body: { fullName: `QA ${prefix}`, email, password, phone: '0501112233' } })
+  const r = await req('POST', '/auth/register', { body: { fullName: `QA ${prefix}`, email, password, phone: '0501112233', acceptedPrivacyPolicy: true } })
   if (r.s !== 201 && r.s !== 200) throw new Error(`register ${email}: ${r.s}`)
   return { email, password, id: r.j.user.id }
 }
@@ -66,12 +66,12 @@ const T2 = (await req('POST', '/teams', { token: coach2, body: { name: `QA Team 
 
 // ---------- auth ----------
 section = 'auth'
-let r = await req('POST', '/auth/register', { body: { fullName: 'QA', email: `role_${run}@qa.test`, password: 'Qa!Passw0rd123', role: 'Admin' } })
+let r = await req('POST', '/auth/register', { body: { fullName: 'QA', email: `role_${run}@qa.test`, password: 'Qa!Passw0rd123', role: 'Admin', acceptedPrivacyPolicy: true } })
 check('register ignores a role field', r.j?.user?.role === 'Player', r.j?.user)
-r = await req('POST', '/auth/register', { body: { fullName: 'QA', email: `ROLE_${run}@QA.test`, password: 'Qa!Passw0rd123' } })
+r = await req('POST', '/auth/register', { body: { fullName: 'QA', email: `ROLE_${run}@QA.test`, password: 'Qa!Passw0rd123', acceptedPrivacyPolicy: true } })
 check('duplicate e-mail (any case) -> 409', r.s === 409, r.s)
-check('weak password -> 400', (await req('POST', '/auth/register', { body: { fullName: 'x', email: `w_${run}@qa.test`, password: '123' } })).s === 400)
-check('oversized name -> 400', (await req('POST', '/auth/register', { body: { fullName: 'A'.repeat(5000), email: `l_${run}@qa.test`, password: 'Qa!Passw0rd123' } })).s === 400)
+check('weak password -> 400', (await req('POST', '/auth/register', { body: { fullName: 'x', email: `w_${run}@qa.test`, password: '123', acceptedPrivacyPolicy: true } })).s === 400)
+check('oversized name -> 400', (await req('POST', '/auth/register', { body: { fullName: 'A'.repeat(5000), email: `l_${run}@qa.test`, password: 'Qa!Passw0rd123', acceptedPrivacyPolicy: true } })).s === 400)
 check('wrong password -> 401', (await req('POST', '/auth/login', { body: { email: 'coach@courtside.demo', password: 'nope' } })).s === 401)
 check('unknown user -> 401', (await req('POST', '/auth/login', { body: { email: `ghost_${run}@qa.test`, password: 'nope' } })).s === 401)
 for (let i = 0; i < 7; i++) await req('POST', '/auth/login', { body: { email: 'admin@courtside.demo', password: `bad${i}` } })
@@ -124,7 +124,7 @@ const idor = [
   ['PATCH', `/bookings/${B1.id}`, { courtId: C1, startLocal: `${futureDay()}T10:00:00`, durationMinutes: 60, area: 'Full' }],
   ['POST', `/bookings/${B1.id}/cancel`, { reason: 'x' }], ['GET', `/bookings/${B1.id}`],
   ['POST', '/bookings', { courtId: C2, teamId: T1, startLocal: `${futureDay()}T10:00:00`, durationMinutes: 60, area: 'Full' }],
-  ['POST', `/teams/${T1}/players`, { fullName: 'Injected', phone: '0503333333', role: 'Player' }],
+  ['POST', `/teams/${T1}/players`, { fullName: 'Injected', phone: '0503333333', role: 'Player', privacyNoticeGiven: true }],
   ['DELETE', `/teams/${T1}/players/${roster[0]?.playerId}`],
   ['POST', `/teams/${T1}/events`, { type: 'Practice', title: 'x', startLocal: `${futureDay()}T10:00:00`, durationMinutes: 60 }],
   ['PUT', `/events/${E1?.id}`, { type: 'Practice', title: 'pwn', startLocal: `${futureDay()}T10:00:00`, durationMinutes: 60 }],
@@ -192,7 +192,7 @@ check('two parallel full payments: one 201, one 409', pays.map((x) => x.s).sort(
 
 // ---------- teams, players, games, images ----------
 section = 'teams'
-const ap = (o) => req('POST', `/teams/${T2}/players`, { token: coach2, body: { fullName: `P ${Math.random().toString(36).slice(2, 6)}`, phone: '0504444444', role: 'Player', consentMessaging: true, ...o } })
+const ap = (o) => req('POST', `/teams/${T2}/players`, { token: coach2, body: { fullName: `P ${Math.random().toString(36).slice(2, 6)}`, phone: '0504444444', role: 'Player', consentMessaging: true, privacyNoticeGiven: true, ...o } })
 for (const [name, o] of [['bad phone', { phone: 'abc' }], ['birth date in the future', { birthDate: '2030-01-01' }], ['jersey -1', { jerseyNumber: -1 }], ['jersey 1000', { jerseyNumber: 1000 }], ['blank name', { fullName: '  ' }], ['name 5000 chars', { fullName: 'x'.repeat(5000) }]])
   check(`player: reject ${name}`, ok4xx((await ap(o)).s))
 await ap({ jerseyNumber: 7 })

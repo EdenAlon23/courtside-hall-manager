@@ -9,6 +9,7 @@ using Courtside.Services.Events;
 using Courtside.Services.Holidays;
 using Courtside.Services.Messaging;
 using Courtside.Services.Nba;
+using Courtside.Services.Privacy;
 using Courtside.Services.Security;
 using Courtside.Services.Stats;
 using Courtside.Services.Teams;
@@ -47,6 +48,8 @@ public static class DependencyInjection
         services.AddScoped<IEventService, EventService>();
         services.AddScoped<IMessagingService, MessagingService>();
         services.AddScoped<IOutboxProcessor, OutboxProcessor>();
+        services.AddScoped<IPrivacyService, PrivacyService>();
+        services.AddScoped<IDataRetentionService, DataRetentionService>();
 
         // Free, keyless Hebcal API for holiday badges in the calendar. Short timeout: holidays are advisory.
         services.AddMemoryCache();

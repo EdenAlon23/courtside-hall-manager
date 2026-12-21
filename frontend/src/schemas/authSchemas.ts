@@ -21,7 +21,15 @@ export const registerSchema = z.object({
   email: z.email(t('כתובת מייל לא תקינה')).max(254),
   phone: optionalPhone.optional(),
   password: newPassword,
+  acceptedPrivacyPolicy: z.boolean().refine((v) => v, t('יש לאשר שקראת את הודעת הפרטיות')),
 })
+
+export const deleteAccountSchema = z.object({
+  password: z.string().min(1, t('נא להזין סיסמה')),
+  confirm: z.boolean().refine((v) => v, t('יש לסמן שהבנת שהמחיקה סופית')),
+})
+
+export type DeleteAccountForm = z.infer<typeof deleteAccountSchema>
 
 export type LoginForm = z.infer<typeof loginSchema>
 export type RegisterForm = z.infer<typeof registerSchema>

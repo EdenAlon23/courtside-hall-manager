@@ -87,7 +87,7 @@ public sealed class ProfileEndpointsTests(CourtsideApiFactory factory)
         var client = factory.CreateClient();
         var email = $"profile-{Guid.NewGuid():N}@courtside.test";
         const string password = "Original-Pass-2026";
-        var response = await client.PostAsJsonAsync("/api/v1/auth/register", new { fullName = "Profile User", email, password });
+        var response = await client.PostAsJsonAsync("/api/v1/auth/register", new { fullName = "Profile User", email, password, acceptedPrivacyPolicy = true });
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadFromJsonAsync<AuthBody>();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body!.AccessToken);

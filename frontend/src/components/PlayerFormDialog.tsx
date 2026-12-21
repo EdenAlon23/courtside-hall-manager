@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
+import { Link } from 'react-router'
 import type { AddPlayerRequest, RosterEntry, UpdateMembershipRequest, UpdatePlayerRequest } from '../models/team'
 import { playerSchema, type PlayerForm, type PlayerFormInput } from '../schemas/teamSchemas'
 import { formatPhone } from '../utils/phone'
@@ -24,7 +25,7 @@ const JERSEY_TAKEN_HINT = t('מספר החולצה או הטלפון כבר בש
 
 /** Add a new player to a team, or edit an existing one. Phones are normalized to E.164 by the server. */
 export function PlayerFormDialog({ player, isSaving, error, onAdd, onUpdate, onClose }: PlayerFormDialogProps) {
-  const { register, handleSubmit, control, formState } = useForm<PlayerFormInput, unknown, PlayerForm>({
+  const { register, handleSubmit, control, formState, setError } = useForm<PlayerFormInput, unknown, PlayerForm>({
     resolver: zodResolver(playerSchema),
     defaultValues: {
       fullName: player?.fullName ?? '',
@@ -34,6 +35,8 @@ export function PlayerFormDialog({ player, isSaving, error, onAdd, onUpdate, onC
       guardianName: player?.guardianName ?? '',
       guardianPhone: player?.guardianPhoneE164 ? formatPhone(player.guardianPhoneE164) : '',
       consentMessaging: player?.consentMessaging ?? false,
+      consentGivenBy: player?.consentGivenBy ?? (player?.guardianName ? 'Guardian' : 'Player'),
+      privacyNoticeGiven: false,
       jerseyNumber: player?.jerseyNumber ?? '',
       role: player?.role ?? 'Player',
     },
@@ -41,6 +44,11 @@ export function PlayerFormDialog({ player, isSaving, error, onAdd, onUpdate, onC
   const consent = useWatch({ control, name: 'consentMessaging' })
 
   const submit = (values: PlayerForm) => {
+    // A new card needs the coach's confirmation that the player (or a parent) knows what is stored (the server checks it too).
+    if (!player && !values.privacyNoticeGiven) {
+      setError('privacyNoticeGiven', { message: t('יש לאשר שהשחקן או ההורה יודעים על שמירת הפרטים') })
+      return
+    }
     const details: UpdatePlayerRequest = {
       fullName: values.fullName,
       phone: values.phone,
@@ -49,10 +57,11 @@ export function PlayerFormDialog({ player, isSaving, error, onAdd, onUpdate, onC
       guardianName: values.guardianName || null,
       guardianPhone: values.guardianPhone || null,
       consentMessaging: values.consentMessaging,
+      consentGivenBy: values.consentMessaging ? values.consentGivenBy : null,
     }
     const membership: UpdateMembershipRequest = { jerseyNumber: values.jerseyNumber === '' ? null : values.jerseyNumber, role: values.role }
     if (player) onUpdate(details, membership)
-    else onAdd({ ...details, ...membership })
+    else onAdd({ ...details, ...membership, privacyNoticeGiven: true })
   }
 
   return (
@@ -117,6 +126,34 @@ export function PlayerFormDialog({ player, isSaving, error, onAdd, onUpdate, onC
             ) : null}
           </span>
         </label>
+        {consent ? (
+          <SelectField
+            label={t('מי נתן את ההסכמה?')}
+            options={[
+              { value: 'Player', label: t('השחקן עצמו') },
+              { value: 'Guardian', label: t('הורה/אפוטרופוס (חובה לקטינים)') },
+            ]}
+            {...register('consentGivenBy')}
+          />
+        ) : null}
+        {!player ? (
+          <div>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5 size-5 accent-brand-600" {...register('privacyNoticeGiven')} />
+              <span>
+                {t('השחקן (או ההורה, אם השחקן קטין) יודע שהפרטים שלו נשמרים במערכת כדי לנהל את הקבוצה, ושאפשר לבקש לתקן או למחוק אותם.')}{' '}
+                <Link to="/privacy" target="_blank" className="text-brand-700 underline">
+                  {t('מדיניות הפרטיות')}
+                </Link>
+              </span>
+            </label>
+            {formState.errors.privacyNoticeGiven?.message ? (
+              <p role="alert" className="mt-1 text-xs text-red-700">
+                {formState.errors.privacyNoticeGiven.message}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="ghost" onClick={onClose}>
             {t('ביטול')}

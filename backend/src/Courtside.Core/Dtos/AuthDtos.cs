@@ -2,7 +2,8 @@ using Courtside.Core.Enums;
 
 namespace Courtside.Core.Dtos;
 
-public sealed record RegisterRequest(string FullName, string Email, string Password, string? Phone);
+/// <summary><paramref name="AcceptedPrivacyPolicy"/> must be true: the notice is shown on the form (Privacy Protection Law, section 11).</summary>
+public sealed record RegisterRequest(string FullName, string Email, string Password, string? Phone, bool AcceptedPrivacyPolicy = false);
 
 public sealed record LoginRequest(string Email, string Password);
 

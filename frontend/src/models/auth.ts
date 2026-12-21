@@ -42,4 +42,11 @@ export interface RegisterRequest {
   email: string
   password: string
   phone?: string | undefined
+  /** The privacy notice checkbox on the form; the server rejects the request without it. */
+  acceptedPrivacyPolicy: boolean
+}
+
+/** Mirrors Courtside.Core.Dtos.DeleteAccountRequest. */
+export interface DeleteAccountRequest {
+  password: string
 }
