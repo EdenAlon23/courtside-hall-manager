@@ -109,10 +109,10 @@ public sealed class BookingEndpointsTests(CourtsideApiFactory factory)
         var courtId = await NewCourtAsync(admin);
         var request = Booking(courtId, FutureDay(42), 18);
 
-        var responses = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => admin.PostAsJsonAsync("/api/v1/bookings", request)));
+        var responses = await Task.WhenAll(Enumerable.Range(0, 24).Select(_ => admin.PostAsJsonAsync("/api/v1/bookings", request)));
 
         Assert.Equal(1, responses.Count(r => r.StatusCode == HttpStatusCode.Created));
-        Assert.Equal(5, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
+        Assert.Equal(23, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
     }
 
     [Fact]
