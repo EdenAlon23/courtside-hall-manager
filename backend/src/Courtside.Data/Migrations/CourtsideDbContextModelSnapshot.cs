@@ -425,8 +425,14 @@ namespace Courtside.Data.Migrations
                     b.Property<DateTimeOffset?>("ConsentAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<short?>("ConsentGivenBy")
+                        .HasColumnType("smallint");
+
                     b.Property<bool>("ConsentMessaging")
                         .HasColumnType("boolean");
+
+                    b.Property<Guid?>("ConsentRecordedByUserId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -452,6 +458,9 @@ namespace Courtside.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset?>("PrivacyNoticeAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -830,6 +839,9 @@ namespace Courtside.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(254)
@@ -860,6 +872,9 @@ namespace Courtside.Data.Migrations
                     b.Property<string>("PhoneE164")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset?>("PrivacyAcceptedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<short>("Role")
                         .HasColumnType("smallint");

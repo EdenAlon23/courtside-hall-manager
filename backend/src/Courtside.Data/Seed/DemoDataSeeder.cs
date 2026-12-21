@@ -138,6 +138,8 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
                     UserId = isDemoLogin ? playerLogin.Id : null,
                     ConsentMessaging = consent,
                     ConsentAt = consent ? now : null,
+                    ConsentGivenBy = consent ? ConsentGivenBy.Player : null,
+                    PrivacyNoticeAt = now,
                     GuardianName = name.StartsWith("איתי", StringComparison.Ordinal) ? "הורה של איתי (דמו)" : null,
                     GuardianPhoneE164 = name.StartsWith("איתי", StringComparison.Ordinal) ? "+972500000103" : null,
                     CreatedAt = now,

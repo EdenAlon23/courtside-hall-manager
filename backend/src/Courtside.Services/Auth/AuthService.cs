@@ -57,6 +57,7 @@ internal sealed class AuthService(
             CreatedAt = now,
             UpdatedAt = now,
             LastLoginAt = now,
+            PrivacyAcceptedAt = now,
         };
         users.Add(user);
 

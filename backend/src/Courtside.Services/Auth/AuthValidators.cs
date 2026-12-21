@@ -31,7 +31,13 @@ internal sealed class RegisterRequestValidator : AbstractValidator<RegisterReque
             .Must(p => PhoneNumbers.NormalizeIsraeli(p) is not null)
             .When(r => !string.IsNullOrWhiteSpace(r.Phone))
             .WithMessage(_ => ServerText.Localize("Phone must be a valid Israeli number."));
+        RuleFor(r => r.AcceptedPrivacyPolicy).Equal(true).WithMessage(_ => ServerText.Localize(ServerText.PrivacyNotAccepted));
     }
+}
+
+internal sealed class DeleteAccountRequestValidator : AbstractValidator<DeleteAccountRequest>
+{
+    public DeleteAccountRequestValidator() => RuleFor(r => r.Password).NotEmpty().MaximumLength(128);
 }
 
 internal sealed class LoginRequestValidator : AbstractValidator<LoginRequest>

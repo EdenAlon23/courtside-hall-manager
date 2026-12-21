@@ -9,6 +9,8 @@ const validPlayer = {
   guardianName: '',
   guardianPhone: '',
   consentMessaging: true,
+  consentGivenBy: 'Guardian' as const,
+  privacyNoticeGiven: true,
   jerseyNumber: '',
   role: 'Player' as const,
 }

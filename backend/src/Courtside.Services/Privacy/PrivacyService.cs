@@ -1,0 +1,93 @@
+using Courtside.Core.Abstractions;
+using Courtside.Core.Abstractions.Repositories;
+using Courtside.Core.Abstractions.Security;
+using Courtside.Core.Dtos;
+using Courtside.Core.Entities;
+using Courtside.Core.Enums;
+using Courtside.Core.Exceptions;
+using Courtside.Services.Validation;
+
+using FluentValidation;
+
+namespace Courtside.Services.Privacy;
+
+/// <summary>Data-subject rights for a signed-in user: see everything we hold (access) and erase it (deletion).</summary>
+public interface IPrivacyService
+{
+    Task<MyDataExportDto> ExportMyDataAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>Anonymizes the account, deletes the player card it owns and every session. Asks for the password again.</summary>
+    Task DeleteMyAccountAsync(Guid userId, DeleteAccountRequest request, CancellationToken ct);
+}
+
+internal sealed class PrivacyService(
+    IUserRepository users,
+    IPlayerRepository players,
+    IPrivacyRepository privacy,
+    IUnitOfWork unitOfWork,
+    IPasswordHasher passwordHasher,
+    IValidator<DeleteAccountRequest> deleteValidator,
+    IClock clock) : IPrivacyService
+{
+    public async Task<MyDataExportDto> ExportMyDataAsync(Guid userId, CancellationToken ct)
+    {
+        var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException(nameof(User), userId);
+        return await privacy.BuildExportAsync(user, clock.UtcNow, ct);
+    }
+
+    public async Task DeleteMyAccountAsync(Guid userId, DeleteAccountRequest request, CancellationToken ct)
+    {
+        await deleteValidator.EnsureValidAsync(request, ct);
+        var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException(nameof(User), userId);
+        if (user.IsSharedDemo)
+        {
+            throw new ForbiddenException(ServerText.Localize(ServerText.DemoReadOnly));
+        }
+
+        var now = clock.UtcNow;
+        if (user.IsLockedOut(now))
+        {
+            throw new AccountLockedException(user.LockoutEndUtc!.Value);
+        }
+        if (!passwordHasher.Verify(request.Password, user.PasswordHash))
+        {
+            // Counts toward the lockout like a failed login, so a stolen session can't guess its way to deletion.
+            user.RegisterFailedLogin(now);
+            await unitOfWork.SaveChangesAsync(ct);
+            throw new RequestValidationException(new Dictionary<string, string[]>
+            {
+                ["password"] = [ServerText.Localize(ServerText.WrongPassword)],
+            });
+        }
+
+        // The hall must keep working: teams need a coach and the hall needs an admin.
+        if (await privacy.CountCoachedTeamsAsync(user.Id, ct) > 0)
+        {
+            throw new ConflictException(ServerText.Localize(ServerText.StillCoaching));
+        }
+        if (user.Role == UserRole.Admin && await privacy.CountOtherActiveAdminsAsync(user.Id, ct) == 0)
+        {
+            throw new ConflictException(ServerText.Localize(ServerText.LastAdmin));
+        }
+
+        // The user's own player card: deleted when it is on no team; otherwise it is the coach's roster entry, so it is
+        // only unlinked from the account (the coach can remove it, which deletes it).
+        if (await players.GetByUserIdAsync(user.Id, ct) is { } card)
+        {
+            if (card.Memberships.Count == 0)
+            {
+                await players.RemoveWithHistoryAsync(card, ct);
+            }
+            else
+            {
+                card.UserId = null;
+                card.UpdatedAt = now;
+            }
+        }
+
+        // Bookings and payments stay (7-year accounting records) but now point to an anonymous row.
+        user.Anonymize(passwordHasher.Hash(Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N")), now);
+        await unitOfWork.SaveChangesAsync(ct);
+        await privacy.DeleteUserTracesAsync(user.Id, ct);
+    }
+}

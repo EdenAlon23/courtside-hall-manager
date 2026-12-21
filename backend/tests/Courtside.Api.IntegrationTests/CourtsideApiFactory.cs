@@ -48,6 +48,7 @@ public sealed class CourtsideApiFactory : WebApplicationFactory<Program>, IAsync
         builder.UseSetting("RateLimiting:EdgeAuthPermitPerMinute", "100000");
         // Tests run the outbox deterministically through IOutboxProcessor instead of a timer.
         builder.UseSetting("Messaging:OutboxWorkerEnabled", "false");
+        builder.UseSetting("Privacy:RetentionWorkerEnabled", "false");
         // A fixed NBA league instead of ESPN, so the twins tests are deterministic and offline.
         builder.ConfigureTestServices(services => services.AddSingleton<INbaDataService, FakeNbaDataService>());
     }

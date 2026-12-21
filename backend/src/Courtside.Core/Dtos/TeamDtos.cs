@@ -28,7 +28,8 @@ public sealed record RosterEntryDto(
     string? GuardianName,
     string? GuardianPhoneE164,
     DateOnly? BirthDate,
-    IReadOnlyList<string> OtherTeams);
+    IReadOnlyList<string> OtherTeams,
+    ConsentGivenBy? ConsentGivenBy = null);
 
 /// <summary>Adds a new player (details) or an existing one (playerId) to a team.</summary>
 public sealed record AddPlayerToTeamRequest(
@@ -41,7 +42,9 @@ public sealed record AddPlayerToTeamRequest(
     string? GuardianPhone,
     bool ConsentMessaging,
     short? JerseyNumber,
-    MemberRole Role);
+    MemberRole Role,
+    bool PrivacyNoticeGiven = false,
+    ConsentGivenBy? ConsentGivenBy = null);
 
 public sealed record UpdatePlayerRequest(
     string FullName,
@@ -50,7 +53,8 @@ public sealed record UpdatePlayerRequest(
     DateOnly? BirthDate,
     string? GuardianName,
     string? GuardianPhone,
-    bool ConsentMessaging);
+    bool ConsentMessaging,
+    ConsentGivenBy? ConsentGivenBy = null);
 
 public sealed record UpdateMembershipRequest(short? JerseyNumber, MemberRole Role);
 

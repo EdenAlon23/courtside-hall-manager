@@ -57,7 +57,13 @@ export interface RosterEntry {
   guardianPhoneE164: string | null
   birthDate: string | null
   otherTeams: string[]
+  /** Who agreed to SMS/WhatsApp (null while there is no consent). */
+  consentGivenBy: ConsentGivenBy | null
 }
+
+/** Mirrors Courtside.Core.Enums.ConsentGivenBy. */
+export type ConsentGivenBy = 'Player' | 'Guardian'
+
 
 export interface PlayerDetails {
   fullName: string
@@ -67,10 +73,13 @@ export interface PlayerDetails {
   guardianName: string | null
   guardianPhone: string | null
   consentMessaging: boolean
+  consentGivenBy?: ConsentGivenBy | null
 }
 
 export interface AddPlayerRequest extends Partial<PlayerDetails> {
   playerId?: string
+  /** Required for a new player: the coach confirms the player (or a parent) was told what is stored and why. */
+  privacyNoticeGiven?: boolean
   jerseyNumber: number | null
   role: MemberRole
 }

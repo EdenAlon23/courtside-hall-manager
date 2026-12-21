@@ -16,6 +16,7 @@ export function RegisterPage() {
   const [error, setError] = useState<unknown>(null)
   const { register, handleSubmit, formState, setError: setFieldError } = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
+    defaultValues: { acceptedPrivacyPolicy: false },
   })
 
   const onSubmit = async (values: RegisterForm) => {
@@ -60,6 +61,23 @@ export function RegisterPage() {
           error={formState.errors.password?.message}
           {...register('password')}
         />
+        <div>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5 size-5 accent-brand-600" {...register('acceptedPrivacyPolicy')} />
+            <span>
+              {t('קראתי את')}{' '}
+              <Link to="/privacy" target="_blank" className="font-semibold text-brand-700 underline">
+                {t('מדיניות הפרטיות')}
+              </Link>{' '}
+              {t('ואני מבין/ה אילו פרטים נשמרים ולמה.')}
+            </span>
+          </label>
+          {formState.errors.acceptedPrivacyPolicy?.message ? (
+            <p role="alert" className="mt-1 text-xs text-red-700">
+              {formState.errors.acceptedPrivacyPolicy.message}
+            </p>
+          ) : null}
+        </div>
         <Button type="submit" className="w-full" isLoading={formState.isSubmitting}>
           {t('יצירת חשבון')}
         </Button>

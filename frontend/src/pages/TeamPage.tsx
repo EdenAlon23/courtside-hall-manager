@@ -316,7 +316,7 @@ export function TeamPage() {
 
       {dialog?.kind === 'removePlayer' ? (
         <Modal title={t('להסיר את {name}?', { name: dialog.player.fullName })} onClose={close}>
-          <p className="text-sm text-slate-600">{t('השחקן יוסר מהקבוצה הזאת בלבד. הפרטים שלו וההיסטוריה נשמרים.')}</p>
+          <p className="text-sm text-slate-600">{t('השחקן יוסר מהקבוצה. אם הוא לא משויך לקבוצה אחרת ואין לו חשבון באפליקציה, כל הפרטים שלו יימחקו לצמיתות.')}</p>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={close}>
               {t('ביטול')}

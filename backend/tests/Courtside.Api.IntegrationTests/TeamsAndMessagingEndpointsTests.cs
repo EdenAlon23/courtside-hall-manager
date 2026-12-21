@@ -45,7 +45,7 @@ public sealed class TeamsAndMessagingEndpointsTests(CourtsideApiFactory factory)
     private static async Task<RosterBody> AddPlayerAsync(HttpClient client, Guid teamId, string name, string phone, short? jersey, bool consent)
     {
         var response = await client.PostAsJsonAsync($"/api/v1/teams/{teamId}/players",
-            new { fullName = name, phone, jerseyNumber = jersey, consentMessaging = consent, role = "Player" });
+            new { fullName = name, phone, jerseyNumber = jersey, consentMessaging = consent, role = "Player", privacyNoticeGiven = true });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<RosterBody>())!;
     }
@@ -79,8 +79,8 @@ public sealed class TeamsAndMessagingEndpointsTests(CourtsideApiFactory factory)
         var team = await CreateTeamAsync(coach);
 
         var added = await AddPlayerAsync(coach, team.Id, "שחקן בדיקה", "050-123-4567", 9, consent: true);
-        var sameJersey = await coach.PostAsJsonAsync($"/api/v1/teams/{team.Id}/players", new { fullName = "אחר", phone = "0521234567", jerseyNumber = 9, role = "Player" });
-        var badPhone = await coach.PostAsJsonAsync($"/api/v1/teams/{team.Id}/players", new { fullName = "אחר", phone = "12345", role = "Player" });
+        var sameJersey = await coach.PostAsJsonAsync($"/api/v1/teams/{team.Id}/players", new { fullName = "אחר", phone = "0521234567", jerseyNumber = 9, role = "Player", privacyNoticeGiven = true });
+        var badPhone = await coach.PostAsJsonAsync($"/api/v1/teams/{team.Id}/players", new { fullName = "אחר", phone = "12345", role = "Player", privacyNoticeGiven = true });
 
         Assert.Equal("+972501234567", added.PhoneE164);
         Assert.Equal(HttpStatusCode.Conflict, sameJersey.StatusCode);
@@ -97,7 +97,7 @@ public sealed class TeamsAndMessagingEndpointsTests(CourtsideApiFactory factory)
         var member = await AddPlayerAsync(coach, team.Id, "שחקן פרטי", "0541112233", null, consent: false);
 
         var read = await otherCoach.GetAsync(new Uri($"/api/v1/teams/{team.Id}/players", UriKind.Relative));
-        var add = await otherCoach.PostAsJsonAsync($"/api/v1/teams/{team.Id}/players", new { fullName = "x", phone = "0541112234", role = "Player" });
+        var add = await otherCoach.PostAsJsonAsync($"/api/v1/teams/{team.Id}/players", new { fullName = "x", phone = "0541112234", role = "Player", privacyNoticeGiven = true });
         var remove = await otherCoach.DeleteAsync(new Uri($"/api/v1/teams/{team.Id}/players/{member.PlayerId}", UriKind.Relative));
         var byPlayer = await player.GetAsync(new Uri($"/api/v1/teams/{team.Id}/players", UriKind.Relative));
 

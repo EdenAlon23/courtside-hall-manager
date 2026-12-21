@@ -17,6 +17,7 @@ internal sealed class PlayerConfiguration : IEntityTypeConfiguration<Player>
         builder.Property(p => p.Email).HasMaxLength(254);
         builder.Property(p => p.GuardianName).HasMaxLength(100);
         builder.Property(p => p.GuardianPhoneE164).HasMaxLength(16);
+        builder.Property(p => p.ConsentGivenBy).HasConversion<short?>();
 
         // One app account maps to at most one player record (partial unique: many players have no account).
         builder.HasIndex(p => p.UserId).IsUnique().HasFilter("\"UserId\" IS NOT NULL");

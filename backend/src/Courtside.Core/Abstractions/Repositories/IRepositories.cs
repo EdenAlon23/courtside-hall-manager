@@ -111,6 +111,28 @@ public interface IPlayerRepository
     void Add(Player player);
     void AddMembership(TeamMember membership);
     void RemoveMembership(TeamMember membership);
+
+    /// <summary>
+    /// Marks the player for hard deletion together with their delivery rows (which hold the phone number at send time).
+    /// Memberships, RSVPs and stat lines cascade in the database. Committed by the unit of work.
+    /// </summary>
+    Task RemoveWithHistoryAsync(Player player, CancellationToken ct);
+}
+
+/// <summary>Queries behind the privacy features: the personal-data export, account deletion checks and retention purges.</summary>
+public interface IPrivacyRepository
+{
+    Task<MyDataExportDto> BuildExportAsync(User user, DateTimeOffset generatedAt, CancellationToken ct);
+
+    Task<int> CountCoachedTeamsAsync(Guid userId, CancellationToken ct);
+
+    Task<int> CountOtherActiveAdminsAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>Deletes the user's refresh tokens (with their IP addresses) and AI usage rows. Runs immediately.</summary>
+    Task DeleteUserTracesAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>Deletes rows past their retention period. Each statement runs immediately (not through the unit of work).</summary>
+    Task<RetentionResult> PurgeAsync(DateTimeOffset tokensExpiredBefore, DateTimeOffset messagesBefore, DateTimeOffset aiLogsBefore, DateTimeOffset orphansUntouchedSince, CancellationToken ct);
 }
 
 public interface ITeamEventRepository

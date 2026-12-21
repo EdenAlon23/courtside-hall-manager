@@ -15,7 +15,7 @@ public sealed class AuthEndpointsTests(CourtsideApiFactory factory)
         var email = $"new{Guid.NewGuid():N}@example.com";
 
         var response = await client.PostAsJsonAsync("/api/v1/auth/register",
-            new { fullName = "שחקן חדש", email, password = "Strong-Pass-2026", phone = "050-111-2233" });
+            new { fullName = "שחקן חדש", email, password = "Strong-Pass-2026", phone = "050-111-2233", acceptedPrivacyPolicy = true });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<AuthBody>();
@@ -37,7 +37,7 @@ public sealed class AuthEndpointsTests(CourtsideApiFactory factory)
         var client = factory.CreateClient();
 
         var response = await client.PostAsJsonAsync("/api/v1/auth/register",
-            new { fullName = "Dup", email = "ADMIN@courtside.demo", password = "Strong-Pass-2026" });
+            new { fullName = "Dup", email = "ADMIN@courtside.demo", password = "Strong-Pass-2026", acceptedPrivacyPolicy = true });
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }

@@ -232,7 +232,7 @@ public sealed class QaAuditRegressionTests(CourtsideApiFactory factory)
             new { name = $"QA {Guid.NewGuid():N}"[..14], ageGroup = "U14", color = "#22C55E", isActive = true })).Content.ReadFromJsonAsync<TeamBody>();
 
         var response = await coach.PostAsJsonAsync($"/api/v1/teams/{team!.Id}/players",
-            new { fullName = "Future Kid", phone = "0501234567", birthDate = "2030-01-01", role = "Player" });
+            new { fullName = "Future Kid", phone = "0501234567", birthDate = "2030-01-01", role = "Player", privacyNoticeGiven = true });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
@@ -278,7 +278,7 @@ public sealed class QaAuditRegressionTests(CourtsideApiFactory factory)
         var team = await (await coach.PostAsJsonAsync("/api/v1/teams",
             new { name = $"QM {Guid.NewGuid():N}"[..14], ageGroup = "U14", color = "#22C55E", isActive = true })).Content.ReadFromJsonAsync<TeamBody>();
         (await coach.PostAsJsonAsync($"/api/v1/teams/{team!.Id}/players",
-            new { fullName = "Msg Player", phone = "0507654321", consentMessaging = true, role = "Player" })).EnsureSuccessStatusCode();
+            new { fullName = "Msg Player", phone = "0507654321", consentMessaging = true, role = "Player", privacyNoticeGiven = true })).EnsureSuccessStatusCode();
 
         var body = new { teamId = team.Id, body = $"double click {Guid.NewGuid():N}", channels = new[] { "Sms" } };
         var results = await Task.WhenAll(coach.PostAsJsonAsync("/api/v1/messages", body), coach.PostAsJsonAsync("/api/v1/messages", body));

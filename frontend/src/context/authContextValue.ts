@@ -1,5 +1,5 @@
 import { createContext } from 'react'
-import type { ChangePasswordRequest, LoginRequest, RegisterRequest, UpdateProfileRequest, User } from '../models/auth'
+import type { ChangePasswordRequest, DeleteAccountRequest, LoginRequest, RegisterRequest, UpdateProfileRequest, User } from '../models/auth'
 
 export type AuthStatus = 'loading' | 'authenticated' | 'anonymous'
 
@@ -12,6 +12,8 @@ export interface AuthContextValue {
   updateProfile: (request: UpdateProfileRequest) => Promise<User>
   /** The server signs out every other session and returns fresh tokens for this one. */
   changePassword: (request: ChangePasswordRequest) => Promise<User>
+  /** Deletes the account on the server (needs the password), then clears the local session. */
+  deleteAccount: (request: DeleteAccountRequest) => Promise<void>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)
