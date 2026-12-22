@@ -282,6 +282,105 @@ public sealed class RosterImportEndpointsTests(CourtsideApiFactory factory)
     }
 
     [Fact]
+    public async Task DryRun_WithoutPrivacyNoticeGiven_Is200_NotARequiredNoticeBadRequest()
+    {
+        var coach = await factory.LoginAsAsync("Coach");
+        var team = await CreateTeamAsync(coach);
+        var csv = Csv("full name,phone\nDan Levi,0501234567\n");
+
+        var response = await coach.PostAsync(ImportUri(team.Id, dryRun: true), RosterForm(csv, privacyNoticeGiven: false));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = (await response.Content.ReadFromJsonAsync<ImportResultBody>())!;
+        Assert.True(result.DryRun);
+        Assert.False(result.Saved);
+        Assert.All(result.Rows, r => Assert.Empty(r.Errors));
+    }
+
+    [Fact]
+    public async Task MissingTeam_Is404_EvenWhenTheFileItselfIsInvalid()
+    {
+        // 404 (team existence/authorization) must win over a 400 about the file, for a caller who may not even
+        // manage the team: it must never learn the file was rejected (or anything else) before learning the team
+        // does not exist / is not theirs.
+        var coach = await factory.LoginAsAsync("Coach");
+
+        var missingFile = await coach.PostAsync(ImportUri(Guid.NewGuid(), dryRun: true), RosterForm([], includeFile: false));
+        var tooLarge = await coach.PostAsync(ImportUri(Guid.NewGuid(), dryRun: true),
+            RosterForm(Csv($"full name,phone,guardian name\nX Y,0501234567,{new string('א', 70_000)}\n")));
+        var noPrivacyNotice = await coach.PostAsync(ImportUri(Guid.NewGuid(), dryRun: false),
+            RosterForm(Csv("full name,phone\nDan Levi,0501234567\n"), privacyNoticeGiven: false));
+
+        Assert.Equal(HttpStatusCode.NotFound, missingFile.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, tooLarge.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, noPrivacyNotice.StatusCode);
+    }
+
+    [Fact]
+    public async Task FileOverTheLimitButWithinOneMegabyteSlack_Is400_WithFileErrorKey_NotA413()
+    {
+        var coach = await factory.LoginAsAsync("Coach");
+        var team = await CreateTeamAsync(coach);
+        // ~800 KB: over the contract's 64 KB limit, but well inside the 1 MB slack the endpoint must still receive
+        // and answer with a structured 400 (only a file over limit+1MB may fall through to a bare 413).
+        var filler = new string('א', 400_000);
+        var csv = Csv($"full name,phone,guardian name\nX Y,0501234567,{filler}\n");
+
+        var response = await coach.PostAsync(ImportUri(team.Id, dryRun: true), RosterForm(csv));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("file", (await ErrorsOf(response)).Keys);
+    }
+
+    [Fact]
+    public async Task DuplicatePhoneFormats_LeadingZeroOrNot_AreDetectedAsTheSamePerson()
+    {
+        var coach = await factory.LoginAsAsync("Coach");
+        var team = await CreateTeamAsync(coach);
+        var add = await coach.PostAsJsonAsync($"/api/v1/teams/{team.Id}/players",
+            new { fullName = "Dan Levi", phone = "0501234567", role = "Player", privacyNoticeGiven = true });
+        add.EnsureSuccessStatusCode();
+
+        // Same name, same phone, but without the leading zero Excel drops - must still be caught as a duplicate.
+        var response = await coach.PostAsync(ImportUri(team.Id, dryRun: true), RosterForm(Csv("full name,phone\nDan Levi,501234567\n")));
+
+        var result = (await response.Content.ReadFromJsonAsync<ImportResultBody>())!;
+        Assert.Contains(result.Rows[0].Errors, e => e.Field == "fullName");
+    }
+
+    [Fact]
+    public async Task ConcurrentRealImports_SameJerseyNumber_ExactlyOneSaves_AndNoneFailsWith500()
+    {
+        var coach = await factory.LoginAsAsync("Coach");
+        var team = await CreateTeamAsync(coach);
+        // Concurrent single-row imports race for one jersey number. A loser is stopped either by the database's unique
+        // index on (TeamId, JerseyNumber), as a 409, or by the validation when the winner has already saved, as a 200
+        // with a row error. Timing decides which, so the test accepts both and checks what must always hold.
+        var csvs = Enumerable.Range(0, 20)
+            .Select(i => Csv($"full name,phone,jersey number\nRacer {i},050555{i:D4},7\n"))
+            .ToList();
+
+        var responses = await Task.WhenAll(csvs.Select(csv => coach.PostAsync(ImportUri(team.Id, dryRun: false), RosterForm(csv))));
+
+        // Never a 500.
+        Assert.All(responses, r => Assert.True(r.StatusCode is HttpStatusCode.OK or HttpStatusCode.Conflict));
+        var okBodies = new List<ImportResultBody>();
+        foreach (var ok in responses.Where(r => r.StatusCode == HttpStatusCode.OK))
+        {
+            okBodies.Add((await ok.Content.ReadFromJsonAsync<ImportResultBody>())!);
+        }
+        // Exactly one request actually saved a player; any other 200 only reflects the duplicate-jersey validation
+        // error, not a second successful save (no row was persisted for it).
+        Assert.Single(okBodies, b => b.Saved);
+        Assert.All(okBodies.Where(b => !b.Saved), b => Assert.Equal(0, b.ImportedCount));
+
+        var roster = await coach.GetFromJsonAsync<List<RosterBody>>(new Uri($"/api/v1/teams/{team.Id}/players", UriKind.Relative));
+        // Only the winner's single player was saved - nothing from any losing file leaked in (no partial commit).
+        Assert.Single(roster!);
+        Assert.Equal((short)7, roster!.Single().JerseyNumber);
+    }
+
+    [Fact]
     public async Task SavedImport_IsAuditedWithTeamAndCountOnly_NoNamesOrPhones()
     {
         var coach = await factory.LoginAsAsync("Coach");

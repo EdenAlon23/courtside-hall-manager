@@ -13,6 +13,13 @@ namespace Courtside.Services.Teams;
 public interface IRosterImportService
 {
     /// <summary>
+    /// Team existence and coach-or-admin authorization only (404), with no file or privacy-notice check. The API
+    /// layer calls this before it even reads the upload, so a caller who cannot manage the team always gets 404
+    /// first and never a 400 that would otherwise leak the team's existence or state.
+    /// </summary>
+    Task EnsureTeamAccessAsync(CurrentUser user, Guid teamId, CancellationToken ct);
+
+    /// <summary>
     /// Reads the roster CSV (already read into memory by the API layer, which owns the HTTP upload and the 64 KB
     /// size check), validates every row with the same rules as adding one player by hand, and - only when
     /// <paramref name="dryRun"/> is false and every row is valid - saves all players in one transaction (C3 rule 1).
@@ -39,9 +46,15 @@ internal sealed class RosterImportService(
     private static readonly string[] FieldOrder =
         ["fullName", "phone", "jerseyNumber", "email", "birthDate", "guardianName", "guardianPhone"];
 
+    public Task EnsureTeamAccessAsync(CurrentUser user, Guid teamId, CancellationToken ct) => GetManagedTeamAsync(user, teamId, ct);
+
     public async Task<RosterImportResultDto> ImportAsync(
         CurrentUser user, Guid teamId, byte[] fileBytes, bool privacyNoticeGiven, bool dryRun, CancellationToken ct)
     {
+        // Team existence/authorization (404) always comes first, so a caller who cannot manage the team never
+        // learns anything about it - not even that its privacy notice is unconfirmed - from a 400 instead.
+        var team = await GetManagedTeamAsync(user, teamId, ct);
+
         if (!dryRun && !privacyNoticeGiven)
         {
             throw new RequestValidationException(new Dictionary<string, string[]>
@@ -49,8 +62,6 @@ internal sealed class RosterImportService(
                 ["privacyNoticeGiven"] = [ServerText.Localize(ServerText.PlayerNoticeRequired)],
             });
         }
-
-        var team = await GetManagedTeamAsync(user, teamId, ct);
 
         var parsed = RosterImportParser.Parse(fileBytes);
         if (!parsed.IsValid)

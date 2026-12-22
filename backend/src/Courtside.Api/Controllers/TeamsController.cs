@@ -24,6 +24,13 @@ public sealed class TeamsController(
     IEventService eventService,
     IRsvpReportService rsvpReportService) : ControllerBase
 {
+    /// <summary>
+    /// The hard ceiling Kestrel enforces with a bare 413, before the request body is even read: the contract's
+    /// 64 KB file limit, plus 1 MB of slack for files that are over but still answered with a structured 400, plus
+    /// a little more for multipart framing overhead (boundary, headers, the other form fields).
+    /// </summary>
+    private const int RosterImportMaxReceivedBytes = RosterImportParser.MaxFileBytes + 1024 * 1024 + 16 * 1024;
+
     /// <summary>Active teams the caller can book for (booking form).</summary>
     [HttpGet]
     public Task<IReadOnlyList<TeamSummaryDto>> List(CancellationToken ct) => teamService.ListForAsync(User.ToCurrentUser(), ct);
@@ -116,15 +123,22 @@ public sealed class TeamsController(
     /// </summary>
     [HttpPost("{id:guid}/players/import")]
     [Authorize(Policy = Policies.CoachOrAdmin)]
-    [RequestSizeLimit(RosterImportParser.MaxFileBytes + 16 * 1024)]
+    // The contract's own 64 KB limit is enforced below with a structured 400 "file" error, so uploads up to 1 MB
+    // past that limit are still received and answered properly. Only a file so large that receiving it at all is
+    // impractical - more than 1 MB past the contract limit - falls through to this hard backstop, as a bare 413.
+    [RequestSizeLimit(RosterImportMaxReceivedBytes)]
     [ProducesResponseType<RosterImportResultDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<RosterImportResultDto> ImportPlayers(
         Guid id, IFormFile? file, [FromForm] bool privacyNoticeGiven, [FromQuery] bool dryRun, CancellationToken ct)
     {
+        var user = User.ToCurrentUser();
+        // Team existence/authorization (404) is checked before the file is even looked at, so a caller who may not
+        // manage the team never gets a 400 about the file instead of the 404 they should see.
+        await rosterImportService.EnsureTeamAccessAsync(user, id, ct);
         var fileBytes = await ReadRosterFileAsync(file, ct);
-        return await rosterImportService.ImportAsync(User.ToCurrentUser(), id, fileBytes, privacyNoticeGiven, dryRun, ct);
+        return await rosterImportService.ImportAsync(user, id, fileBytes, privacyNoticeGiven, dryRun, ct);
     }
 
     private static async Task<byte[]> ReadRosterFileAsync(IFormFile? file, CancellationToken ct)

@@ -102,6 +102,48 @@ public sealed class RosterImportParserTests
     }
 
     [Fact]
+    public void Parse_CrlfLineEndings_ParsesRowsWithCorrectLineNumbers()
+    {
+        // Windows/Excel-style CRLF line endings: the stray '\r' before each '\n' must not shift or double-count
+        // line numbers, and must not leak into field values.
+        var csv = "full name,phone\r\nDan Levi,0501234567\r\nNoa Cohen,0541112233\r\n";
+        var result = RosterImportParser.Parse(Utf8(csv));
+
+        Assert.True(result.IsValid);
+        Assert.Equal(2, result.Rows.Count);
+        Assert.Equal(2, result.Rows[0].Line);
+        Assert.Equal("Dan Levi", result.Rows[0].FullName);
+        Assert.Equal("0501234567", result.Rows[0].Phone);
+        Assert.Equal(3, result.Rows[1].Line);
+        Assert.Equal("Noa Cohen", result.Rows[1].FullName);
+    }
+
+    [Fact]
+    public void Parse_CrlfLineEndings_BlankRowStillCountsForLineNumbering()
+    {
+        var csv = "full name,phone\r\nDan Levi,0501234567\r\n,\r\nNoa Cohen,0541112233\r\n";
+        var result = RosterImportParser.Parse(Utf8(csv));
+
+        Assert.True(result.IsValid);
+        Assert.Equal(2, result.Rows.Count);
+        Assert.Equal(2, result.Rows[0].Line);
+        Assert.Equal(4, result.Rows[1].Line); // line 3 (blank) is skipped but still counted
+    }
+
+    [Fact]
+    public void Parse_CrlfLineEndings_QuotedFieldKeepsEmbeddedNewline()
+    {
+        var csv = "full name,phone,guardian name\r\n\"Levi, Dan\",0501234567,\"line one\nline two\"\r\nNoa Cohen,0541112233,\r\n";
+        var result = RosterImportParser.Parse(Utf8(csv));
+
+        Assert.True(result.IsValid);
+        Assert.Equal(2, result.Rows.Count);
+        Assert.Equal("line one\nline two", result.Rows[0].GuardianName);
+        Assert.Equal(2, result.Rows[0].Line);
+        Assert.Equal(4, result.Rows[1].Line); // the embedded newline inside the quoted field must count as one line
+    }
+
+    [Fact]
     public void Parse_StripsBom_AndParsesNormally()
     {
         var result = RosterImportParser.Parse(Utf8("full name,phone\nDan Levi,0501234567\n", withBom: true));

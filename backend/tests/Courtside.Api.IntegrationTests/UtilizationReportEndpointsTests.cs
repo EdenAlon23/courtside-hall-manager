@@ -78,6 +78,26 @@ public sealed class UtilizationReportEndpointsTests(CourtsideApiFactory factory)
     }
 
     [Fact]
+    public async Task HalfAAndHalfBBookings_SameCourtSameHour_AddUpToOneBookedHour()
+    {
+        var admin = await factory.LoginAsAsync("Admin");
+        var courtId = await NewCourtAsync(admin);
+        var day = FarDay(10);
+
+        // Two half-court bookings, one on each half, same court and same hour: together they fill the court
+        // (1.0 booked hour), not 2.0 (double-counted) and not 0.5 each treated as unrelated partial credit.
+        (await admin.PostAsJsonAsync("/api/v1/bookings", AreaBooking(courtId, day, 14, 60, "HalfA"))).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync("/api/v1/bookings", AreaBooking(courtId, day, 14, 60, "HalfB"))).EnsureSuccessStatusCode();
+
+        var report = await admin.GetFromJsonAsync<ReportBody>($"/api/v1/reports/utilization?from={day:yyyy-MM-dd}&to={day:yyyy-MM-dd}&courtId={courtId}");
+
+        Assert.Equal(1.0, report!.Cells.Single(c => c.Hour == 14).BookedHours);
+        var row = report.Courts.Single(c => c.CourtId == courtId);
+        Assert.Equal(1.0, row.BookedHours);
+        Assert.Equal(1.0, report.Total.BookedHours);
+    }
+
+    [Fact]
     public async Task PendingAndCancelledBookings_AreExcluded()
     {
         var admin = await factory.LoginAsAsync("Admin");
