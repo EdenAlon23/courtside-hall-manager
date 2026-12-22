@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { useHallSettings, useUpdateHallSettings } from '../hooks/useCourts'
 import { BallLoader } from '../components/BallLoader'
 import { Button } from '../components/Button'
@@ -45,17 +46,25 @@ export function HallSettingsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold">{t('הגדרות אולם')}</h1>
-        {isDemo ? null : (
-          <Button
-            onClick={() => {
-              update.reset()
-              setSaved(false)
-              setIsEditing(true)
-            }}
+        <div className="flex items-center gap-2">
+          <Link
+            to="/admin/users"
+            className="rounded-full px-3 py-1 text-sm font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50"
           >
-            {t('עריכה')}
-          </Button>
-        )}
+            {t('ניהול משתמשים')}
+          </Link>
+          {isDemo ? null : (
+            <Button
+              onClick={() => {
+                update.reset()
+                setSaved(false)
+                setIsEditing(true)
+              }}
+            >
+              {t('עריכה')}
+            </Button>
+          )}
+        </div>
       </div>
       {isDemo ? <DemoReadOnlyNote /> : null}
       {saved ? <SuccessNotice message={t('ההגדרות נשמרו.')} onClose={() => setSaved(false)} /> : null}

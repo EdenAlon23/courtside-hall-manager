@@ -4,11 +4,15 @@ import {
   buildStartTimes,
   dayOfWeek,
   formatDuration,
+  formatShortDate,
+  formatWeekRange,
   minutesBetween,
+  startOfWeek,
   timeOf,
   toLocalDateTime,
   timeRange,
   todayInHall,
+  weekDates,
 } from './hallTime'
 
 describe('hallTime', () => {
@@ -53,5 +57,36 @@ describe('slot helpers', () => {
 describe('timeRange', () => {
   it('isolates the range as left-to-right so Hebrew text keeps start before end', () => {
     expect(timeRange('19:00:00', '20:30')).toBe('\u206619:00–20:30\u2069')
+  })
+})
+
+describe('week helpers', () => {
+  it('finds the Sunday on or before a date, including when the date is itself a Sunday', () => {
+    expect(startOfWeek('2027-01-05')).toBe('2027-01-03') // Tuesday -> that week's Sunday
+    expect(startOfWeek('2027-01-03')).toBe('2027-01-03') // already Sunday
+  })
+
+  it('lists the 7 dates of a week in order', () => {
+    expect(weekDates('2027-01-03')).toEqual([
+      '2027-01-03',
+      '2027-01-04',
+      '2027-01-05',
+      '2027-01-06',
+      '2027-01-07',
+      '2027-01-08',
+      '2027-01-09',
+    ])
+  })
+
+  it('formats a short day.month date', () => {
+    expect(formatShortDate('2027-01-03')).toBe('3.1')
+  })
+
+  it('formats a week range within the same month', () => {
+    expect(formatWeekRange('2027-01-03')).toBe('3–9 בינואר 2027')
+  })
+
+  it('formats a week range that crosses a month', () => {
+    expect(formatWeekRange('2027-01-31')).toBe('31 בינואר 2027 – 6 בפברואר 2027')
   })
 })

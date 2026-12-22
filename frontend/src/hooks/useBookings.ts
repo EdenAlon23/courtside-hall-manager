@@ -9,6 +9,15 @@ export function useAvailability(date: IsoDate) {
   return useQuery({ queryKey: [...BOOKINGS_ROOT, 'availability', date], queryFn: () => bookingService.availability(date) })
 }
 
+/** The week view (story B2/D1): one court, the 7 days starting `start`. `courtId` is required by the endpoint. */
+export function useWeekAvailability(start: IsoDate, courtId: string | null) {
+  return useQuery({
+    queryKey: [...BOOKINGS_ROOT, 'availability-week', start, courtId],
+    queryFn: () => bookingService.weekAvailability(start, courtId as string),
+    enabled: courtId !== null,
+  })
+}
+
 export function useBookingsInRange(fromUtc: string, toUtc: string, enabled = true) {
   return useQuery({
     queryKey: [...BOOKINGS_ROOT, 'list', fromUtc, toUtc],

@@ -10,6 +10,7 @@ import type {
   RecordPaymentRequest,
   SeriesResult,
   TeamSummary,
+  WeekAvailability,
 } from '../models/booking'
 import { apiRequest } from './apiClient'
 
@@ -17,6 +18,8 @@ const byId = (id: string) => `/bookings/${encodeURIComponent(id)}`
 
 export const bookingService = {
   availability: (date: IsoDate) => apiRequest<Availability>('GET', `/availability?date=${encodeURIComponent(date)}`),
+  weekAvailability: (start: IsoDate, courtId: string) =>
+    apiRequest<WeekAvailability>('GET', `/availability/week?start=${encodeURIComponent(start)}&courtId=${encodeURIComponent(courtId)}`),
   list: (fromUtc: string, toUtc: string) =>
     apiRequest<Booking[]>('GET', `/bookings?from=${encodeURIComponent(fromUtc)}&to=${encodeURIComponent(toUtc)}`),
   get: (id: string) => apiRequest<BookingDetails>('GET', byId(id)),
