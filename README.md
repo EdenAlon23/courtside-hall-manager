@@ -77,6 +77,8 @@ Security design (JWT with rotating HttpOnly `SameSite=Strict` refresh cookie, Ar
 
 ## System specification
 
+Start with the one-page [project framing](docs/framing.md): the problem, a testable definition of done and what is out of scope.
+
 All design documents are in [`docs/system-spec`](docs/system-spec/README.md):
 
 | # | Document |
