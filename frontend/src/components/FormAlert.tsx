@@ -1,4 +1,4 @@
-import { ApiError } from '../services/apiClient'
+import { ApiError, isEndpointMissing } from '../services/apiClient'
 import { t } from '../i18n'
 
 const STATUS_MESSAGES: Partial<Record<number, string>> = {
@@ -12,6 +12,13 @@ const STATUS_MESSAGES: Partial<Record<number, string>> = {
 /** Turns an API error into a short Hebrew message for the top of a form. */
 export function FormAlert({ error }: { error: unknown }) {
   if (!error) return null
+  if (isEndpointMissing(error)) {
+    return (
+      <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-200">
+        {t('🏀 בקרוב: האפשרות הזו מוכנה, ותיפתח בעדכון הבא של השרת.')}
+      </p>
+    )
+  }
   const message =
     error instanceof ApiError ? (STATUS_MESSAGES[error.status] ?? t('משהו השתבש. נסו שוב.')) : t('אין חיבור לשרת. נסו שוב בעוד רגע.')
   return (

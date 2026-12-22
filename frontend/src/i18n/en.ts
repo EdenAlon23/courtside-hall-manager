@@ -44,6 +44,7 @@ export const en: Record<string, string> = {
   "החשבון ננעל זמנית אחרי כמה ניסיונות כושלים. נסו שוב בעוד 15 דקות.": "The account is temporarily locked after several failed attempts. Try again in 15 minutes.",
   "יותר מדי ניסיונות. נסו שוב בעוד דקה.": "Too many attempts. Try again in a minute.",
   "משהו השתבש. נסו שוב.": "Something went wrong. Please try again.",
+  "🏀 בקרוב: האפשרות הזו מוכנה, ותיפתח בעדכון הבא של השרת.": "🏀 Coming soon: this feature is ready and will open with the next server update.",
   "אין חיבור לשרת. נסו שוב בעוד רגע.": "No connection to the server. Try again in a moment.",
   "השרת מתעורר…": "The server is waking up…",
   "אחרי זמן ללא פעילות הוא עולה מחדש, וזה לוקח עד דקה. הבקשה תמשיך לבד.": "After a period without activity it restarts, which takes up to a minute. Your request will continue on its own.",

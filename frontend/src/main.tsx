@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { App } from './App'
 import { I18nProvider } from './i18n/I18nProvider'
+import { isEndpointMissing } from './services/apiClient'
 // Self-hosted fonts (Hebrew + Latin subsets load on demand via unicode-range): no render-blocking third-party CSS,
 // no visitor IP sent to Google, and the CSP can stay 'self'-only for fonts.
 import '@fontsource-variable/heebo'
@@ -14,7 +15,13 @@ import './index.css'
 void fetch(`${import.meta.env.VITE_API_BASE ?? '/api/v1'}/health`, { cache: 'no-store' }).catch(() => undefined)
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { refetchOnWindowFocus: false } },
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      // Waiting cannot make a missing endpoint appear, so say "coming soon" at once. Anything else keeps the default 3 retries.
+      retry: (failures, error) => !isEndpointMissing(error) && failures < 3,
+    },
+  },
 })
 
 const rootElement = document.getElementById('root')
