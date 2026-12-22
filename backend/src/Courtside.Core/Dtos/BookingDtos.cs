@@ -109,4 +109,23 @@ public sealed record OutstandingPaymentRowDto(
 
 public sealed record OutstandingPaymentsReportDto(IReadOnlyList<OutstandingPaymentRowDto> Rows, decimal TotalOutstanding);
 
+/// <summary>Booked vs. available hours, with the ratio (0-1) rounded to 4 digits; hours are rounded to 2 digits.</summary>
+public sealed record UtilizationSummaryDto(double BookedHours, double AvailableHours, double Utilization);
+
+public sealed record UtilizationCourtDto(Guid CourtId, string CourtName, double BookedHours, double AvailableHours, double Utilization);
+
+/// <summary><paramref name="Hour"/> 18 means 18:00-19:00, hall-local. Covers every weekday in the range and every open hour.</summary>
+public sealed record UtilizationCellDto(DayOfWeek DayOfWeek, int Hour, double BookedHours, double AvailableHours, double Utilization);
+
+/// <summary>
+/// How full the hall was in [From, To] (both days included, hall-local). <see cref="Courts"/> always lists every active
+/// court; <see cref="Total"/> and <see cref="Cells"/> cover either one court or all active courts together.
+/// </summary>
+public sealed record UtilizationReportDto(
+    DateOnly From,
+    DateOnly To,
+    UtilizationSummaryDto Total,
+    IReadOnlyList<UtilizationCourtDto> Courts,
+    IReadOnlyList<UtilizationCellDto> Cells);
+
 public sealed record TeamSummaryDto(Guid Id, string Name, string? AgeGroup, string Color, Guid CoachUserId, string CoachName, DateTimeOffset? ImageUpdatedAt = null);

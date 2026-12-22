@@ -185,6 +185,15 @@ internal sealed class BookingRepository(CourtsideDbContext db) : IBookingReposit
             .Select(b => new BusyRangeDto(b.CourtId, b.StartUtc, b.EndUtc, b.Area))
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<BusyRangeDto>> ListForUtilizationAsync(
+        IReadOnlyCollection<Guid> courtIds, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct) =>
+        await db.Bookings.AsNoTracking()
+            .Where(b => courtIds.Contains(b.CourtId)
+                && (b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Completed)
+                && b.StartUtc < toUtc && b.EndUtc > fromUtc)
+            .Select(b => new BusyRangeDto(b.CourtId, b.StartUtc, b.EndUtc, b.Area))
+            .ToListAsync(ct);
+
     public async Task<IReadOnlyList<Booking>> ListWithOutstandingBalanceAsync(CancellationToken ct) =>
         await WithDetails(db.Bookings.AsNoTracking())
             .Where(b => b.Status == BookingStatus.Confirmed

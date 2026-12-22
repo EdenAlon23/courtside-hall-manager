@@ -69,6 +69,12 @@ public interface IBookingRepository
 
     Task<IReadOnlyList<Booking>> ListWithOutstandingBalanceAsync(CancellationToken ct);
 
+    /// <summary>
+    /// Confirmed/Completed bookings on the given courts that overlap [fromUtc, toUtc), for the utilization report.
+    /// Pending bookings may still be rejected and cancelled ones left the court free, so neither counts.
+    /// </summary>
+    Task<IReadOnlyList<BusyRangeDto>> ListForUtilizationAsync(IReadOnlyCollection<Guid> courtIds, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct);
+
     Task<bool> AnyForCourtAsync(Guid courtId, CancellationToken ct);
 
     /// <summary>Active half-court bookings on the court that have not ended yet.</summary>
