@@ -23,12 +23,12 @@ export interface AdminUser {
   player?: ConnectedPlayer | null
 }
 
-/** Mirrors the paged response of GET /users. */
+/** Mirrors the paged response of GET /users: `{ items, page, pageSize, totalCount }`. */
 export interface AdminUserPage {
   items: AdminUser[]
   page: number
   pageSize: number
-  total: number
+  totalCount: number
 }
 
 /** Mirrors Courtside.Core.Dtos.PlayerCandidateDto (GET /users/{id}/player-candidates). */

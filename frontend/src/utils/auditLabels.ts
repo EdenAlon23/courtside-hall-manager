@@ -10,6 +10,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'user.profile.updated': t('עדכון פרופיל'),
   'user.role.changed': t('שינוי תפקיד'),
   'user.status.changed': t('הפעלה/השבתה של משתמש'),
+  'user.player.connected': t('חיבור לכרטיס שחקן'),
+  'user.player.disconnected': t('ניתוק מכרטיס שחקן'),
   'privacy.data.exported': t('הורדת המידע שלי'),
   'privacy.account.deleted': t('מחיקת חשבון'),
   'roster.viewed': t('צפייה בסגל'),

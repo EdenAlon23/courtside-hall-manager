@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { applyLang } from '../i18n'
 import type { WeekAvailability } from '../models/booking'
+import { startOfWeek, todayInHall, weekDates } from '../utils/hallTime'
 import { WeekAvailabilityTable } from './WeekAvailabilityTable'
 
 const HEBREW = /[֐-׿]/
@@ -76,6 +77,30 @@ describe('WeekAvailabilityTable', () => {
     expect(within(legend).getByText('חלקי')).toBeInTheDocument()
     expect(within(legend).getByText('תפוס')).toBeInTheDocument()
     expect(within(legend).getByText('עבר / סגור')).toBeInTheDocument()
+  })
+
+  it('does not scroll when the shown week does not include today', () => {
+    const scrollSpy = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {})
+    render(<WeekAvailabilityTable week={week('מגרש 1')} onOpenDay={vi.fn()} />)
+    expect(scrollSpy).not.toHaveBeenCalled()
+    scrollSpy.mockRestore()
+  })
+
+  it("scrolls the table container to today's column when the shown week includes today", () => {
+    const scrollSpy = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {})
+    const today = todayInHall()
+    const start = startOfWeek(today)
+    const thisWeek: WeekAvailability = {
+      start,
+      courtId: 'c1',
+      courtName: 'מגרש 1',
+      allowsHalfBooking: true,
+      days: weekDates(start).map((date) => ({ date, hours: [{ hour: 8, status: 'Free' }] })),
+    }
+    render(<WeekAvailabilityTable week={thisWeek} onOpenDay={vi.fn()} />)
+
+    expect(scrollSpy).toHaveBeenCalled()
+    scrollSpy.mockRestore()
   })
 })
 

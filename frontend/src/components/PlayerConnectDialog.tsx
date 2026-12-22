@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAdminPlayerCandidates } from '../hooks/useUserAdmin'
 import type { AdminUser } from '../models/userAdmin'
+import { ApiError } from '../services/apiClient'
 import { BallLoader } from './BallLoader'
 import { Button } from './Button'
 import { FormAlert } from './FormAlert'
@@ -36,7 +37,15 @@ export function PlayerConnectDialog({ user, isSaving, error, onConnect, onClose 
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('שם השחקן/ית')}
         />
-        <FormAlert error={error} />
+        {/* A 409 here is specific (the card or the account is already connected elsewhere) and the API already
+            phrases it in the page's own language/direction, so show it instead of FormAlert's generic 409 text. */}
+        {error instanceof ApiError && error.status === 409 ? (
+          <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-red-200">
+            {error.message}
+          </p>
+        ) : (
+          <FormAlert error={error} />
+        )}
         <FormAlert error={candidates.error} />
         {candidates.isPending ? <BallLoader label={t('טוען מועמדים…')} /> : null}
         {candidates.data && candidates.data.length === 0 ? (

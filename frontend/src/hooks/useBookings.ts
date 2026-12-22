@@ -44,10 +44,17 @@ function useInvalidatingMutation<TVariables, TResult>(mutationFn: (variables: TV
 
 export const useCreateBooking = () => useInvalidatingMutation((request: CreateBookingRequest) => bookingService.create(request))
 
-export const useCreateSeries = () =>
-  useInvalidatingMutation(({ request, dryRun }: { request: CreateSeriesRequest; dryRun: boolean }) =>
-    bookingService.createSeries(request, dryRun),
-  )
+/** A dry run only previews the series (nothing is written), so it must not invalidate/refetch any cached data. */
+export function useCreateSeries() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ request, dryRun }: { request: CreateSeriesRequest; dryRun: boolean }) => bookingService.createSeries(request, dryRun),
+    onSuccess: (_result, { dryRun }) => {
+      if (dryRun) return undefined
+      return queryClient.invalidateQueries({ queryKey: BOOKINGS_ROOT })
+    },
+  })
+}
 
 export const useCancelBooking = () =>
   useInvalidatingMutation(({ id, reason }: { id: string; reason: string | null }) => bookingService.cancel(id, reason))

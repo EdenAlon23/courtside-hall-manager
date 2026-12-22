@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { applyLang } from '../i18n'
 import { ApiError } from '../services/apiClient'
@@ -93,8 +93,8 @@ const legacyRow = {
   isActive: true,
 } as AdminUser
 
-function page(items: AdminUser[]): AdminUserPage {
-  return { items, page: 1, pageSize: 20, total: items.length }
+function page(items: AdminUser[], overrides: Partial<AdminUserPage> = {}): AdminUserPage {
+  return { items, page: 1, pageSize: 20, totalCount: items.length, ...overrides }
 }
 
 function renderPage() {
@@ -132,6 +132,21 @@ describe('UserAdminPage', () => {
     expect(within(coachTr).getByRole('button', { name: 'השבתה' })).toBeInTheDocument()
   })
 
+  it('changing the role select alone does not open the confirmation (WCAG 3.2.2: no context change from input)', async () => {
+    const user = userEvent.setup()
+    list.mockResolvedValue(page([connectedPlayerRow]))
+    renderPage()
+
+    const row = (await screen.findByText('דנה כהן')).closest('tr') as HTMLElement
+    const updateButton = within(row).getByRole('button', { name: 'עדכון תפקיד' })
+    expect(updateButton).toBeDisabled()
+
+    await user.selectOptions(within(row).getByRole('combobox'), 'Coach')
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(updateButton).toBeEnabled()
+  })
+
   it('warns that leaving the Player role disconnects the player card, and only disconnects after confirmation', async () => {
     const user = userEvent.setup()
     list.mockResolvedValue(page([connectedPlayerRow]))
@@ -140,8 +155,9 @@ describe('UserAdminPage', () => {
 
     const row = (await screen.findByText('דנה כהן')).closest('tr') as HTMLElement
     await user.selectOptions(within(row).getByRole('combobox'), 'Coach')
+    await user.click(within(row).getByRole('button', { name: 'עדכון תפקיד' }))
 
-    expect(await screen.findByText('עדכון תפקיד')).toBeInTheDocument()
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(screen.getByText('החיבור לכרטיס השחקן יתנתק גם הוא.', { exact: false })).toBeInTheDocument()
     expect(setRole).not.toHaveBeenCalled()
 
@@ -157,8 +173,9 @@ describe('UserAdminPage', () => {
 
     const row = (await screen.findByText('עדן לוי')).closest('tr') as HTMLElement
     await user.selectOptions(within(row).getByRole('combobox'), 'Coach')
+    await user.click(within(row).getByRole('button', { name: 'עדכון תפקיד' }))
 
-    expect(await screen.findByText('עדכון תפקיד')).toBeInTheDocument()
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(screen.queryByText('החיבור לכרטיס השחקן יתנתק גם הוא.', { exact: false })).not.toBeInTheDocument()
   })
 
@@ -255,6 +272,94 @@ describe('UserAdminPage', () => {
 
     expect(await screen.findByText(/סגור בחשבון הדמו המשותף/)).toBeInTheDocument()
     expect(list).not.toHaveBeenCalled()
+  })
+
+  it('pages: "הבא" loads and shows page 2, using totalCount to know there is one', async () => {
+    const user = userEvent.setup()
+    list.mockImplementation((_search: string, pageArg: number) =>
+      Promise.resolve(
+        pageArg === 2 ? page([activeCoachRow], { page: 2, totalCount: 25 }) : page([connectedPlayerRow], { page: 1, totalCount: 25 }),
+      ),
+    )
+    renderPage()
+
+    expect(await screen.findByText('דנה כהן')).toBeInTheDocument()
+    expect(screen.getByText('עמוד 1 מתוך 2')).toBeInTheDocument()
+    const nextButton = screen.getByRole('button', { name: 'הבא' })
+    expect(nextButton).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'הקודם' })).toBeDisabled()
+
+    await user.click(nextButton)
+
+    expect(await screen.findByText('יוסי כהן')).toBeInTheDocument()
+    expect(screen.queryByText('דנה כהן')).not.toBeInTheDocument()
+    expect(screen.getByText('עמוד 2 מתוך 2')).toBeInTheDocument()
+    expect(list).toHaveBeenLastCalledWith('', 2)
+  })
+
+  it("shows the API's own 409 message for a connect conflict, not the generic one", async () => {
+    const user = userEvent.setup()
+    list.mockResolvedValue(page([unconnectedPlayerRow]))
+    playerCandidates.mockResolvedValue([
+      { playerId: 'p10', fullName: 'עדן לוי', phoneMasked: '+97250***1234', teamNames: [], phoneMatches: true },
+    ])
+    connectPlayer.mockRejectedValue(new ApiError(409, 'הכרטיס כבר מחובר לחשבון אחר.'))
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'חיבור לכרטיס שחקן' }))
+    await user.click(await screen.findByRole('button', { name: 'חיבור' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('הכרטיס כבר מחובר לחשבון אחר.')
+    expect(screen.queryByText('כבר קיים פריט עם הפרטים האלה.')).not.toBeInTheDocument()
+  })
+
+  it('reactivates an inactive user and reflects the new status once confirmed', async () => {
+    const user = userEvent.setup()
+    const inactiveCoach: AdminUser = { ...activeCoachRow, isActive: false }
+    list.mockResolvedValueOnce(page([inactiveCoach])).mockResolvedValue(page([{ ...inactiveCoach, isActive: true }]))
+    setActive.mockResolvedValue({ ...inactiveCoach, isActive: true })
+    renderPage()
+
+    expect(await screen.findByText('לא פעיל')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'הפעלה' }))
+
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('הפעלת משתמש')).toBeInTheDocument()
+    expect(within(dialog).getByText('המשתמש/ת יוכל/תוכל להתחבר שוב.')).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'הפעלה' }))
+    expect(setActive).toHaveBeenCalledWith('u-coach', true)
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await screen.findByText('פעיל')).toBeInTheDocument()
+    expect(screen.queryByText('לא פעיל')).not.toBeInTheDocument()
+  })
+
+  it('shows a card per user (not the table) below the sm breakpoint, with actions directly visible', async () => {
+    const matchMediaSpy = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: query === '(max-width: 639px)',
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as unknown as MediaQueryList,
+    )
+    list.mockResolvedValue(page([activeCoachRow]))
+    renderPage()
+
+    expect(await screen.findByText('יוסי כהן')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    const card = screen.getByText('יוסי כהן').closest('li') as HTMLElement
+    expect(within(card).getByText('yossi@example.com')).toBeInTheDocument()
+    expect(within(card).getByRole('combobox')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'השבתה' })).toBeInTheDocument()
+
+    matchMediaSpy.mockRestore()
   })
 
   it('shows only English chrome in English mode, with no leaked Hebrew', async () => {

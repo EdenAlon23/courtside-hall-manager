@@ -53,6 +53,8 @@ const court: Court = {
   allowsHalfBooking: true,
 }
 
+const court2: Court = { ...court, id: 'c2', name: 'מגרש 2', sortOrder: 2 }
+
 const settings: HallSettings = {
   name: 'אולם',
   timeZoneId: 'Asia/Jerusalem',
@@ -91,16 +93,17 @@ function LocationProbe() {
     <div>
       <output data-testid="param-view">{params.get('view') ?? ''}</output>
       <output data-testid="param-date">{params.get('date') ?? ''}</output>
+      <output data-testid="param-court">{params.get('court') ?? ''}</output>
     </div>
   )
 }
 
-function renderCalendar(initialEntry: string) {
+function renderCalendar(initialEntry: string, courts: Court[] = [court]) {
   availability.mockResolvedValue(dayAvailability)
   weekAvailability.mockResolvedValue(weekFixture())
   list.mockResolvedValue([])
   teams.mockResolvedValue([])
-  courtsList.mockResolvedValue([court])
+  courtsList.mockResolvedValue(courts)
   getSettings.mockResolvedValue(settings)
   holidays.mockResolvedValue([])
 
@@ -134,8 +137,8 @@ describe('CalendarPage view switch and URL', () => {
   it('defaults to the day view, with no `view` param in the URL', async () => {
     renderCalendar('/calendar?date=2027-01-05')
 
-    expect(screen.getByRole('tab', { name: 'יום' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tab', { name: 'שבוע' })).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getByRole('button', { name: 'יום' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'שבוע' })).toHaveAttribute('aria-pressed', 'false')
     expect(await screen.findByRole('button', { name: 'היום הקודם' })).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.getByTestId('param-view')).toHaveTextContent('')
@@ -147,10 +150,10 @@ describe('CalendarPage view switch and URL', () => {
     renderCalendar('/calendar?date=2027-01-05')
     expect(await screen.findByRole('button', { name: 'היום הקודם' })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('tab', { name: 'שבוע' }))
+    await user.click(screen.getByRole('button', { name: 'שבוע' }))
 
     expect(await screen.findByRole('table')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'שבוע' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('button', { name: 'שבוע' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByRole('button', { name: 'היום הקודם' })).not.toBeInTheDocument()
     // Tuesday 2027-01-05 belongs to the week that starts Sunday 2027-01-03.
     expect(screen.getByTestId('param-view')).toHaveTextContent('week')
@@ -160,7 +163,7 @@ describe('CalendarPage view switch and URL', () => {
   it('lands directly in week view when the URL already has view=week', async () => {
     renderCalendar('/calendar?view=week&date=2027-01-03')
 
-    expect(screen.getByRole('tab', { name: 'שבוע' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('button', { name: 'שבוע' })).toHaveAttribute('aria-pressed', 'true')
     expect(await screen.findByRole('table')).toBeInTheDocument()
     expect(screen.getByLabelText('מגרש')).toBeInTheDocument()
     expect(screen.getByTestId('param-view')).toHaveTextContent('week')
@@ -172,7 +175,7 @@ describe('CalendarPage view switch and URL', () => {
     renderCalendar('/calendar?view=week&date=2027-01-03')
     await screen.findByRole('table')
 
-    await user.click(screen.getByRole('tab', { name: 'יום' }))
+    await user.click(screen.getByRole('button', { name: 'יום' }))
 
     expect(await screen.findByRole('button', { name: 'היום הקודם' })).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
@@ -190,5 +193,48 @@ describe('CalendarPage view switch and URL', () => {
     expect(await screen.findByRole('button', { name: 'היום הקודם' })).toBeInTheDocument()
     expect(screen.getByTestId('param-view')).toHaveTextContent('')
     expect(screen.getByTestId('param-date')).toHaveTextContent('2027-01-03')
+  })
+})
+
+describe('CalendarPage: the picked court is kept in the URL', () => {
+  afterEach(() => {
+    vi.clearAllMocks()
+    window.localStorage.clear()
+  })
+
+  it('writes `court=<id>` to the URL when another court is picked in the week view, so a reload/back keeps it', async () => {
+    const user = userEvent.setup()
+    renderCalendar('/calendar?view=week&date=2027-01-03', [court, court2])
+    await screen.findByRole('table')
+    expect(screen.getByTestId('param-court')).toHaveTextContent('')
+
+    await user.selectOptions(screen.getByLabelText('מגרש'), 'c2')
+
+    expect(screen.getByTestId('param-court')).toHaveTextContent('c2')
+    expect(weekAvailability).toHaveBeenLastCalledWith('2027-01-03', 'c2')
+  })
+
+  it('restores the court from the URL on load (reload/back), in both the week and day views', async () => {
+    renderCalendar('/calendar?view=week&date=2027-01-03&court=c2', [court, court2])
+    await screen.findByRole('table')
+
+    expect(screen.getByLabelText('מגרש')).toHaveValue('c2')
+    expect(weekAvailability).toHaveBeenLastCalledWith('2027-01-03', 'c2')
+  })
+
+  it('ignores a `court` id in the URL that is not a known (active) court, and falls back to the default', async () => {
+    renderCalendar('/calendar?view=week&date=2027-01-03&court=does-not-exist', [court, court2])
+    await screen.findByRole('table')
+
+    expect(screen.getByLabelText('מגרש')).toHaveValue('c1')
+    expect(weekAvailability).toHaveBeenLastCalledWith('2027-01-03', 'c1')
+  })
+
+  it('announces the court and the number of free hours once, for the week view', async () => {
+    renderCalendar('/calendar?view=week&date=2027-01-03')
+    await screen.findByRole('table')
+
+    // `<output>` also carries an implicit status role (the URL probe), so this is matched by text, not `getByRole('status')`.
+    expect(screen.getByText('הזמינות של מגרש 1 עודכנה: 7 שעות פנויות השבוע.', { selector: 'p[role="status"]' })).toBeInTheDocument()
   })
 })

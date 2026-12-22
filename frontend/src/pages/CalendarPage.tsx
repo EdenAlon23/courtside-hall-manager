@@ -26,6 +26,8 @@ import type { Booking, CourtArea, CourtAvailability, IsoDate } from '../models/b
 import { STATUS_LABELS, courtWithArea } from '../utils/bookingLabels'
 import { formatShekels } from '../utils/currency'
 import { buildDurations, buildStartTimes, dateOf, startOfWeek, timeOf, timeRangeOf, todayInHall, utcRangeAround } from '../utils/hallTime'
+import { motionSafeScrollBehavior } from '../utils/motion'
+import { countFreeHours } from '../utils/weekAvailability'
 import { BallLoader } from '../components/BallLoader'
 import { getLang, t } from '../i18n'
 
@@ -46,7 +48,7 @@ export function CalendarPage() {
   const view: CalendarView = searchParams.get('view') === 'week' ? 'week' : 'day'
   const date: IsoDate = searchParams.get('date') || todayInHall()
   const weekStart = startOfWeek(date)
-  const [selectedCourt, setSelectedCourt] = useState<string | null>(null)
+  const courtParam = searchParams.get('court')
   /** The court whose availability popup is open (from the court pictures). */
   const [popupCourtId, setPopupCourtId] = useState<string | null>(null)
   const [draft, setDraft] = useState<BookingDraft | null>(null)
@@ -78,6 +80,13 @@ export function CalendarPage() {
       params.set('date', openDate)
       return params
     })
+  /** Kept in the URL (`court=<id>`) for both views, so a reload or the back button keeps the picked court (BR). */
+  const setCourt = (id: string) =>
+    setSearchParams((prev) => {
+      const params = new URLSearchParams(prev)
+      params.set('court', id)
+      return params
+    })
 
   const availability = useAvailability(date)
   const settings = useHallSettings()
@@ -87,6 +96,8 @@ export function CalendarPage() {
   const visibleBookings = useBookingsInRange(range.fromUtc, range.toUtc, canBook)
   const createBooking = useCreateBooking()
   const createSeries = useCreateSeries()
+  // An unknown/stale `court` id (e.g. a court since deactivated) is ignored rather than erroring: fall back to the default.
+  const selectedCourt = courtParam && (courts.data ?? []).some((c) => c.id === courtParam) ? courtParam : null
   const weekCourtId = selectedCourt ?? courts.data?.[0]?.id ?? null
   const weekAvailability = useWeekAvailability(weekStart, view === 'week' ? weekCourtId : null)
 
@@ -145,22 +156,22 @@ export function CalendarPage() {
 
       {notice ? <SuccessNotice key={notice} message={notice} onClose={() => setNotice(null)} /> : null}
 
-      <div role="tablist" aria-label={t('תצוגת היומן')} className="inline-flex gap-1 rounded-xl bg-slate-100 p-1">
+      {/* Plain buttons, not the `tab`/`tabpanel` ARIA pattern: there is no roving-tabindex arrow-key navigation here,
+          and (unlike UtilizationReportPage's range buttons, the same pattern) each press swaps the whole view below. */}
+      <div role="group" aria-label={t('תצוגת היומן')} className="flex gap-1 rounded-xl bg-slate-100 p-1">
         <button
           type="button"
-          role="tab"
-          aria-selected={view === 'day'}
+          aria-pressed={view === 'day'}
           onClick={() => setView('day')}
-          className={`min-h-9 rounded-lg px-4 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-brand-500 ${view === 'day' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600 hover:text-ink'}`}
+          className="min-h-9 rounded-lg px-4 text-sm font-semibold text-slate-600 transition focus-visible:ring-2 focus-visible:ring-brand-500 aria-pressed:bg-white aria-pressed:text-brand-700 aria-pressed:shadow-sm"
         >
           {t('יום')}
         </button>
         <button
           type="button"
-          role="tab"
-          aria-selected={view === 'week'}
+          aria-pressed={view === 'week'}
           onClick={() => setView('week')}
-          className={`min-h-9 rounded-lg px-4 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-brand-500 ${view === 'week' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600 hover:text-ink'}`}
+          className="min-h-9 rounded-lg px-4 text-sm font-semibold text-slate-600 transition focus-visible:ring-2 focus-visible:ring-brand-500 aria-pressed:bg-white aria-pressed:text-brand-700 aria-pressed:shadow-sm"
         >
           {t('שבוע')}
         </button>
@@ -171,7 +182,7 @@ export function CalendarPage() {
           onUseProposal={(proposed) => {
             createBooking.reset()
             setDate(proposed.date)
-            setSelectedCourt(proposed.courtId)
+            setCourt(proposed.courtId)
             setDraft(proposed)
           }}
         />
@@ -190,7 +201,7 @@ export function CalendarPage() {
               label={t('מגרש')}
               value={weekCourtId ?? ''}
               options={(courts.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
-              onChange={(e) => setSelectedCourt(e.target.value)}
+              onChange={(e) => setCourt(e.target.value)}
             />
           </div>
         </>
@@ -210,6 +221,16 @@ export function CalendarPage() {
         <>
           <FormAlert error={weekAvailability.error} />
           {weekAvailability.isPending ? <BallLoader label={t('טוען זמינות…')} /> : null}
+          {/* Announces the result once per change of court or week (the text only changes when the data does, same
+              technique as UtilizationReportPage's range/court announcement). */}
+          <p role="status" className="sr-only">
+            {weekAvailability.isSuccess
+              ? t('הזמינות של {court} עודכנה: {hours} שעות פנויות השבוע.', {
+                  court: weekAvailability.data.courtName,
+                  hours: countFreeHours(weekAvailability.data),
+                })
+              : ''}
+          </p>
           {weekAvailability.data ? <WeekAvailabilityTable week={weekAvailability.data} onOpenDay={openDay} /> : null}
         </>
       ) : null}
@@ -250,15 +271,17 @@ export function CalendarPage() {
               canBook={canBook}
               onBook={(startTime, area) => {
                 setPopupCourtId(null)
-                setSelectedCourt(popupCourt.courtId)
+                setCourt(popupCourt.courtId)
                 openDraft(popupCourt.courtId, startTime, area)
               }}
               onShowInCalendar={() => {
                 setPopupCourtId(null)
-                setSelectedCourt(popupCourt.courtId)
+                setCourt(popupCourt.courtId)
                 // After the dialog closes, bring that court's column into view (on mobile it is the only one shown).
                 requestAnimationFrame(() =>
-                  document.getElementById(`court-${popupCourt.courtId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+                  document
+                    .getElementById(`court-${popupCourt.courtId}`)
+                    ?.scrollIntoView({ behavior: motionSafeScrollBehavior(), block: 'start' }),
                 )
               }}
               onClose={() => setPopupCourtId(null)}
