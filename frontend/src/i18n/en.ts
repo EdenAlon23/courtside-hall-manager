@@ -680,4 +680,22 @@ export const en: Record<string, string> = {
   "משתמשים": "Users",
   "בקשות פרטיות": "Privacy requests",
   "מחיקה אוטומטית": "Automatic deletion",
+  "דוח ניצולת": "Utilization report",
+  "כמה מהזמן הפתוח של האולם מנוצל, לפי מגרש, יום ושעה - כדי לאתר את השעות המתות.":
+    "How much of the hall's open time is used, by court, weekday and hour - to find the dead hours.",
+  "טווח תאריכים": "Date range",
+  "7 הימים האחרונים": "Last 7 days",
+  "7 הימים הקרובים": "Next 7 days",
+  "כל המגרשים": "All courts",
+  "טוען את הדוח…": "Loading the report…",
+  "אין הזמנות מאושרות בטווח הזה.": "There are no confirmed bookings in this range.",
+  "ניצולת כוללת": "Total utilization",
+  "{booked} מתוך {available} שעות פתוחות הוזמנו": "{booked} of {available} open hours were booked",
+  "השעה העמוסה ביותר היא {busyDay} {busyHour} ({busyPct}), והשקטה ביותר היא {quietDay} {quietHour} ({quietPct}).":
+    "The busiest hour is {busyDay} {busyHour} ({busyPct}), and the quietest is {quietDay} {quietHour} ({quietPct}).",
+  "ניצולת לפי מגרש": "Utilization by court",
+  "{booked} מתוך {available} שע׳": "{booked} of {available} hrs",
+  "מפת חום: יום ושעה": "Heatmap: weekday and hour",
+  "ניצולת לפי יום בשבוע ושעה": "Utilization by weekday and hour",
+  "יום / שעה": "Day / hour",
 }

@@ -16,6 +16,7 @@ const PAGE_TITLES: [path: string, title: string][] = [
   ['/inbox', t('הודעות')],
   ['/profile', t('הפרופיל שלי')],
   ['/admin/payments', t('תשלומים פתוחים')],
+  ['/admin/utilization', t('דוח ניצולת')],
   ['/admin/settings', t('הגדרות אולם')],
   ['/admin/audit', t('יומן ביקורת')],
 ]

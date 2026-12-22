@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { PaymentDialog } from '../components/PaymentDialog'
 import { useOutstandingReport, useRecordPayment } from '../hooks/useBookings'
 import type { OutstandingRow } from '../models/booking'
@@ -16,7 +17,15 @@ export function PaymentsPage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-extrabold">{t('תשלומים פתוחים')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-extrabold">{t('תשלומים פתוחים')}</h1>
+        <Link
+          to="/admin/utilization"
+          className="min-h-9 rounded-full px-3 py-1 text-sm font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50"
+        >
+          {t('דוח ניצולת')}
+        </Link>
+      </div>
 
       {report.isPending ? <BallLoader label={t('טוען…')} /> : null}
       {report.isError ? (
