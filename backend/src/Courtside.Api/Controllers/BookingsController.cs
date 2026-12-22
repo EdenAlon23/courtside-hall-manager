@@ -72,13 +72,22 @@ public sealed class BookingsController(IBookingService bookingService, IPaymentS
 
 [ApiController]
 [Route("api/v1/availability")]
-public sealed class AvailabilityController(IAvailabilityService availabilityService) : ControllerBase
+public sealed class AvailabilityController(IAvailabilityService availabilityService, IWeekAvailabilityService weekAvailabilityService) : ControllerBase
 {
     /// <summary>Free/taken slots for one hall-local date. Public and anonymous: no booking details are exposed.</summary>
     [HttpGet]
     [AllowAnonymous]
     public Task<AvailabilityDto> Get([FromQuery] DateOnly date, [FromQuery] Guid? courtId, CancellationToken ct) =>
         availabilityService.GetAsync(date, courtId, ct);
+
+    /// <summary>Week view (B2/D1) of one court: a day/hour grid of Free/Taken/Partial/Unavailable, no booking details.</summary>
+    [HttpGet("week")]
+    [AllowAnonymous]
+    [ProducesResponseType<WeekAvailabilityDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<WeekAvailabilityDto> GetWeek([FromQuery] DateOnly start, [FromQuery] Guid courtId, CancellationToken ct) =>
+        weekAvailabilityService.GetAsync(start, courtId, ct);
 }
 
 [ApiController]

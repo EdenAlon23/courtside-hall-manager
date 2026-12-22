@@ -54,18 +54,17 @@ internal sealed class AvailabilityService(
                 var slotEnd = slotStart.AddMinutes(settings.SlotMinutes);
                 var startUtc = BookingRules.TryToUtc(slotStart, clock.HallTimeZone);
                 var endUtc = BookingRules.TryToUtc(slotEnd, clock.HallTimeZone);
-                bool Booked(CourtArea area) => startUtc is { } s && endUtc is { } e
-                    && busy.Any(b => BookingRules.Clashes(b, court.Id, area, s, e));
-                bool Free(CourtArea area) => startUtc is { } s && s > now && endUtc is not null && !Booked(area);
-                var halves = court.AllowsHalfBooking;
+                var slot = startUtc is { } s && endUtc is { } e
+                    ? SlotAvailability.Evaluate(busy, court.Id, court.AllowsHalfBooking, s, e, now)
+                    : SlotAvailability.Result.Unavailable;
                 slots.Add(new AvailabilitySlotDto(
                     slotStart,
                     slotEnd,
-                    Free(CourtArea.Full),
-                    halves && Free(CourtArea.HalfA),
-                    halves && Free(CourtArea.HalfB),
-                    Booked(CourtArea.HalfA),
-                    Booked(CourtArea.HalfB)));
+                    slot.FullFree,
+                    slot.HalfAFree,
+                    slot.HalfBFree,
+                    slot.HalfABooked,
+                    slot.HalfBBooked));
             }
             result.Add(new CourtAvailabilityDto(court.Id, court.Name, court.AllowsHalfBooking, slots));
         }

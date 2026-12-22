@@ -109,6 +109,9 @@ public interface IPlayerRepository
 
     Task<Player?> GetByUserIdAsync(Guid userId, CancellationToken ct);
 
+    /// <summary>The connected player (with teams) for each of the given users, keyed by user id. One query, not one per row.</summary>
+    Task<IReadOnlyDictionary<Guid, Player>> GetByUserIdsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct);
+
     /// <summary>Roster rows with the player and the player's other memberships (for "also plays in").</summary>
     Task<IReadOnlyList<TeamMember>> GetRosterAsync(Guid teamId, CancellationToken ct);
 
@@ -123,6 +126,23 @@ public interface IPlayerRepository
     /// Memberships, RSVPs and stat lines cascade in the database. Committed by the unit of work.
     /// </summary>
     Task RemoveWithHistoryAsync(Player player, CancellationToken ct);
+
+    /// <summary>
+    /// Cards free to connect (user administration, A4): not connected to any account, and on at least one team.
+    /// <paramref name="nameSearch"/> matches the name; without it, only cards whose phone equals
+    /// <paramref name="accountPhoneE164"/> are returned. Cards with a matching phone come first, then by name.
+    /// </summary>
+    Task<IReadOnlyList<Player>> SearchCandidatesAsync(string? nameSearch, string? accountPhoneE164, int take, CancellationToken ct);
+
+    /// <summary>
+    /// Atomically connects the player to the user, but only if the player is not already connected to anyone.
+    /// Returns false when it lost the race (to another connect of the same card, or of another card to the same
+    /// account, caught here as the unique-index violation it causes).
+    /// </summary>
+    Task<bool> TryConnectUserAsync(Guid playerId, Guid userId, CancellationToken ct);
+
+    /// <summary>Disconnects whichever card is connected to the user, if any. A no-op when none is.</summary>
+    Task DisconnectByUserIdAsync(Guid userId, CancellationToken ct);
 }
 
 /// <summary>Queries behind the privacy features: the personal-data export, account deletion checks and retention purges.</summary>

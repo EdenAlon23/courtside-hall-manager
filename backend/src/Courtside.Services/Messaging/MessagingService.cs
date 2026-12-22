@@ -203,10 +203,9 @@ internal sealed class MessagingService(
         _ => (null, "Unsupported channel."),
     };
 
-    /// <summary>Delivery reports show "+972-50-***-4567", enough to identify the number without exposing it in full.</summary>
-    private static string? MaskDestination(MessageRecipient r) => r.Destination is { Length: > 7 } d && r.Channel is NotificationChannel.Sms or NotificationChannel.WhatsApp
-        ? $"{d[..6]}***{d[^4..]}"
-        : r.Destination;
+    /// <summary>Delivery reports mask SMS/WhatsApp destinations (see <see cref="PhoneNumbers.Mask"/>).</summary>
+    private static string? MaskDestination(MessageRecipient r) =>
+        r.Channel is NotificationChannel.Sms or NotificationChannel.WhatsApp ? PhoneNumbers.Mask(r.Destination) : r.Destination;
 
     private static MessageDto ToDto(Message m, string? teamName, string senderName)
     {

@@ -18,6 +18,20 @@ internal sealed class PlayerRepository(CourtsideDbContext db) : IPlayerRepositor
         db.Players.Include(p => p.Memberships).ThenInclude(m => m.Team).ThenInclude(t => t!.Coach)
             .FirstOrDefaultAsync(p => p.UserId == userId, ct);
 
+    public async Task<IReadOnlyDictionary<Guid, Player>> GetByUserIdsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    {
+        if (userIds.Count == 0)
+        {
+            return new Dictionary<Guid, Player>();
+        }
+
+        var players = await db.Players.AsNoTracking().Include(p => p.Memberships).ThenInclude(m => m.Team)
+            .Where(p => p.UserId != null && userIds.Contains(p.UserId!.Value))
+            .AsSplitQuery()
+            .ToListAsync(ct);
+        return players.ToDictionary(p => p.UserId!.Value);
+    }
+
     public async Task<IReadOnlyList<TeamMember>> GetRosterAsync(Guid teamId, CancellationToken ct) =>
         // Identity resolution permits the Player -> Memberships -> Team back-reference (a plain no-tracking query rejects the cycle).
         await db.TeamMembers.AsNoTrackingWithIdentityResolution()
@@ -45,6 +59,55 @@ internal sealed class PlayerRepository(CourtsideDbContext db) : IPlayerRepositor
         db.MessageRecipients.RemoveRange(await db.MessageRecipients.Where(r => r.PlayerId == player.Id).ToListAsync(ct));
         db.Players.Remove(player);
     }
+
+    public async Task<IReadOnlyList<Player>> SearchCandidatesAsync(string? nameSearch, string? accountPhoneE164, int take, CancellationToken ct)
+    {
+        var hasNameSearch = !string.IsNullOrWhiteSpace(nameSearch);
+        if (!hasNameSearch && accountPhoneE164 is null)
+        {
+            // "Without it, only cards with a matching phone are returned": no phone on the account means no matches.
+            return [];
+        }
+
+        var query = db.Players.AsNoTracking().Include(p => p.Memberships).ThenInclude(m => m.Team)
+            .Where(p => p.UserId == null && p.Memberships.Count > 0);
+
+        query = hasNameSearch
+            ? query.Where(p => EF.Functions.ILike(p.FullName, $"%{EscapeLike(nameSearch!.Trim())}%", "\\"))
+            : query.Where(p => p.PhoneE164 == accountPhoneE164);
+
+        return await query
+            .OrderByDescending(p => accountPhoneE164 != null && p.PhoneE164 == accountPhoneE164)
+            .ThenBy(p => p.FullName)
+            .Take(take)
+            .AsSplitQuery()
+            .ToListAsync(ct);
+    }
+
+    public async Task<bool> TryConnectUserAsync(Guid playerId, Guid userId, CancellationToken ct)
+    {
+        try
+        {
+            return await db.Players
+                .Where(p => p.Id == playerId && p.UserId == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.UserId, userId), ct) == 1;
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Lost the race: another card was connected to this same account a moment ago (IX_Players_UserId).
+            return false;
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            return false;
+        }
+    }
+
+    public Task DisconnectByUserIdAsync(Guid userId, CancellationToken ct) =>
+        db.Players.Where(p => p.UserId == userId).ExecuteUpdateAsync(s => s.SetProperty(p => p.UserId, (Guid?)null), ct);
+
+    private static string EscapeLike(string value) =>
+        value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 }
 
 internal sealed class TeamEventRepository(CourtsideDbContext db) : ITeamEventRepository

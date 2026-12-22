@@ -22,6 +22,10 @@ public static class ServerText
     public const string LastAdmin = "You are the only admin. Make someone else an admin before deleting your account.";
     public const string WrongPassword = "Password is incorrect.";
 
+    public const string AccountMustBePlayer = "The account must be a Player to connect a card.";
+    public const string CardAlreadyConnected = "This card is already connected to another account.";
+    public const string AccountAlreadyConnected = "This account is already connected to another card.";
+
     public const string RosterImportFileRequired = "A CSV file is required.";
     public const string RosterImportFileTooLarge = "The file must be 64 KB or smaller.";
     public const string RosterImportFileNotUtf8 = "The file must be UTF-8 text.";
@@ -69,6 +73,9 @@ public static class ServerText
         [StillCoaching] = "את/ה עדיין מאמן/ת קבוצות פעילות. יש לבקש ממנהל האולם להעביר אותן למאמן אחר קודם.",
         [LastAdmin] = "את/ה המנהל/ת היחיד/ה. יש למנות מנהל נוסף לפני מחיקת החשבון.",
         [WrongPassword] = "הסיסמה שגויה.",
+        [AccountMustBePlayer] = "החשבון חייב להיות מסוג שחקן כדי לחבר כרטיס.",
+        [CardAlreadyConnected] = "הכרטיס הזה כבר מחובר לחשבון אחר.",
+        [AccountAlreadyConnected] = "החשבון הזה כבר מחובר לכרטיס אחר.",
         [RosterImportFileRequired] = "יש להעלות קובץ CSV.",
         [RosterImportFileTooLarge] = "הקובץ חייב להיות עד 64KB.",
         [RosterImportFileNotUtf8] = "הקובץ חייב להיות בקידוד UTF-8.",
