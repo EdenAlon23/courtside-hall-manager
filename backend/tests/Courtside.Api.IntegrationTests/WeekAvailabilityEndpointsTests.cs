@@ -83,6 +83,39 @@ public sealed class WeekAvailabilityEndpointsTests(CourtsideApiFactory factory)
     }
 
     [Fact]
+    public async Task WeekEndpoint_MissingStart_Returns400()
+    {
+        var admin = await factory.LoginAsAsync("Admin");
+        var courtId = await NewCourtAsync(admin);
+
+        var response = await factory.CreateClient().GetAsync(
+            new Uri($"/api/v1/availability/week?courtId={courtId}", UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task WeekEndpoint_MissingCourtId_Returns400()
+    {
+        var response = await factory.CreateClient().GetAsync(
+            new Uri($"/api/v1/availability/week?start={FutureDay(10):yyyy-MM-dd}", UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task WeekEndpoint_MalformedStart_Returns400()
+    {
+        var admin = await factory.LoginAsAsync("Admin");
+        var courtId = await NewCourtAsync(admin);
+
+        var response = await factory.CreateClient().GetAsync(
+            new Uri($"/api/v1/availability/week?start=not-a-date&courtId={courtId}", UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task WeekEndpoint_UnknownCourtId_Returns404()
     {
         var response = await factory.CreateClient().GetAsync(

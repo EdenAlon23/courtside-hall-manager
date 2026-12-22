@@ -6,6 +6,15 @@ namespace Courtside.Core.Abstractions.Repositories;
 public interface IUserRepository
 {
     Task<User?> GetByIdAsync(Guid id, CancellationToken ct);
+
+    /// <summary>
+    /// Same as <see cref="GetByIdAsync"/>, but locks the row (SELECT ... FOR UPDATE) until the ambient transaction
+    /// commits or rolls back. Callers must only use this inside <see cref="IUnitOfWork.ExecuteSeriallyAsync"/>, so a
+    /// concurrent change to the same user (a role change racing a card connect, for example) waits for this one to
+    /// finish and then sees its committed result, instead of acting on a stale read.
+    /// </summary>
+    Task<User?> GetByIdForUpdateAsync(Guid id, CancellationToken ct);
+
     Task<User?> GetByEmailAsync(string normalizedEmail, CancellationToken ct);
     Task<bool> EmailExistsAsync(string normalizedEmail, CancellationToken ct);
     Task<(IReadOnlyList<User> Items, int Total)> SearchAsync(string? search, int page, int pageSize, CancellationToken ct);
@@ -53,6 +62,15 @@ public interface IHallSettingsRepository
 public interface IUnitOfWork
 {
     Task SaveChangesAsync(CancellationToken ct);
+
+    /// <summary>
+    /// Runs <paramref name="operation"/> and the changes it queues (entity edits, <c>Add</c>s, and audit entries)
+    /// as one retried transaction, the same pattern used internally for serialized booking writes. Because the
+    /// retrying execution strategy can run <paramref name="operation"/> again from scratch after a transient
+    /// failure, it must only read/lock rows and queue changes on tracked entities/repositories; it must have no
+    /// effect outside the database (no emails, no return value capture that assumes a single run).
+    /// </summary>
+    Task ExecuteSeriallyAsync(Func<CancellationToken, Task> operation, CancellationToken ct);
 }
 
 public sealed record BookingQuery(DateTimeOffset FromUtc, DateTimeOffset ToUtc, Guid? CourtId, Guid? TeamId, Guid? VisibleToCoachId);

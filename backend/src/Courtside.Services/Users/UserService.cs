@@ -61,24 +61,38 @@ internal sealed class UserService(
             throw new ConflictException("You cannot change your own role.");
         }
 
-        var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException(nameof(User), userId);
-        EnsureNotSharedDemo(user);
-        // Rule: changing the role away from Player also disconnects the card.
-        var mustDisconnect = user.Role == UserRole.Player && role != UserRole.Player;
-        user.Role = role;
-        user.UpdatedAt = clock.UtcNow;
-        // Existing access tokens carry the old role for up to 15 minutes; force re-login so the change applies now.
-        await refreshTokens.RevokeAllForUserAsync(user.Id, clock.UtcNow, ct);
-        audit.Record(AuditActions.RoleChanged, nameof(User), user.Id.ToString(), new { role = role.ToString() }, actorId);
-        await unitOfWork.SaveChangesAsync(ct);
-
-        var connectedPlayer = await players.GetByUserIdAsync(userId, ct);
-        if (mustDisconnect && connectedPlayer is not null)
+        User user = null!;
+        Player? connectedPlayer = null;
+        await unitOfWork.ExecuteSeriallyAsync(async opCt =>
         {
-            await players.DisconnectByUserIdAsync(userId, ct);
-            await audit.RecordNowAsync(AuditActions.PlayerDisconnected, nameof(User), userId.ToString(), ct, new { playerId = connectedPlayer.Id, reason = "role-changed" }, actorId);
-            connectedPlayer = null;
-        }
+            // Locks the row before deciding anything: a connect request racing this one either finishes first (and
+            // this then sees its committed role/connection) or waits here until this transaction commits.
+            user = await users.GetByIdForUpdateAsync(userId, opCt) ?? throw new NotFoundException(nameof(User), userId);
+            EnsureNotSharedDemo(user);
+
+            if (user.Role == role)
+            {
+                // No-op: same role again, no sign-out, no audit entry.
+                connectedPlayer = await players.GetByUserIdAsync(userId, opCt);
+                return;
+            }
+
+            // Rule: changing the role away from Player also disconnects the card.
+            var mustDisconnect = user.Role == UserRole.Player && role != UserRole.Player;
+            user.Role = role;
+            user.UpdatedAt = clock.UtcNow;
+            // Existing access tokens carry the old role for up to 15 minutes; force re-login so the change applies now.
+            await refreshTokens.RevokeAllForUserAsync(user.Id, clock.UtcNow, opCt);
+            audit.Record(AuditActions.RoleChanged, nameof(User), user.Id.ToString(), new { role = role.ToString() }, actorId);
+
+            connectedPlayer = await players.GetByUserIdAsync(userId, opCt);
+            if (mustDisconnect && connectedPlayer is not null)
+            {
+                await players.DisconnectByUserIdAsync(userId, opCt);
+                audit.Record(AuditActions.PlayerDisconnected, nameof(User), userId.ToString(), new { playerId = connectedPlayer.Id, reason = "role-changed" }, actorId);
+                connectedPlayer = null;
+            }
+        }, ct);
 
         return user.ToAdminDto(connectedPlayer);
     }
@@ -90,16 +104,27 @@ internal sealed class UserService(
             throw new ConflictException("You cannot deactivate your own account.");
         }
 
-        var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException(nameof(User), userId);
-        EnsureNotSharedDemo(user);
-        user.IsActive = isActive;
-        user.UpdatedAt = clock.UtcNow;
-        if (!isActive)
+        User user = null!;
+        await unitOfWork.ExecuteSeriallyAsync(async opCt =>
         {
-            await refreshTokens.RevokeAllForUserAsync(user.Id, clock.UtcNow, ct);
-        }
-        audit.Record(AuditActions.StatusChanged, nameof(User), user.Id.ToString(), new { isActive }, actorId);
-        await unitOfWork.SaveChangesAsync(ct);
+            user = await users.GetByIdForUpdateAsync(userId, opCt) ?? throw new NotFoundException(nameof(User), userId);
+            EnsureNotSharedDemo(user);
+
+            if (user.IsActive == isActive)
+            {
+                // No-op: same status again, no sign-out, no audit entry.
+                return;
+            }
+
+            user.IsActive = isActive;
+            user.UpdatedAt = clock.UtcNow;
+            if (!isActive)
+            {
+                await refreshTokens.RevokeAllForUserAsync(user.Id, clock.UtcNow, opCt);
+            }
+            audit.Record(AuditActions.StatusChanged, nameof(User), user.Id.ToString(), new { isActive }, actorId);
+        }, ct);
+
         var connectedPlayer = await players.GetByUserIdAsync(userId, ct);
         return user.ToAdminDto(connectedPlayer);
     }
@@ -124,59 +149,68 @@ internal sealed class UserService(
         await connectValidator.EnsureValidAsync(request, ct);
         var playerId = request.PlayerId;
 
-        var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException(nameof(User), userId);
-        EnsureNotSharedDemo(user);
-        EnsureIsPlayerAccount(user);
-
-        var player = await players.GetByIdAsync(playerId, ct);
-        if (player is null || player.Memberships.Count == 0)
+        User user = null!;
+        Player? result = null;
+        await unitOfWork.ExecuteSeriallyAsync(async opCt =>
         {
-            throw new NotFoundException(nameof(Player), playerId);
-        }
+            // Locks the row before re-checking the role: a role change racing this one either committed first (and
+            // this then sees the new, non-Player role and answers 409) or waits here until this transaction commits.
+            user = await users.GetByIdForUpdateAsync(userId, opCt) ?? throw new NotFoundException(nameof(User), userId);
+            EnsureNotSharedDemo(user);
+            EnsureIsPlayerAccount(user);
 
-        if (player.UserId == userId)
-        {
-            // The same connection again: no-op, 200.
-            return user.ToAdminDto(player);
-        }
+            var player = await players.GetByIdAsync(playerId, opCt);
+            if (player is null || player.Memberships.Count == 0)
+            {
+                throw new NotFoundException(nameof(Player), playerId);
+            }
 
-        if (player.UserId is not null)
-        {
-            throw new ConflictException(ServerText.Localize(ServerText.CardAlreadyConnected));
-        }
+            if (player.UserId == userId)
+            {
+                // The same connection again: no-op, 200.
+                result = player;
+                return;
+            }
 
-        var existing = await players.GetByUserIdAsync(userId, ct);
-        if (existing is not null && existing.Id != playerId)
-        {
-            throw new ConflictException(ServerText.Localize(ServerText.AccountAlreadyConnected));
-        }
+            if (player.UserId is not null)
+            {
+                throw new ConflictException(ServerText.Localize(ServerText.CardAlreadyConnected));
+            }
 
-        if (!await players.TryConnectUserAsync(playerId, userId, ct))
-        {
-            // Lost the race: a concurrent request connected this card (or this account) a moment ago.
-            throw new ConflictException(ServerText.Localize(ServerText.CardAlreadyConnected));
-        }
+            var existing = await players.GetByUserIdAsync(userId, opCt);
+            if (existing is not null && existing.Id != playerId)
+            {
+                throw new ConflictException(ServerText.Localize(ServerText.AccountAlreadyConnected));
+            }
 
-        audit.Record(AuditActions.PlayerConnected, nameof(User), userId.ToString(), new { playerId }, actorId);
-        await unitOfWork.SaveChangesAsync(ct);
-        return user.ToAdminDto(player);
+            if (!await players.TryConnectUserAsync(playerId, userId, opCt))
+            {
+                // Lost the race: a concurrent request connected this card (or this account) a moment ago.
+                throw new ConflictException(ServerText.Localize(ServerText.CardAlreadyConnected));
+            }
+
+            audit.Record(AuditActions.PlayerConnected, nameof(User), userId.ToString(), new { playerId }, actorId);
+            result = player;
+        }, ct);
+
+        return user.ToAdminDto(result);
     }
 
-    public async Task DisconnectPlayerAsync(Guid actorId, Guid userId, CancellationToken ct)
-    {
-        var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException(nameof(User), userId);
-        EnsureNotSharedDemo(user);
-
-        var player = await players.GetByUserIdAsync(userId, ct);
-        if (player is null)
+    public async Task DisconnectPlayerAsync(Guid actorId, Guid userId, CancellationToken ct) =>
+        await unitOfWork.ExecuteSeriallyAsync(async opCt =>
         {
-            return; // 204, nothing was connected
-        }
+            var user = await users.GetByIdForUpdateAsync(userId, opCt) ?? throw new NotFoundException(nameof(User), userId);
+            EnsureNotSharedDemo(user);
 
-        await players.DisconnectByUserIdAsync(userId, ct);
-        audit.Record(AuditActions.PlayerDisconnected, nameof(User), userId.ToString(), new { playerId = player.Id }, actorId);
-        await unitOfWork.SaveChangesAsync(ct);
-    }
+            var player = await players.GetByUserIdAsync(userId, opCt);
+            if (player is null)
+            {
+                return; // 204, nothing was connected
+            }
+
+            await players.DisconnectByUserIdAsync(userId, opCt);
+            audit.Record(AuditActions.PlayerDisconnected, nameof(User), userId.ToString(), new { playerId = player.Id }, actorId);
+        }, ct);
 
     /// <summary>The demo logins must keep working for every visitor, so nobody can demote or deactivate them.</summary>
     private static void EnsureNotSharedDemo(User user)

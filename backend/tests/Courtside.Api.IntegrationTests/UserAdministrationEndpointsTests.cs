@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 
 using Courtside.Core.Entities;
+using Courtside.Core.Enums;
 using Courtside.Data.Persistence;
 
 using Microsoft.EntityFrameworkCore;
@@ -292,6 +293,38 @@ public sealed class UserAdministrationEndpointsTests(CourtsideApiFactory factory
         Assert.Single(results, r => r.StatusCode == HttpStatusCode.Conflict);
     }
 
+    [Fact]
+    public async Task Connect_RacingARoleChange_RepeatedlyRun_NeverLeavesANonPlayerAccountConnectedToACard()
+    {
+        // Regression for the race: a connect reading the account's role just before a concurrent role change takes
+        // effect could still go on to connect the card, leaving a non-Player account connected. Locking the user
+        // row in both operations (and re-checking the role only after the lock) must rule this out, every time.
+        var admin = await factory.LoginAsAsync("Admin");
+        var teamId = await NewTeamAsync();
+
+        for (var i = 0; i < 20; i++)
+        {
+            var (_, userId, _) = await RegisterPlayerAsync();
+            var playerId = await NewCardAsync(admin, teamId, $"+97250211{i:D4}");
+
+            var roleChange = admin.PatchAsJsonAsync($"/api/v1/users/{userId}/role", new { role = "Coach" });
+            var connect = admin.PutAsJsonAsync($"/api/v1/users/{userId}/player", new { playerId });
+            var results = await Task.WhenAll(roleChange, connect);
+
+            // Never a 500 either way, whichever order they land in.
+            Assert.All(results, r => Assert.True(r.IsSuccessStatusCode || r.StatusCode == HttpStatusCode.Conflict));
+        }
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CourtsideDbContext>();
+        var nonPlayerStillConnected = await db.Players.AsNoTracking()
+            .Where(p => p.UserId != null)
+            .Join(db.Users.AsNoTracking(), p => p.UserId, u => u.Id, (p, u) => u.Role)
+            .AnyAsync(role => role != UserRole.Player);
+
+        Assert.False(nonPlayerStillConnected);
+    }
+
     // ---- Disconnect, including the role-change rule ----
 
     [Fact]
@@ -361,6 +394,103 @@ public sealed class UserAdministrationEndpointsTests(CourtsideApiFactory factory
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         // Still signed out (role claim changed), same as any role change, but unrelated to card connections.
         Assert.Equal(HttpStatusCode.Unauthorized, (await coachClient.GetAsync(new Uri("/api/v1/auth/me", UriKind.Relative))).StatusCode);
+    }
+
+    // ---- No-op rules: the same role or status again has no side effect ----
+
+    [Fact]
+    public async Task ChangeRole_ToTheRoleItAlreadyHas_IsANoOp_NoSignOutNoAudit()
+    {
+        var admin = await factory.LoginAsAsync("Admin");
+        var (playerClient, userId, _) = await RegisterPlayerAsync();
+        (await playerClient.GetAsync(new Uri("/api/v1/auth/me", UriKind.Relative))).EnsureSuccessStatusCode();
+
+        var response = await admin.PatchAsJsonAsync($"/api/v1/users/{userId}/role", new { role = "Player" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        // No sign-out: the session from before this (no-op) call keeps working.
+        Assert.Equal(HttpStatusCode.OK, (await playerClient.GetAsync(new Uri("/api/v1/auth/me", UriKind.Relative))).StatusCode);
+
+        var audit = await admin.GetFromJsonAsync<AuditPage>(new Uri("/api/v1/audit?action=user.role.changed&pageSize=100", UriKind.Relative));
+        Assert.DoesNotContain(audit!.Items, e => e.EntityId == userId.ToString());
+    }
+
+    [Fact]
+    public async Task ChangeStatus_ToTheStatusItAlreadyHas_IsANoOp_NoAudit()
+    {
+        var admin = await factory.LoginAsAsync("Admin");
+        var (playerClient, userId, _) = await RegisterPlayerAsync();
+        (await playerClient.GetAsync(new Uri("/api/v1/auth/me", UriKind.Relative))).EnsureSuccessStatusCode();
+
+        var response = await admin.PatchAsJsonAsync($"/api/v1/users/{userId}/status", new { isActive = true });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        // No sign-out: nothing actually changed.
+        Assert.Equal(HttpStatusCode.OK, (await playerClient.GetAsync(new Uri("/api/v1/auth/me", UriKind.Relative))).StatusCode);
+
+        var audit = await admin.GetFromJsonAsync<AuditPage>(new Uri("/api/v1/audit?action=user.status.changed&pageSize=100", UriKind.Relative));
+        Assert.DoesNotContain(audit!.Items, e => e.EntityId == userId.ToString());
+    }
+
+    // ---- Status changes: deactivating signs out and blocks sign-in, reactivating allows it again ----
+
+    [Fact]
+    public async Task ChangeStatus_Deactivating_SignsOutAndBlocksSignIn_Reactivating_AllowsSignInAgain()
+    {
+        const string password = "Original-Pass-2026";
+        var admin = await factory.LoginAsAsync("Admin");
+        var (playerClient, userId, email) = await RegisterPlayerAsync();
+        (await playerClient.GetAsync(new Uri("/api/v1/auth/me", UriKind.Relative))).EnsureSuccessStatusCode();
+
+        var deactivate = await admin.PatchAsJsonAsync($"/api/v1/users/{userId}/status", new { isActive = false });
+        Assert.Equal(HttpStatusCode.OK, deactivate.StatusCode);
+        Assert.False((await deactivate.Content.ReadFromJsonAsync<AdminUserBody>())!.IsActive);
+
+        // The existing session is signed out.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await playerClient.GetAsync(new Uri("/api/v1/auth/me", UriKind.Relative))).StatusCode);
+        // And signing in again is blocked while inactive.
+        var blockedLogin = await factory.CreateClient().PostAsJsonAsync("/api/v1/auth/login", new { email, password });
+        Assert.Equal(HttpStatusCode.Unauthorized, blockedLogin.StatusCode);
+
+        var reactivate = await admin.PatchAsJsonAsync($"/api/v1/users/{userId}/status", new { isActive = true });
+        Assert.Equal(HttpStatusCode.OK, reactivate.StatusCode);
+        Assert.True((await reactivate.Content.ReadFromJsonAsync<AdminUserBody>())!.IsActive);
+
+        var allowedLogin = await factory.CreateClient().PostAsJsonAsync("/api/v1/auth/login", new { email, password });
+        Assert.Equal(HttpStatusCode.OK, allowedLogin.StatusCode);
+    }
+
+    // ---- An admin cannot act on their own account ----
+
+    [Fact]
+    public async Task ChangeRole_OnOwnAccount_Returns409()
+    {
+        var (admin, adminId) = await NewAdminAsync();
+
+        var response = await admin.PatchAsJsonAsync($"/api/v1/users/{adminId}/role", new { role = "Coach" });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ChangeStatus_DeactivatingOwnAccount_Returns409()
+    {
+        var (admin, adminId) = await NewAdminAsync();
+
+        var response = await admin.PatchAsJsonAsync($"/api/v1/users/{adminId}/status", new { isActive = false });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    /// <summary>A fresh (non-demo) admin, so these tests do not depend on the shared seeded hall admin's id.</summary>
+    private async Task<(HttpClient Client, Guid Id)> NewAdminAsync()
+    {
+        var bootstrapAdmin = await factory.LoginAsAsync("Admin");
+        var (coachEmail, coachPassword) = await factory.NewCoachCredentialsAsync();
+        var newAdminId = (await bootstrapAdmin.GetFromJsonAsync<PagedAdminUsers>(new Uri($"/api/v1/users?search={coachEmail}", UriKind.Relative)))!.Items.Single().Id;
+        (await bootstrapAdmin.PatchAsJsonAsync($"/api/v1/users/{newAdminId}/role", new { role = "Admin" })).EnsureSuccessStatusCode();
+        var client = await StaffHelpers.LoginAsync(factory.CreateClient(), coachEmail, coachPassword);
+        return (client, newAdminId);
     }
 
     // ---- Candidates: filtering, phone masking and ordering ----
@@ -433,6 +563,24 @@ public sealed class UserAdministrationEndpointsTests(CourtsideApiFactory factory
             new Uri($"/api/v1/users/{searchingUserId}/player-candidates?search={name}", UriKind.Relative));
 
         Assert.Empty(candidates!);
+    }
+
+    [Fact]
+    public async Task Candidates_ReturnsAtMost20()
+    {
+        var admin = await factory.LoginAsAsync("Admin");
+        var teamId = await NewTeamAsync();
+        var namePrefix = Unique("ManyCards");
+        for (var i = 0; i < 25; i++)
+        {
+            await NewCardAsync(admin, teamId, $"+97250311{i:D4}", $"{namePrefix} {i:D2}");
+        }
+        var (_, userId, _) = await RegisterPlayerAsync();
+
+        var candidates = await admin.GetFromJsonAsync<List<CandidateBody>>(
+            new Uri($"/api/v1/users/{userId}/player-candidates?search={namePrefix}", UriKind.Relative));
+
+        Assert.Equal(20, candidates!.Count);
     }
 
     // ---- The list shows the connected player and teams ----

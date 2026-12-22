@@ -335,6 +335,36 @@ public sealed class WeekAvailabilityTests
     }
 
     [Fact]
+    public async Task GetAsync_WhenHallOpensAt0730_With60MinuteSlots_HourNineIncludesTheOverlappingSlot()
+    {
+        // Known bug: hours were grouped by the hour a slot *starts* in, so an 08:30-09:30 slot (60-minute slots,
+        // opening 07:30) was only counted in hour 8, even though it also overlaps hour 9 (09:00-10:00). A slot must
+        // count in every clock hour it overlaps.
+        var court = NewCourt();
+        var settings = NewSettings(new TimeOnly(7, 30), new TimeOnly(9, 30), slotMinutes: 60);
+        var hallTz = TimeZoneInfo.FindSystemTimeZoneById("Asia/Jerusalem");
+        // Tomorrow, not today: every slot must be in the future (otherwise the unbooked first slot would come out
+        // Unavailable instead of Free, which is not what this test is pinning).
+        var start = DateOnly.FromDateTime(BookingRules.ToLocal(Now, hallTz)).AddDays(1);
+        // The second slot, 08:30-09:30, is fully booked: it must make both hour 8 and hour 9 reflect the booking.
+        var secondSlotStartUtc = BookingRules.TryToUtc(start.ToDateTime(new TimeOnly(8, 30)), hallTz)!.Value;
+        var busy = new[] { new BusyRangeDto(court.Id, secondSlotStartUtc, secondSlotStartUtc.AddMinutes(60), CourtArea.Full) };
+        var service = NewService(court, settings, busy, Now);
+
+        var result = await service.GetAsync(start, court.Id, CancellationToken.None);
+
+        var day = result.Days[0];
+        Assert.Equal([7, 8, 9], day.Hours.Select(h => h.Hour).ToArray());
+        // Hour 9 (09:00-10:00) only ever overlaps the booked second slot: the bug this pins would leave it Free.
+        Assert.Equal(HourAvailabilityStatus.Taken, day.Hours.Single(h => h.Hour == 9).Status);
+        // Hour 8 (08:00-09:00) overlaps both the free first slot and the booked second slot: something is still
+        // bookable (the first slot) but not everything, so Partial, not Free and not Taken.
+        Assert.Equal(HourAvailabilityStatus.Partial, day.Hours.Single(h => h.Hour == 8).Status);
+        // Hour 7 only ever saw the first (free) slot, 07:30-08:30: unaffected by the second slot's booking.
+        Assert.Equal(HourAvailabilityStatus.Free, day.Hours.Single(h => h.Hour == 7).Status);
+    }
+
+    [Fact]
     public async Task GetAsync_NoBookingDetailsOrNames_OnlyDateHourAndStatus()
     {
         // Rule 2: "No booking details, names or teams are in the response." The DTO shape itself enforces this

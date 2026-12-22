@@ -86,7 +86,7 @@ public sealed class AvailabilityController(IAvailabilityService availabilityServ
     [ProducesResponseType<WeekAvailabilityDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public Task<WeekAvailabilityDto> GetWeek([FromQuery] DateOnly start, [FromQuery] Guid courtId, CancellationToken ct) =>
+    public Task<WeekAvailabilityDto> GetWeek([FromQuery] DateOnly start, [FromQuery] Guid? courtId, CancellationToken ct) =>
         weekAvailabilityService.GetAsync(start, courtId, ct);
 }
 
