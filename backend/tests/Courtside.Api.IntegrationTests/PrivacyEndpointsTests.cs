@@ -155,6 +155,25 @@ public sealed class PrivacyEndpointsTests(CourtsideApiFactory factory)
         Assert.True(await db.RefreshTokens.AnyAsync(t => t.UserId == user.Id), "The live session token must survive.");
     }
 
+    [Fact]
+    public async Task Retention_purge_removes_stale_players_without_a_team_but_keeps_recent_ones()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CourtsideDbContext>();
+        var now = DateTimeOffset.UtcNow;
+        static Player NewOrphan(DateTimeOffset at) => new() { Id = Guid.CreateVersion7(), FullName = "Orphan", PhoneE164 = "+972501112233", CreatedAt = at, UpdatedAt = at };
+        var stale = NewOrphan(now.AddDays(-40));
+        var recent = NewOrphan(now);
+        db.AddRange(stale, recent);
+        await db.SaveChangesAsync();
+
+        var result = await scope.ServiceProvider.GetRequiredService<IDataRetentionService>().PurgeExpiredAsync(CancellationToken.None);
+
+        Assert.True(result.OrphanPlayers >= 1);
+        Assert.False(await db.Players.AnyAsync(p => p.Id == stale.Id));
+        Assert.True(await db.Players.AnyAsync(p => p.Id == recent.Id));
+    }
+
     private static async Task<TeamBody> CreateTeamAsync(HttpClient coach) =>
         (await (await coach.PostAsJsonAsync("/api/v1/teams",
             new { name = $"PV {Guid.NewGuid():N}"[..14], ageGroup = "U14", color = "#22C55E", isActive = true }))

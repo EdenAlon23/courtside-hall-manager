@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UpdateHallSettingsRequest, UpsertCourtRequest } from '../models/court'
 import { courtService } from '../services/courtService'
+import { BOOKINGS_ROOT } from './useBookings'
 
 const COURTS_KEY = ['courts'] as const
 
@@ -16,7 +17,8 @@ export function useSaveCourt() {
   return useMutation({
     mutationFn: ({ id, request }: { id?: string | undefined; request: UpsertCourtRequest }) =>
       id ? courtService.update(id, request) : courtService.create(request),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: COURTS_KEY }),
+    onSuccess: () =>
+      Promise.all([queryClient.invalidateQueries({ queryKey: COURTS_KEY }), queryClient.invalidateQueries({ queryKey: BOOKINGS_ROOT })]),
   })
 }
 
@@ -36,7 +38,11 @@ export function useUpdateHallSettings() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (request: UpdateHallSettingsRequest) => courtService.updateSettings(request),
-    onSuccess: (settings) => queryClient.setQueryData(['hall-settings'], settings),
+    onSuccess: (settings) => {
+      queryClient.setQueryData(['hall-settings'], settings)
+      // The availability grid is built from the opening hours, slot length and peak hours.
+      return queryClient.invalidateQueries({ queryKey: BOOKINGS_ROOT })
+    },
   })
 }
 

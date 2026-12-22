@@ -64,7 +64,7 @@ Built by **Eden Alon** · [eden-alon.com](https://eden-alon.com/) ([עברית](
 
 | Check | Result |
 |---|---|
-| Tests | Backend: 45 unit + 53 integration (real PostgreSQL); frontend: 51 (Vitest + Testing Library). All in CI on every PR. |
+| Tests | Backend: 81 unit + 107 integration (real PostgreSQL); frontend: 105 (Vitest + Testing Library). All in CI on every PR. |
 | Lighthouse (mobile, production build) | Performance 91–93 · Accessibility 100 · Best Practices 100 · SEO 100 (home, calendar, login) |
 | CodeQL (C#, TypeScript, Actions) | Every push/PR + weekly |
 | Trivy | API container image on every backend change + weekly; fails on Critical, all findings go to the Security tab |
@@ -116,61 +116,30 @@ cd frontend && npm install && npm run dev                 # http://localhost:517
 
 ## Claude Code subagents
 
-A **subagent** is a separate Claude instance that the main Claude Code session starts for one focused task. It has its own context window, instructions and allowed tools, and returns only a summary. This keeps long searches and reviews out of the main conversation, and gives a reviewer that did not write the code.
+A **subagent** is a separate Claude instance that a Claude Code session starts for one focused task. It gets its own context window, instructions and tools, and returns only a report. Two reasons to use them here: a reviewer that did not write the code judges it more critically, and four reviews can run in parallel without filling the main conversation.
 
-**Available is not the same as used.** The tables list the 42 subagent types available in the project's Claude Code environment on 2026-12-22. They come with Claude Code or with installed plugins; none were written for Courtside, and they are not part of the application.
+Courtside defines four in [`.claude/agents`](.claude/agents), each with rules specific to this system. All are read-only (`Read`, `Grep`, `Glob`): they report, and the main session checks each finding and makes the fix.
 
-- **How Courtside was built:** with Claude Code, in separate working sessions per topic (development, deployment, QA audit, privacy), which did the work directly. The session statistics checked for this section show one subagent run: `web-fetch`, during the [QA audit](docs/qa/2026-12-19-edge-case-audit.md).
-- **AI inside the product:** the booking assistant and message drafts call the Claude API from the backend. They are not subagents; see [AI providers and evaluation](#ai-providers-and-evaluation).
-
-### General and development
-
-| Source | Subagent | Purpose |
+| Subagent | What it checks in Courtside | Findings on 2026-12-22 |
 |---|---|---|
-| Built-in | `general-purpose` | Research and multi-step tasks |
-| Built-in | `claude` | Default for tasks that fit no other agent |
-| Built-in | `Explore` | Broad, read-only code search |
-| Built-in | `Plan` | Architecture and implementation planning |
-| Built-in | `web-fetch` | Reads public web pages and reports the answer |
-| Built-in | `claude-code-guide` | Answers questions about Claude Code and the Claude API |
-| Built-in | `statusline-setup` | Configures the Claude Code status line |
-| `agent-protocols` | `code-reviewer` | Code review before merge |
-| `agent-protocols` | `security-auditor` | Vulnerability detection and threat modeling |
-| `agent-protocols` | `test-engineer` | Test strategy, test writing and coverage |
-| `agent-protocols` | `performance-engineer` | Profiling and performance regressions |
-| `agent-protocols` | `accessibility-specialist` | WCAG, keyboard and screen-reader review |
-| `agent-protocols` | `release-engineer` | CI/CD, staged rollout and rollback |
-| `agent-protocols` | `documentation-specialist` | ADRs, API docs and runbooks |
-| `agent-protocols` | `spec-analyst` | PRD quality and acceptance criteria |
-| `vercel` | `deployment-expert` | Deployments, domains and environment variables |
-| `vercel` | `performance-optimizer` | Core Web Vitals, caching and bundle size |
-| `vercel` | `ai-architect` | Design of AI features on Vercel |
+| [`code-reviewer`](.claude/agents/code-reviewer.md) | Clean Architecture layers, booking rules, races, queries, React Query caches | 6 |
+| [`security-auditor`](.claude/agents/security-auditor.md) | Access to other teams' data, sessions, input, AI limits, privacy, CI workflows | 1 |
+| [`test-engineer`](.claude/agents/test-engineer.md) | Business rules that no test would catch if they broke | 5 |
+| [`accessibility-reviewer`](.claude/agents/accessibility-reviewer.md) | WCAG 2.2 AA, keyboard, screen readers, Hebrew and English direction | 5 |
 
-The most relevant to a system like Courtside are `code-reviewer`, `security-auditor`, `test-engineer` and `accessibility-specialist`.
+**What came out of the first run:** 17 findings, of which 14 led to a change. The most important: 12 parallel requests all passed an AI quota of 2, because the count was checked before the usage was saved. A new test reproduced it before the fix. The full list, including what was not fixed and why, is in the [review report](docs/qa/2026-12-22-subagent-review.md).
 
-### Security scanning (`claude-security`)
+**Run them again:** open the repository in Claude Code and ask, for example, "Use the security-auditor subagent on the messaging code". Claude Code loads the definitions when the session starts.
 
-Most of these are internal steps that the plugin starts by itself during a scan.
-
-| Stage | Subagents |
-|---|---|
-| Orchestration and code mapping | `claude-security`, `explore` |
-| Scan preparation | `scan-inventory`, `scan-context`, `scan-loader`, `scan-path-checker` |
-| Vulnerability research | `scan-researcher`, `scan-component-researcher`, `scan-sheet-researcher` |
-| Verification and redaction of secrets | `scan-verifier`, `scan-redactor` |
-| Attack surface analysis | `attack-surface-stage`, `attack-surface-verifier`, `attack-surface-redactor` |
-| Fixes and explanations | `patch-generator`, `patch-verifier`, `finding-explainer` |
-
-### Not related to Courtside (`claude-for-financial-advisors`)
-
-Installed in the same environment, but meant for financial advisors: `compliance-lookup`, `compliance-scan`, `holdings-sanity`, `statement-extract`, `source-extract`, `research-read`, `titling-compare`.
+Besides these four, Claude Code's built-in `web-fetch` subagent ran once, during the [QA audit](docs/qa/2026-12-19-edge-case-audit.md). Subagents are development tools and not part of the application: the booking assistant and message drafts call the Claude API from the backend (see [AI providers and evaluation](#ai-providers-and-evaluation)).
 
 ## Repository layout
 
 ```
 backend/    ASP.NET Core 10 — Courtside.Core · .Data · .Services · .Api (+ tests)
 frontend/   React + TypeScript (Vite) — components · pages · services · hooks · models · utils
-docs/       System specification
+docs/       System specification, QA and privacy documents
+.claude/    Claude Code subagents (code, security, tests, accessibility)
 .github/    CI, CodeQL, Trivy, ZAP baseline, Dependency Review, Dependabot, keep-alive
 docs/screenshots/  README images (generated with Playwright)
 ```

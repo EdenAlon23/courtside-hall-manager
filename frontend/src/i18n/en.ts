@@ -5,6 +5,8 @@ export const en: Record<string, string> = {
   "לא הצלחנו לטעון את התשובות.": "We couldn't load the answers.",
   "לא ענה": "No answer",
   "סגירה": "Close",
+  "פרטי קבוצה": "Team details",
+  "Courtside · ניהול אולם כדורסל": "Courtside · Basketball hall management",
   "אין לך הרשאה לדף הזה.": "You don't have access to this page.",
   "האירוע בוטל": "Event cancelled",
   "{count} מגיעים": "{count} going",

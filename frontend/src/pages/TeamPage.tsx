@@ -35,6 +35,7 @@ import { eventService } from '../services/teamService'
 import { formatHallDateTime } from '../utils/dateFormat'
 import { dateOf, formatDayHeading, timeOf, todayInHall, utcRangeAround } from '../utils/hallTime'
 import { BallLoader } from '../components/BallLoader'
+import { moveWithArrows } from '../utils/arrowKeys'
 import { t } from '../i18n'
 
 type Tab = 'roster' | 'games' | 'events' | 'messages'
@@ -144,13 +145,16 @@ export function TeamPage() {
         ) : null}
       </div>
 
-      <div role="tablist" aria-label={t('אזורי הקבוצה')} className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-100 p-1">
+      <div role="tablist" aria-label={t('אזורי הקבוצה')} className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-100 p-1" onKeyDown={moveWithArrows}>
         {TABS.map((t) => (
           <button
             key={t.key}
             type="button"
             role="tab"
+            id={`tab-${t.key}`}
             aria-selected={tab === t.key}
+            aria-controls={tab === t.key ? `panel-${t.key}` : undefined}
+            tabIndex={tab === t.key ? 0 : -1}
             onClick={() => setTab(t.key)}
             className="min-h-11 rounded-xl text-sm font-semibold text-slate-600 transition aria-selected:bg-brand-600/20 aria-selected:text-brand-300 aria-selected:shadow-[inset_0_-2px_0_var(--color-brand-500)]"
           >
@@ -160,7 +164,7 @@ export function TeamPage() {
       </div>
 
       {tab === 'roster' ? (
-        <section className="space-y-3" aria-label={t('סגל')}>
+        <section className="space-y-3" role="tabpanel" id="panel-roster" aria-labelledby="tab-roster">
           {canManage ? (
             <div className="flex justify-end">
               <Button onClick={() => open({ kind: 'player', player: null })}>{t('+ הוספת שחקן')}</Button>
@@ -185,7 +189,7 @@ export function TeamPage() {
       ) : null}
 
       {tab === 'games' ? (
-        <section className="space-y-3" aria-label={t('משחקים')}>
+        <section className="space-y-3" role="tabpanel" id="panel-games" aria-labelledby="tab-games">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-slate-600">{t('הסטטיסטיקה של כל משחק נכנסת לממוצעים ולהשוואה ל-NBA.')}</p>
             <div className="flex gap-2">
@@ -211,7 +215,7 @@ export function TeamPage() {
       ) : null}
 
       {tab === 'events' ? (
-        <section className="space-y-3" aria-label={t('אירועים')}>
+        <section className="space-y-3" role="tabpanel" id="panel-events" aria-labelledby="tab-events">
           {canManage ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm text-slate-600">{t('אימונים נוצרים אוטומטית מהזמנת מגרש. כאן מוסיפים משחקים ואירועים אחרים.')}</p>
@@ -240,7 +244,7 @@ export function TeamPage() {
       ) : null}
 
       {tab === 'messages' ? (
-        <section className="space-y-3" aria-label={t('הודעות')}>
+        <section className="space-y-3" role="tabpanel" id="panel-messages" aria-labelledby="tab-messages">
           {canManage ? (
             <div className="flex justify-end">
               <Button onClick={() => open({ kind: 'compose', draft: null })} disabled={players.length === 0}>

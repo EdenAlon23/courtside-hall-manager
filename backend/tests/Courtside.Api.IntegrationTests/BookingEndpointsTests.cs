@@ -204,6 +204,85 @@ public sealed class BookingEndpointsTests(CourtsideApiFactory factory)
         Assert.Equal(HttpStatusCode.Created, again.StatusCode);
     }
 
+    /// <summary>Changes a stored booking directly, for states the API cannot reach on demand (already started, starting soon).</summary>
+    private async Task EditStoredBookingAsync(Guid id, Action<Booking> edit)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CourtsideDbContext>();
+        edit(await db.Bookings.SingleAsync(b => b.Id == id));
+        await db.SaveChangesAsync();
+    }
+
+    private static void StartIn(Booking booking, TimeSpan fromNow)
+    {
+        booking.StartUtc = DateTimeOffset.UtcNow.Add(fromNow);
+        booking.EndUtc = booking.StartUtc.AddHours(2);
+    }
+
+    [Fact]
+    public async Task LateCancellation_StaysChargeable_AndShowsInTheOutstandingReport()
+    {
+        var admin = await factory.LoginAsAsync("Admin");
+        var courtId = await NewCourtAsync(admin, rate: 100m);
+        var booking = await (await admin.PostAsJsonAsync("/api/v1/bookings", Booking(courtId, FutureDay(51), 10))).Content.ReadFromJsonAsync<BookingBody>();
+        await EditStoredBookingAsync(booking!.Id, b => StartIn(b, TimeSpan.FromHours(3)));
+
+        var cancelled = await (await admin.PostAsJsonAsync($"/api/v1/bookings/{booking.Id}/cancel", new { reason = "late" })).Content.ReadFromJsonAsync<BookingBody>();
+        var report = await admin.GetFromJsonAsync<OutstandingBody>(new Uri("/api/v1/reports/outstanding-payments", UriKind.Relative));
+        var payment = await admin.PostAsJsonAsync($"/api/v1/bookings/{booking.Id}/payments", new { amount = 50m, method = "Cash" });
+
+        Assert.True(cancelled!.IsLateCancellation);
+        Assert.Equal(200m, report!.Rows.Single(r => r.BookingId == booking.Id).Outstanding);
+        Assert.Equal(HttpStatusCode.Created, payment.StatusCode);
+    }
+
+    [Fact]
+    public async Task EarlyCancellation_TakesNoPayment_AndCannotBeCancelledAgain()
+    {
+        var admin = await factory.LoginAsAsync("Admin");
+        var courtId = await NewCourtAsync(admin);
+        var booking = await (await admin.PostAsJsonAsync("/api/v1/bookings", Booking(courtId, FutureDay(52), 10))).Content.ReadFromJsonAsync<BookingBody>();
+        (await admin.PostAsJsonAsync($"/api/v1/bookings/{booking!.Id}/cancel", new { reason = "rain" })).EnsureSuccessStatusCode();
+
+        var payment = await admin.PostAsJsonAsync($"/api/v1/bookings/{booking.Id}/payments", new { amount = 50m, method = "Cash" });
+        var again = await admin.PostAsJsonAsync($"/api/v1/bookings/{booking.Id}/cancel", new { reason = "again" });
+
+        Assert.Equal(HttpStatusCode.Conflict, payment.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task StartedBooking_CanOnlyBeCancelledByAnAdmin()
+    {
+        var admin = await factory.LoginAsAsync("Admin");
+        var coach = await factory.LoginAsAsync("Coach");
+        var courtId = await NewCourtAsync(admin);
+        var booking = await (await coach.PostAsJsonAsync("/api/v1/bookings", Booking(courtId, FutureDay(53), 10))).Content.ReadFromJsonAsync<BookingBody>();
+        await EditStoredBookingAsync(booking!.Id, b => StartIn(b, TimeSpan.FromMinutes(-30)));
+
+        var byCoach = await coach.PostAsJsonAsync($"/api/v1/bookings/{booking.Id}/cancel", new { reason = "x" });
+        var byAdmin = await admin.PostAsJsonAsync($"/api/v1/bookings/{booking.Id}/cancel", new { reason = "x" });
+
+        Assert.Equal(HttpStatusCode.Conflict, byCoach.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, byAdmin.StatusCode);
+    }
+
+    [Fact]
+    public async Task PendingBooking_TakesNoPayment_UntilApproved()
+    {
+        var admin = await factory.LoginAsAsync("Admin");
+        var courtId = await NewCourtAsync(admin);
+        var booking = await (await admin.PostAsJsonAsync("/api/v1/bookings", Booking(courtId, FutureDay(54), 10))).Content.ReadFromJsonAsync<BookingBody>();
+        await EditStoredBookingAsync(booking!.Id, b => b.Status = BookingStatus.Pending);
+
+        var early = await admin.PostAsJsonAsync($"/api/v1/bookings/{booking.Id}/payments", new { amount = 50m, method = "Cash" });
+        (await admin.PostAsync(new Uri($"/api/v1/bookings/{booking.Id}/approve", UriKind.Relative), null)).EnsureSuccessStatusCode();
+        var approved = await admin.PostAsJsonAsync($"/api/v1/bookings/{booking.Id}/payments", new { amount = 50m, method = "Cash" });
+
+        Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, approved.StatusCode);
+    }
+
     [Fact]
     public async Task Move_RecalculatesPrice_AndRejectsOverlap()
     {
