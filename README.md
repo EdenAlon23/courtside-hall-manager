@@ -41,9 +41,10 @@ Built by **Eden Alon** · [eden-alon.com](https://eden-alon.com/) ([עברית](
 - **Hebrew / English**: the "EN / עב" button in the header switches the whole UI and the page direction (RTL/LTR); the choice is remembered. Hebrew is the source language: UI text is wrapped in `t()` and `frontend/src/i18n/en.ts` holds the English, with a test that fails if any Hebrew string lacks a translation. The API answers validation messages in the same language (Accept-Language). Data people type (team, court and player names) and the AI booking assistant, which parses Hebrew sentences, stay as they are.
 - **Cancellation policy**: cancelling less than 24 hours before the start is marked as a late cancellation and stays chargeable.
 - **Payments** (admin): record cash/transfer/Bit/card payments per booking, with an outstanding-balance report.
-- **Teams and rosters** (`/teams`): coaches manage their own teams; each player has a phone stored in E.164 (`+9725...`), optional guardian details and an explicit SMS/WhatsApp consent flag. Tap-to-call (`tel:`) and WhatsApp (`wa.me`) links on every player. One player can be on several teams. Another coach gets `404` on a roster that is not theirs.
+- **Utilization report** (`/admin/utilization`, admin): how full the hall is by court, weekday and hour, for the last 7 or 30 days or the next 7, with a heatmap. A half-court booking counts as half.
+- **Teams and rosters** (`/teams`): coaches manage their own teams; each player has a phone stored in E.164 (`+9725...`), optional guardian details and an explicit SMS/WhatsApp consent flag. Tap-to-call (`tel:`) and WhatsApp (`wa.me`) links on every player. One player can be on several teams. Another coach gets `404` on a roster that is not theirs. A whole team can be **imported from a CSV file**: every row is checked before anything is saved, and imported players start without messaging consent.
 - **Game stats and NBA twins** (`/stats`): coaches record each game's box score (minutes, points, rebounds, assists, steals, blocks, turnovers and made/attempted shots; points follow the shots, and made can never exceed attempted, checked in the form, the API and by database constraints). The players table shows everyone's averages next to the **most similar NBA player**, and each team next to its most similar NBA team, with photos, logos and a similarity score. NBA season averages and live scores come from ESPN's public JSON (no key), fetched by the server and cached (6 hours for stats, 30 seconds for scores); photos and logos are served through the API so the site's strict CSP/COEP stay same-origin. Matching: players are compared per 36 minutes, teams on pace-free ratios, every feature as a z-score against the NBA distribution, similarity = 100·exp(-d²/2) of the weighted RMS distance. If ESPN is down, the table still shows our averages.
-- **Team events and RSVP**: booking a court for a team can create a linked practice (cancelled together with the booking); coaches add games and other events. Players answer "going / maybe / not going" from `/schedule`; coaches see counts, who has not answered, and can send a reminder to just those players.
+- **Team events and RSVP**: booking a court for a team can create a linked practice (cancelled together with the booking); coaches add games and other events. Players answer "going / maybe / not going" from `/schedule`; coaches see counts, who has not answered, and can send a reminder to just those players. The team page also reports, per player, how often they said yes, no or nothing over a period.
 - **Messaging with a delivery report**: a message fans out to one row per player and channel (in-app, SMS, WhatsApp, e-mail) in a transactional outbox. A background worker sends them with retries and exponential backoff. Players without consent are recorded as *Skipped* for SMS/WhatsApp, never sent. In the demo, SMS/WhatsApp/e-mail use a **simulated provider** (real statuses, no real messages); in-app messages land in the player's `/inbox` with read receipts.
 - **AI booking assistant** (`/calendar`, coaches and admins): write "מגרש 2 ביום שלישי ב-20:00 לשעתיים להפועל נוער" and get a checked proposal: court, team, time, **server-computed price**, availability and free alternatives, or a follow-up question ("באיזה מגרש?") when something is missing. The assistant never writes to the database: "המשך לאישור" opens the normal booking form prefilled, and only that form creates the booking (BR-08). Hall rules (opening hours, 30-minute grid, not in the past) are re-checked on the server, so a wrong guess shows up as a clear issue, not a bad booking.
 - **AI message drafts**: "נסח עם AI" in the team message composer turns a one-line intent into a friendly or formal Hebrew message, placed in the normal fields for the coach to edit before sending. Messages written this way are stored as AI-assisted.
@@ -64,7 +65,7 @@ Built by **Eden Alon** · [eden-alon.com](https://eden-alon.com/) ([עברית](
 
 | Check | Result |
 |---|---|
-| Tests | Backend: 81 unit + 107 integration (real PostgreSQL); frontend: 105 (Vitest + Testing Library). All in CI on every PR. |
+| Tests | Backend: 145 unit + 152 integration (real PostgreSQL); frontend: 149 (Vitest + Testing Library). All in CI on every PR. |
 | Lighthouse (mobile, production build) | Performance 91–93 · Accessibility 100 · Best Practices 100 · SEO 100 (home, calendar, login) |
 | CodeQL (C#, TypeScript, Actions) | Every push/PR + weekly |
 | Trivy | API container image on every backend change + weekly; fails on Critical, all findings go to the Security tab |
@@ -116,30 +117,56 @@ cd frontend && npm install && npm run dev                 # http://localhost:517
 
 ## Claude Code subagents
 
-A **subagent** is a separate Claude instance that a Claude Code session starts for one focused task. It gets its own context window, instructions and tools, and returns only a report. Two reasons to use them here: a reviewer that did not write the code judges it more critically, and four reviews can run in parallel without filling the main conversation.
+A **subagent** is a separate Claude instance that a Claude Code session starts for one focused task. It gets its own context window, instructions and tools, and returns only a report. Courtside defines six in [`.claude/agents`](.claude/agents), and all six have really run: two write the code and four review it.
 
-Courtside defines four in [`.claude/agents`](.claude/agents), each with rules specific to this system. All are read-only (`Read`, `Grep`, `Glob`): they report, and the main session checks each finding and makes the fix.
+### Development: one agent for the backend, one for the frontend
 
-| Subagent | What it checks in Courtside | Findings on 2026-12-22 |
+A feature that touches both sides is split between two subagents that work **in parallel**:
+
+| Subagent | Builds | Never touches |
 |---|---|---|
-| [`code-reviewer`](.claude/agents/code-reviewer.md) | Clean Architecture layers, booking rules, races, queries, React Query caches | 6 |
-| [`security-auditor`](.claude/agents/security-auditor.md) | Access to other teams' data, sessions, input, AI limits, privacy, CI workflows | 1 |
-| [`test-engineer`](.claude/agents/test-engineer.md) | Business rules that no test would catch if they broke | 5 |
-| [`accessibility-reviewer`](.claude/agents/accessibility-reviewer.md) | WCAG 2.2 AA, keyboard, screen readers, Hebrew and English direction | 5 |
+| [`backend-developer`](.claude/agents/backend-developer.md) | `backend/`: the API, business rules, queries and their tests | `frontend/`, the contract |
+| [`frontend-developer`](.claude/agents/frontend-developer.md) | `frontend/`: the screens, API calls, English texts and their tests | `backend/`, the contract |
 
-**What came out of the first run:** 17 findings, of which 14 led to a change. The most important: 12 parallel requests all passed an AI quota of 2, because the count was checked before the usage was saved. A new test reproduced it before the fix. The full list, including what was not fixed and why, is in the [review report](docs/qa/2026-12-22-subagent-review.md).
+The main session first writes an **API contract** ([`docs/api-contracts`](docs/api-contracts)), so the frontend can be built before the API exists. Afterwards it joins the halves, runs all tests and tries the feature in a browser. [`CLAUDE.md`](CLAUDE.md) makes this the rule for every such feature.
 
-**Run them again:** open the repository in Claude Code and ask, for example, "Use the security-auditor subagent on the messaging code". Claude Code loads the definitions when the session starts.
+Three features were built this way on 2026-12-22. The code before them was not.
 
-Besides these four, Claude Code's built-in `web-fetch` subagent ran once, during the [QA audit](docs/qa/2026-12-19-edge-case-audit.md). Subagents are development tools and not part of the application: the booking assistant and message drafts call the Claude API from the backend (see [AI providers and evaluation](#ai-providers-and-evaluation)).
+| Feature | Contract | Backend commit | Frontend commit |
+|---|---|---|---|
+| Utilization report by court, weekday and hour | [contract](docs/api-contracts/utilization-report.md) | [`5a4021b`](https://github.com/EdenAlon23/courtside-hall-manager/commit/5a4021b4e293f4cf767678afee547b52db6069bc) | [`5b0d386`](https://github.com/EdenAlon23/courtside-hall-manager/commit/5b0d386d5a32e35e808d29f35296939ac0a06f43) |
+| Roster import from CSV | [contract](docs/api-contracts/roster-import.md) | [`1a3dcfd`](https://github.com/EdenAlon23/courtside-hall-manager/commit/1a3dcfd63da1074197680484a29990efee2f6466) | [`efaa75c`](https://github.com/EdenAlon23/courtside-hall-manager/commit/efaa75c184c0a3aeb7b56113a8a45d8c0cd11d7b) |
+| RSVP report for a team | [contract](docs/api-contracts/attendance-report.md) | [`ffcb6ce`](https://github.com/EdenAlon23/courtside-hall-manager/commit/ffcb6cef51721bbfc594c3be94416e7ce9a1e8c2) | [`4ccd992`](https://github.com/EdenAlon23/courtside-hall-manager/commit/4ccd9929cefe1761f58af8402bc4565a1dcb97a7) |
+
+Who built what, what the reviews found and what did not work the first time is in the [development log](docs/subagent-development.md) (Hebrew).
+
+![Utilization report](docs/screenshots/utilization-desktop.png)
+
+### Review: four read-only agents
+
+A reviewer that did not write the code judges it more critically. These four can only read (`Read`, `Grep`, `Glob`): they report, and the main session checks each finding before anything is changed.
+
+| Subagent | What it checks in Courtside | Findings: whole codebase | Findings: the three features |
+|---|---|---|---|
+| [`code-reviewer`](.claude/agents/code-reviewer.md) | Clean Architecture layers, booking rules, races, queries, React Query caches | 6 | 2 |
+| [`security-auditor`](.claude/agents/security-auditor.md) | Access to other teams' data, sessions, input, AI limits, privacy, CI workflows | 1 | 3 |
+| [`test-engineer`](.claude/agents/test-engineer.md) | Business rules that no test would catch if they broke | 5 | 7 |
+| [`accessibility-reviewer`](.claude/agents/accessibility-reviewer.md) | WCAG 2.2 AA, keyboard, screen readers, Hebrew and English direction | 5 | 3 |
+
+Of these 32 findings, 26 led to a change. The most important: 12 parallel requests all passed an AI quota of 2, because the count was checked before the usage was saved. A new test reproduced it before the fix. The full lists, including what was not fixed and why, are in the [first review](docs/qa/2026-12-22-subagent-review.md) and the [development log](docs/subagent-development.md).
+
+**Run them again:** open the repository in Claude Code and ask, for example, "Build the password reset with the backend-developer and frontend-developer subagents". Claude Code loads the definitions when the session starts.
+
+Besides these six, Claude Code's built-in `web-fetch` subagent ran once, during the [QA audit](docs/qa/2026-12-19-edge-case-audit.md). Subagents are development tools and not part of the application: the booking assistant and message drafts call the Claude API from the backend (see [AI providers and evaluation](#ai-providers-and-evaluation)).
 
 ## Repository layout
 
 ```
 backend/    ASP.NET Core 10 — Courtside.Core · .Data · .Services · .Api (+ tests)
 frontend/   React + TypeScript (Vite) — components · pages · services · hooks · models · utils
-docs/       System specification, QA and privacy documents
-.claude/    Claude Code subagents (code, security, tests, accessibility)
+docs/       System specification, API contracts, QA and privacy documents
+.claude/    Claude Code subagents (two developers, four reviewers)
+CLAUDE.md   Instructions for Claude Code: how work is split between subagents
 .github/    CI, CodeQL, Trivy, ZAP baseline, Dependency Review, Dependabot, keep-alive
 docs/screenshots/  README images (generated with Playwright)
 ```

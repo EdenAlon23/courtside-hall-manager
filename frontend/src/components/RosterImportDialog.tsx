@@ -153,23 +153,23 @@ export function RosterImportDialog({ teamId, onImported, onClose }: RosterImport
               {t('{valid} מתוך {total} שורות תקינות', { valid: result.validRows, total: result.totalRows })}
             </p>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full text-xs sm:text-sm">
                 <caption className="sr-only">{t('תוצאות הבדיקה')}</caption>
                 <thead>
                   <tr className="text-start text-xs text-slate-500">
-                    <th scope="col" className="px-2 py-1 text-start font-medium">
+                    <th scope="col" className="px-1 sm:px-2 py-1 text-start font-medium">
                       {t('שורה')}
                     </th>
-                    <th scope="col" className="px-2 py-1 text-start font-medium">
+                    <th scope="col" className="px-1 sm:px-2 py-1 text-start font-medium">
                       {t('שם מלא')}
                     </th>
-                    <th scope="col" className="px-2 py-1 text-start font-medium">
+                    <th scope="col" className="px-1 sm:px-2 py-1 text-start font-medium">
                       {t('טלפון')}
                     </th>
-                    <th scope="col" className="px-2 py-1 text-start font-medium">
+                    <th scope="col" className="px-1 sm:px-2 py-1 text-start font-medium">
                       {t('מספר חולצה')}
                     </th>
-                    <th scope="col" className="px-2 py-1 text-start font-medium">
+                    <th scope="col" className="px-1 sm:px-2 py-1 text-start font-medium">
                       {t('סטטוס')}
                     </th>
                   </tr>
@@ -178,19 +178,19 @@ export function RosterImportDialog({ teamId, onImported, onClose }: RosterImport
                   {result.rows.map((row) => (
                     <Fragment key={row.line}>
                       <tr>
-                        <td className="px-2 py-2 tabular-nums">{row.line}</td>
-                        <td className="px-2 py-2">{row.fullName}</td>
-                        <td className="px-2 py-2">
+                        <td className="px-1 sm:px-2 py-2 tabular-nums">{row.line}</td>
+                        <td className="px-1 sm:px-2 py-2">{row.fullName}</td>
+                        <td className="px-1 sm:px-2 py-2">
                           <span dir="ltr">{row.phone}</span>
                         </td>
-                        <td className="px-2 py-2 tabular-nums">{row.jerseyNumber ?? '–'}</td>
-                        <td className="px-2 py-2">
+                        <td className="px-1 sm:px-2 py-2 tabular-nums">{row.jerseyNumber ?? '–'}</td>
+                        <td className="px-1 sm:px-2 py-2">
                           {row.errors.length === 0 ? (
-                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
+                            <span className="whitespace-nowrap rounded-full bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-emerald-800">
                               {t('תקין')}
                             </span>
                           ) : (
-                            <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">
+                            <span className="whitespace-nowrap rounded-full bg-red-100 px-1.5 py-0.5 text-xs font-semibold text-red-800">
                               {t('לא תקין')}
                             </span>
                           )}
@@ -198,7 +198,7 @@ export function RosterImportDialog({ teamId, onImported, onClose }: RosterImport
                       </tr>
                       {row.errors.length > 0 ? (
                         <tr>
-                          <td colSpan={5} className="px-2 pb-2 text-xs text-red-800">
+                          <td colSpan={5} className="px-1 sm:px-2 pb-2 text-xs text-red-800">
                             <ul className="space-y-0.5">
                               {row.errors.map((error, i) => (
                                 <li key={i}>{`${FIELD_LABELS[error.field]}: ${error.message}`}</li>
