@@ -156,6 +156,14 @@ public interface ITeamEventRepository
     Task<TeamEvent?> GetByIdAsync(Guid id, CancellationToken ct);
     Task<IReadOnlyList<TeamEvent>> ListAsync(IReadOnlyCollection<Guid> teamIds, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct);
     Task<IReadOnlyList<TeamEvent>> ListByBookingAsync(Guid bookingId, CancellationToken ct);
+
+    /// <summary>
+    /// Non-cancelled events of one team whose start falls in [fromUtc, toUtc), with their RSVPs. For the RSVP
+    /// report (rule 1): the caller passes a toUtc already capped at "now", so an event that hasn't started yet
+    /// never counts.
+    /// </summary>
+    Task<IReadOnlyList<TeamEvent>> ListStartedAsync(Guid teamId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct);
+
     void Add(TeamEvent teamEvent);
     void AddRsvp(EventRsvp rsvp);
 }

@@ -131,3 +131,27 @@ public sealed record InboxItemDto(
     bool IsRead);
 
 public sealed record MyTeamDto(Guid TeamId, string TeamName, string Color, string CoachName, string? CoachPhone);
+
+/// <summary>
+/// Extension of D3/D4: how a team's players tend to answer RSVPs over a hall-local date range. Only answers given
+/// before the event count; the app does not record who actually came.
+/// </summary>
+public sealed record RsvpReportDto(
+    Guid TeamId,
+    DateOnly From,
+    DateOnly To,
+    int EventCount,
+    IReadOnlyList<RsvpReportPlayerDto> Players);
+
+public sealed record RsvpReportPlayerDto(
+    Guid PlayerId,
+    string FullName,
+    short? JerseyNumber,
+    bool HasAppAccount,
+    int EventCount,
+    int Going,
+    int NotGoing,
+    int Maybe,
+    int NoAnswer,
+    double? GoingRate,
+    double? AnswerRate);

@@ -3,6 +3,7 @@ using Courtside.Core.Dtos;
 using Courtside.Core.Entities;
 using Courtside.Core.Exceptions;
 using Courtside.Services.Events;
+using Courtside.Services.Reports;
 using Courtside.Services.Teams;
 using Courtside.Services.Validation;
 
@@ -20,7 +21,8 @@ public sealed class TeamsController(
     ITeamImageService imageService,
     IRosterService rosterService,
     IRosterImportService rosterImportService,
-    IEventService eventService) : ControllerBase
+    IEventService eventService,
+    IRsvpReportService rsvpReportService) : ControllerBase
 {
     /// <summary>Active teams the caller can book for (booking form).</summary>
     [HttpGet]
@@ -172,6 +174,18 @@ public sealed class TeamsController(
         var created = await eventService.CreateAsync(User.ToCurrentUser(), id, request, ct);
         return CreatedAtAction(nameof(Events), new { id }, created);
     }
+
+    /// <summary>
+    /// Extension of D3/D4: how the team's players tend to answer RSVPs over a hall-local date range (at most 366 days).
+    /// Only the coach of the team, or an admin; answers given in advance, not recorded attendance.
+    /// </summary>
+    [HttpGet("{id:guid}/rsvp-report")]
+    [Authorize(Policy = Policies.CoachOrAdmin)]
+    [ProducesResponseType<RsvpReportDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<RsvpReportDto> RsvpReport(Guid id, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
+        rsvpReportService.GetAsync(User.ToCurrentUser(), id, from, to, ct);
 }
 
 [ApiController]

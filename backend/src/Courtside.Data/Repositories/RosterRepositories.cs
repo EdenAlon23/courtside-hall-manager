@@ -63,6 +63,12 @@ internal sealed class TeamEventRepository(CourtsideDbContext db) : ITeamEventRep
     public async Task<IReadOnlyList<TeamEvent>> ListByBookingAsync(Guid bookingId, CancellationToken ct) =>
         await db.TeamEvents.Where(e => e.BookingId == bookingId).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<TeamEvent>> ListStartedAsync(Guid teamId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct) =>
+        await db.TeamEvents.AsNoTracking().Include(e => e.Rsvps)
+            .Where(e => e.TeamId == teamId && !e.IsCancelled && e.StartUtc >= fromUtc && e.StartUtc < toUtc)
+            .AsSplitQuery()
+            .ToListAsync(ct);
+
     public void Add(TeamEvent teamEvent) => db.TeamEvents.Add(teamEvent);
 
     public void AddRsvp(EventRsvp rsvp) => db.EventRsvps.Add(rsvp);
