@@ -28,7 +28,7 @@ All are admin only and closed to the shared demo admin (`403`), like the existin
 }
 ```
 
-`player` is `null` when no card is connected. The list stays `{ "items": [], "page": 1, "pageSize": 20, "total": 0 }`. The user
+`player` is `null` when no card is connected. The list stays `{ "items": [], "page": 1, "pageSize": 20, "totalCount": 0 }`. The user
 JSON of sign-in and of the profile does not change.
 
 ### Player candidates
