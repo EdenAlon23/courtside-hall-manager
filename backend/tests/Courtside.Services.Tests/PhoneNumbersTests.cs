@@ -9,6 +9,7 @@ public sealed class PhoneNumbersTests
     [InlineData("0501234567", "+972501234567")]
     [InlineData("+972 50 123 4567", "+972501234567")]
     [InlineData("03-6123456", "+97236123456")]
+    [InlineData("501234567", "+972501234567")] // Excel drops the leading zero when a phone column is numeric (C3)
     public void NormalizeIsraeli_ValidNumbers(string input, string expected)
     {
         Assert.Equal(expected, PhoneNumbers.NormalizeIsraeli(input));

@@ -4,6 +4,7 @@ using Courtside.Core.Entities;
 using Courtside.Core.Exceptions;
 using Courtside.Services.Events;
 using Courtside.Services.Teams;
+using Courtside.Services.Validation;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,6 +19,7 @@ public sealed class TeamsController(
     ITeamService teamService,
     ITeamImageService imageService,
     IRosterService rosterService,
+    IRosterImportService rosterImportService,
     IEventService eventService) : ControllerBase
 {
     /// <summary>Active teams the caller can book for (booking form).</summary>
@@ -102,6 +104,40 @@ public sealed class TeamsController(
     {
         var entry = await rosterService.AddPlayerAsync(User.ToCurrentUser(), id, request, ct);
         return CreatedAtAction(nameof(Roster), new { id }, entry);
+    }
+
+    /// <summary>
+    /// Imports up to 100 players from a CSV (C3). dryRun=true checks everything and saves nothing; the coach's
+    /// privacy-notice confirmation is required only to actually save. All-or-nothing: see <see cref="RosterImportResultDto"/>.
+    /// Reading the upload and enforcing the 64 KB limit happens here: the Services layer takes raw bytes, not
+    /// ASP.NET Core's <see cref="IFormFile"/>.
+    /// </summary>
+    [HttpPost("{id:guid}/players/import")]
+    [Authorize(Policy = Policies.CoachOrAdmin)]
+    [RequestSizeLimit(RosterImportParser.MaxFileBytes + 16 * 1024)]
+    [ProducesResponseType<RosterImportResultDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<RosterImportResultDto> ImportPlayers(
+        Guid id, IFormFile? file, [FromForm] bool privacyNoticeGiven, [FromQuery] bool dryRun, CancellationToken ct)
+    {
+        var fileBytes = await ReadRosterFileAsync(file, ct);
+        return await rosterImportService.ImportAsync(User.ToCurrentUser(), id, fileBytes, privacyNoticeGiven, dryRun, ct);
+    }
+
+    private static async Task<byte[]> ReadRosterFileAsync(IFormFile? file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0)
+        {
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["file"] = [ServerText.Localize(ServerText.RosterImportFileRequired)] });
+        }
+        if (file.Length > RosterImportParser.MaxFileBytes)
+        {
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["file"] = [ServerText.Localize(ServerText.RosterImportFileTooLarge)] });
+        }
+        using var buffer = new MemoryStream((int)file.Length);
+        await file.CopyToAsync(buffer, ct);
+        return buffer.ToArray();
     }
 
     [HttpPut("{id:guid}/players/{playerId:guid}")]

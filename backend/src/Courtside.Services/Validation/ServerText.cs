@@ -22,6 +22,18 @@ public static class ServerText
     public const string LastAdmin = "You are the only admin. Make someone else an admin before deleting your account.";
     public const string WrongPassword = "Password is incorrect.";
 
+    public const string RosterImportFileRequired = "A CSV file is required.";
+    public const string RosterImportFileTooLarge = "The file must be 64 KB or smaller.";
+    public const string RosterImportFileNotUtf8 = "The file must be UTF-8 text.";
+    public const string RosterImportNoRows = "The file must have at least one player row.";
+    public const string RosterImportTooManyRows = "A file can have at most 100 player rows.";
+    public const string RosterImportFullNameColumnMissing = "The column for full name is missing, or appears more than once.";
+    public const string RosterImportPhoneColumnMissing = "The column for phone is missing, or appears more than once.";
+    public const string RosterImportBirthDateFormat = "Birth date must be dd/MM/yyyy or yyyy-MM-dd.";
+    public const string RosterImportJerseyNotANumber = "Jersey number must be a whole number.";
+    public const string RosterImportJerseyDuplicate = "This jersey number is already taken by the team or an earlier row in the file.";
+    public const string RosterImportNameDuplicate = "This name and phone already exist on the team or earlier in the file.";
+
     internal static readonly IReadOnlyDictionary<string, string> Hebrew = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["Choose at least one channel."] = "יש לבחור לפחות ערוץ אחד.",
@@ -57,6 +69,17 @@ public static class ServerText
         [StillCoaching] = "את/ה עדיין מאמן/ת קבוצות פעילות. יש לבקש ממנהל האולם להעביר אותן למאמן אחר קודם.",
         [LastAdmin] = "את/ה המנהל/ת היחיד/ה. יש למנות מנהל נוסף לפני מחיקת החשבון.",
         [WrongPassword] = "הסיסמה שגויה.",
+        [RosterImportFileRequired] = "יש להעלות קובץ CSV.",
+        [RosterImportFileTooLarge] = "הקובץ חייב להיות עד 64KB.",
+        [RosterImportFileNotUtf8] = "הקובץ חייב להיות בקידוד UTF-8.",
+        [RosterImportNoRows] = "בקובץ חייבת להיות לפחות שורת שחקן אחת.",
+        [RosterImportTooManyRows] = "בקובץ יכולות להיות עד 100 שורות שחקנים.",
+        [RosterImportFullNameColumnMissing] = "עמודת השם המלא חסרה, או מופיעה יותר מפעם אחת.",
+        [RosterImportPhoneColumnMissing] = "עמודת הטלפון חסרה, או מופיעה יותר מפעם אחת.",
+        [RosterImportBirthDateFormat] = "תאריך הלידה חייב להיות בפורמט dd/MM/yyyy או yyyy-MM-dd.",
+        [RosterImportJerseyNotANumber] = "מספר החולצה חייב להיות מספר שלם.",
+        [RosterImportJerseyDuplicate] = "מספר החולצה הזה כבר תפוס על ידי הקבוצה או שורה קודמת בקובץ.",
+        [RosterImportNameDuplicate] = "השם והטלפון האלה כבר קיימים בקבוצה או בשורה קודמת בקובץ.",
         ["court"] = "מגרש",
         ["date"] = "תאריך",
         ["start time"] = "שעת התחלה",

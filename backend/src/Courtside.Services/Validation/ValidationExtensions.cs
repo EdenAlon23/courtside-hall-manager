@@ -12,10 +12,13 @@ internal static class ValidationExtensions
         var result = await validator.ValidateAsync(instance, ct);
         if (!result.IsValid)
         {
-            var errors = result.Errors
-                .GroupBy(e => char.ToLowerInvariant(e.PropertyName[0]) + e.PropertyName[1..])
-                .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).Distinct().ToArray());
-            throw new RequestValidationException(errors);
+            throw new RequestValidationException(result.ToFieldErrors());
         }
     }
+
+    /// <summary>Groups failures by field, camelCased like the request properties (fullName, jerseyNumber, ...).</summary>
+    public static Dictionary<string, string[]> ToFieldErrors(this FluentValidation.Results.ValidationResult result) =>
+        result.Errors
+            .GroupBy(e => char.ToLowerInvariant(e.PropertyName[0]) + e.PropertyName[1..])
+            .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).Distinct().ToArray());
 }

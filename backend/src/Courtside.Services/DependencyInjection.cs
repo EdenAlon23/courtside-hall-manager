@@ -49,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IUtilizationReportService, UtilizationReportService>();
         services.AddScoped<IRosterService, RosterService>();
+        services.AddScoped<IRosterImportService, RosterImportService>();
         services.AddScoped<IEventService, EventService>();
         services.AddScoped<IMessagingService, MessagingService>();
         services.AddScoped<IOutboxProcessor, OutboxProcessor>();
