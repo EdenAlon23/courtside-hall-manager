@@ -45,7 +45,9 @@ to_libpq() {
       database|db) key=dbname ;;
       username|userid|user) key=user ;;
       password|pwd) key=password ;;
-      sslmode) value="$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]')" ;;
+      sslmode) # Npgsql writes VerifyFull / VerifyCA; libpq wants verify-full / verify-ca.
+        value="$(printf '%s' "$value" | tr -d '[:space:]-' | tr '[:upper:]' '[:lower:]')"
+        case "$value" in verifyfull) value=verify-full ;; verifyca) value=verify-ca ;; esac ;;
       channelbinding) key=channel_binding; value="$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]')" ;;
       *) continue ;; # Npgsql-only options (Trust Server Certificate, Pooling, ...)
     esac

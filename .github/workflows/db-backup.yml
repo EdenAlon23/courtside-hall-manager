@@ -45,7 +45,8 @@ jobs:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
           OUT_DIR: backup-out
           # The runner's own client may be older than the Neon server; the 18 client dumps any older server.
-          PG_DUMP: docker run --rm --network host postgres:18-alpine pg_dump
+          # PGSSLROOTCERT: the runner's CA bundle, so sslmode=verify-full can check Neon's certificate.
+          PG_DUMP: docker run --rm --network host -v /etc/ssl/certs/ca-certificates.crt:/certs/ca.crt:ro -e PGSSLROOTCERT=/certs/ca.crt postgres:18-alpine pg_dump
           PG_RESTORE: docker run --rm -i postgres:18-alpine pg_restore
         shell: bash # unlike the default shell, this sets pipefail, so a failed dump fails this step
         run: tools/backup/db-backup.sh | tee -a "$GITHUB_OUTPUT"
