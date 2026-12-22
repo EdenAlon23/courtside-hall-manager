@@ -42,22 +42,22 @@ Each line can be checked by someone who did not build the project. Status is fro
 - Real SMS, WhatsApp and e-mail delivery. It costs money and needs business verification, so a simulated provider stands in behind `INotificationSender`.
 - Two-way chat, and sign-in with Google.
 
-**Planned as "Should" and not built:**
+**Planned as "Should" and not built as planned:**
 
 - Password reset by e-mail (A3), because no real e-mail is sent.
-- Linking a new account to an existing player card by phone number (A4). It is only safe after the owner of the phone or e-mail is verified. Until then, only the demo player is linked to a team.
+- Connecting a new account to a player card automatically by phone number (A4). The app does not verify phones or e-mails, so the admin does it by hand.
 
 **Added after the first specification:** half-court bookings, team images, the live hall map, English, calendar export, game statistics and the privacy tools. Calendar sync and game results were out of scope at first.
 
 ## How the specification changed while building
 
-The commits are the evidence. Each turn went from the specification to code, then a check, and what we learned went back into the specification.
+The commits are the evidence. Each turn went from the specification to code and to a check, and what we learned went back into the specification.
 
-| Turn | Built | What the check showed | What changed in the specification |
+| Turn | Built | What we learned | What changed in the specification |
 |---|---|---|---|
-| 1 | Bookings ([`05a7812`](https://github.com/EdenAlon23/courtside-hall-manager/commit/05a781235d0125b56db3720fd91d16b1cdf83990)) | Checking for overlap in code is not enough when requests arrive together | The database constraint decides, and the API turns it into a 409 with alternatives |
+| 1 | Bookings ([`05a7812`](https://github.com/EdenAlon23/courtside-hall-manager/commit/05a781235d0125b56db3720fd91d16b1cdf83990)) | A booking belongs to a team, so teams were needed one sprint earlier than planned | The teams table moved from sprint 3 to sprint 2, and the exact behavior of a conflict was written down: a 409 with alternatives |
 | 2 | AI assistant ([`eaa1b63`](https://github.com/EdenAlon23/courtside-hall-manager/commit/eaa1b63d488e7506a690b2e6454194e604ac9e47)) | The first live call failed: the Claude API rejected the tool schema ([`4b05a7b`](https://github.com/EdenAlon23/courtside-hall-manager/commit/4b05a7b0ad8eed5db8704a715bbc6958571a0f26)) | New schema, and a live evaluation whose score is recorded ([`3c069a9`](https://github.com/EdenAlon23/courtside-hall-manager/commit/3c069a975a9eeee1f1d85946ecc01b5caaa4289f)) |
-| 3 | Half-court bookings ([`b9a5bfd`](https://github.com/EdenAlon23/courtside-hall-manager/commit/b9a5bfd37efade285dea411359d3b45b4c9fbe72)) | "One booking per court" was too strict: two teams can share a court | The constraint compares court halves as well as time |
-| 4 | Security scans ([`3c2309a`](https://github.com/EdenAlon23/courtside-hall-manager/commit/3c2309afaba99d91dbb20ea82cdcf7196c1e1199)) | The scan of the live site reported weak headers | A stricter content policy ([`d769cb9`](https://github.com/EdenAlon23/courtside-hall-manager/commit/d769cb9f19f9013c04777176ac55f606222c0fb8)) |
+| 3 | Half-court bookings ([`b9a5bfd`](https://github.com/EdenAlon23/courtside-hall-manager/commit/b9a5bfd37efade285dea411359d3b45b4c9fbe72)) | The owner asked to rent out half a court, which "one booking per court" did not allow | The constraint compares court halves as well as time |
+| 4 | Security scans ([`3c2309a`](https://github.com/EdenAlon23/courtside-hall-manager/commit/3c2309afaba99d91dbb20ea82cdcf7196c1e1199)) | The scan of the live site found nothing High or Medium, but headers that could be stricter | A stricter content policy ([`d769cb9`](https://github.com/EdenAlon23/courtside-hall-manager/commit/d769cb9f19f9013c04777176ac55f606222c0fb8)) |
 
 Later rounds are in [`docs/qa`](qa) (audits and their fixes) and the [development log](subagent-development.md).
