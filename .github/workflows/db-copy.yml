@@ -2,7 +2,7 @@
 # Written for the move from Neon's paid plan to its free plan. Remove it once the move is done: after the
 # switch the target is production, and an overwrite would replace it with old data.
 #
-# Needs two repository secrets, both direct (non-pooled) connection strings, postgresql://...?sslmode=require
+# Needs two repository secrets, each a postgresql:// URI or the .NET connection string the API uses
 #   BACKUP_DATABASE_URL  the current database (only read)
 #   NEW_DATABASE_URL     the new database
 name: Copy DB to a new host
@@ -33,8 +33,9 @@ jobs:
           SOURCE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
           TARGET_URL: ${{ secrets.NEW_DATABASE_URL }}
           OVERWRITE: ${{ inputs.overwrite }}
-          PG_DUMP: docker run --rm --network host postgres:18-alpine pg_dump
-          PG_RESTORE: docker run --rm -i --network host postgres:18-alpine pg_restore
-          PSQL: docker run --rm --network host postgres:18-alpine psql
+          # PGSSLROOTCERT: the runner's CA bundle, so sslmode=verify-full can check Neon's certificate.
+          PG_DUMP: docker run --rm --network host -v /etc/ssl/certs/ca-certificates.crt:/certs/ca.crt:ro -e PGSSLROOTCERT=/certs/ca.crt postgres:18-alpine pg_dump
+          PG_RESTORE: docker run --rm -i --network host -v /etc/ssl/certs/ca-certificates.crt:/certs/ca.crt:ro -e PGSSLROOTCERT=/certs/ca.crt postgres:18-alpine pg_restore
+          PSQL: docker run --rm --network host -v /etc/ssl/certs/ca-certificates.crt:/certs/ca.crt:ro -e PGSSLROOTCERT=/certs/ca.crt postgres:18-alpine psql
         shell: bash # turns on pipefail, so a failed script is not hidden by tee
         run: tools/backup/db-copy.sh | tee -a "$GITHUB_STEP_SUMMARY"

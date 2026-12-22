@@ -3,7 +3,7 @@
 # GitHub user can download artifacts of a public repository. Without the passphrase the file is useless.
 #
 # Needs two repository secrets (Settings -> Secrets and variables -> Actions):
-#   BACKUP_DATABASE_URL  Neon's direct (non-pooled) connection string, postgresql://...?sslmode=require
+#   BACKUP_DATABASE_URL  Neon connection string: postgresql://... URI or the .NET Host=...;Database=... form
 #   BACKUP_PASSPHRASE    a long random passphrase, also kept in a password manager (needed to restore)
 # Restore steps: docs/privacy/backup-and-restore.md
 name: Weekly DB backup
@@ -45,9 +45,10 @@ jobs:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
           OUT_DIR: backup-out
           # The runner's own client may be older than the Neon server; the 18 client dumps any older server.
-          PG_DUMP: docker run --rm --network host postgres:18-alpine pg_dump
+          # PGSSLROOTCERT: the runner's CA bundle, so sslmode=verify-full can check Neon's certificate.
+          PG_DUMP: docker run --rm --network host -v /etc/ssl/certs/ca-certificates.crt:/certs/ca.crt:ro -e PGSSLROOTCERT=/certs/ca.crt postgres:18-alpine pg_dump
           PG_RESTORE: docker run --rm -i postgres:18-alpine pg_restore
-        shell: bash # turns on pipefail, so a failed script is not hidden by tee
+        shell: bash # unlike the default shell, this sets pipefail, so a failed dump fails this step
         run: tools/backup/db-backup.sh | tee -a "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

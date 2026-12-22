@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Copies the Courtside database into another Postgres database and proves that both hold the same data.
 #
-#   SOURCE_URL  libpq URI to read from (only read, never changed). Use Neon's direct, non-pooled endpoint
-#   TARGET_URL  libpq URI to write to, also direct
+#   SOURCE_URL  the database to read from (never changed): a postgresql:// URI or the .NET form the API uses
+#   TARGET_URL  the database to write to, in either form
 #   OVERWRITE   "true" replaces the tables already in the target. Otherwise a non-empty target is refused
 #   PG_DUMP / PG_RESTORE / PSQL  override the client commands (the workflow runs them in a postgres:18 container)
 #
@@ -16,8 +16,17 @@ PG_DUMP="${PG_DUMP:-pg_dump}"
 PG_RESTORE="${PG_RESTORE:-pg_restore}"
 PSQL="${PSQL:-psql}"
 
-# host:port/database, without the user, the password or Neon's "-pooler" suffix.
-location() { sed -E 's#^[a-z]+://([^@/]*@)?##; s#\?.*$##; s#-pooler\.#.#' <<<"$1"; }
+. "$(dirname "$0")/connection.sh"
+SOURCE_URL="$(to_libpq "$SOURCE_URL")"
+TARGET_URL="$(to_libpq "$TARGET_URL")"
+
+# host/database of a string from to_libpq, which is either a URI or key='value' pairs.
+location() {
+  case "$1" in
+    postgres://*|postgresql://*) sed -E 's#^[a-z]+://([^@/]*@)?([^:/?]*)(:[0-9]+)?/?([^?]*).*$#\2/\4#' <<<"$1" ;;
+    *) sed -E "s#^.*host='([^']*)'.*\$#\1#" <<<"$1" | tr '\n' '/'; sed -E "s#^.*dbname='([^']*)'.*\$#\1#" <<<"$1" ;;
+  esac
+}
 if [ "$(location "$SOURCE_URL")" = "$(location "$TARGET_URL")" ]; then
   echo "The source and the target are the same database." >&2
   exit 1

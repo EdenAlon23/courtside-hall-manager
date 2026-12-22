@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Encrypted logical backup of the Courtside database.
 #
-#   DATABASE_URL       libpq URI of the database (use Neon's direct, non-pooled endpoint)
+#   DATABASE_URL       the database: a postgresql:// URI, or the .NET form the API uses
+#                      (Host=...;Database=...;Username=...;Password=...). Neon's "-pooler" host is
+#                      switched to the direct endpoint, which pg_dump needs.
 #   BACKUP_PASSPHRASE  passphrase for symmetric AES-256 encryption (keep it outside GitHub too)
 #   OUT_DIR            where to write the backup (default: ./backup-out)
 #   PG_DUMP / PG_RESTORE  override the client commands (the workflow runs them in a postgres:18 container)
@@ -21,6 +23,9 @@ if [ "${#BACKUP_PASSPHRASE}" -lt 20 ]; then
   echo "BACKUP_PASSPHRASE must be at least 20 characters." >&2
   exit 1
 fi
+
+. "$(dirname "$0")/connection.sh"
+DATABASE_URL="$(to_libpq "$DATABASE_URL")"
 
 umask 077
 mkdir -p "$OUT_DIR"
