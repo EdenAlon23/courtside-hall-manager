@@ -722,4 +722,15 @@ export const en: Record<string, string> = {
   "מפת חום: יום ושעה": "Heatmap: weekday and hour",
   "ניצולת לפי יום בשבוע ושעה": "Utilization by weekday and hour",
   "יום / שעה": "Day / hour",
+  "ייבוא סגל מקובץ": "Roster imported from a file",
+  "נוכחות": "Attendance",
+  "90 הימים האחרונים": "Last 90 days",
+  "השנה האחרונה": "Last year",
+  "הנתונים הם תשובות שהשחקנים נתנו מראש לפני כל אירוע, ולא נוכחות בפועל - האפליקציה לא רושמת מי הגיע בסוף.":
+    "The numbers are answers players gave in advance, before each event, not actual attendance - the app does not record who showed up.",
+  "אין אירועים בטווח הזה.": "There are no events in this range.",
+  "נוכחות השחקנים בטווח התאריכים שנבחר": "Player attendance in the chosen date range",
+  "מס׳": "No.",
+  "אחוז הגעה": "Going rate",
+  "לשחקן אין חשבון באפליקציה, ולכן אינו יכול לענות על הזמנות": "This player has no app account, so they cannot answer invitations",
 }

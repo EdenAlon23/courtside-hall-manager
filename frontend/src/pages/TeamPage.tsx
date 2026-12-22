@@ -14,6 +14,7 @@ import { RecipientsDialog } from '../components/RecipientsDialog'
 import { RosterImportDialog } from '../components/RosterImportDialog'
 import { RsvpListDialog } from '../components/RsvpListDialog'
 import { SuccessNotice } from '../components/SuccessNotice'
+import { TeamAttendanceReport } from '../components/TeamAttendanceReport'
 import { TeamFormDialog } from '../components/TeamFormDialog'
 import { useAuth } from '../hooks/useAuth'
 import { useDeleteGame, useRecordGame, useTeamGames } from '../hooks/useStats'
@@ -40,14 +41,17 @@ import { BallLoader } from '../components/BallLoader'
 import { moveWithArrows } from '../utils/arrowKeys'
 import { t } from '../i18n'
 
-type Tab = 'roster' | 'games' | 'events' | 'messages'
+type Tab = 'roster' | 'games' | 'events' | 'messages' | 'attendance'
 
-const TABS: { key: Tab; label: string }[] = [
+const BASE_TABS: { key: Tab; label: string }[] = [
   { key: 'roster', label: t('סגל') },
   { key: 'games', label: t('משחקים') },
   { key: 'events', label: t('אירועים') },
   { key: 'messages', label: t('הודעות') },
 ]
+
+/** The "נוכחות" tab only exists for whoever can manage the team (API contract's "Screen" section). */
+const ATTENDANCE_TAB: { key: Tab; label: string } = { key: 'attendance', label: t('נוכחות') }
 
 type Dialog =
   | { kind: 'editTeam' }
@@ -109,6 +113,7 @@ export function TeamPage() {
 
   const current = team.data
   const players = roster.data ?? []
+  const tabs = canManage ? [...BASE_TABS, ATTENDANCE_TAB] : BASE_TABS
 
   /** Pre-fills a message addressed only to players who have not answered yet. */
   const remind = async (event: TeamEvent) => {
@@ -149,20 +154,25 @@ export function TeamPage() {
         ) : null}
       </div>
 
-      <div role="tablist" aria-label={t('אזורי הקבוצה')} className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-100 p-1" onKeyDown={moveWithArrows}>
-        {TABS.map((t) => (
+      <div
+        role="tablist"
+        aria-label={t('אזורי הקבוצה')}
+        className={`grid gap-1 rounded-2xl bg-slate-100 p-1 ${tabs.length === 5 ? 'grid-cols-5' : 'grid-cols-4'}`}
+        onKeyDown={moveWithArrows}
+      >
+        {tabs.map((entry) => (
           <button
-            key={t.key}
+            key={entry.key}
             type="button"
             role="tab"
-            id={`tab-${t.key}`}
-            aria-selected={tab === t.key}
-            aria-controls={tab === t.key ? `panel-${t.key}` : undefined}
-            tabIndex={tab === t.key ? 0 : -1}
-            onClick={() => setTab(t.key)}
+            id={`tab-${entry.key}`}
+            aria-selected={tab === entry.key}
+            aria-controls={tab === entry.key ? `panel-${entry.key}` : undefined}
+            tabIndex={tab === entry.key ? 0 : -1}
+            onClick={() => setTab(entry.key)}
             className="min-h-11 rounded-xl text-sm font-semibold text-slate-600 transition aria-selected:bg-brand-600/20 aria-selected:text-brand-300 aria-selected:shadow-[inset_0_-2px_0_var(--color-brand-500)]"
           >
-            {t.label}
+            {entry.label}
           </button>
         ))}
       </div>
@@ -298,6 +308,12 @@ export function TeamPage() {
               </li>
             ))}
           </ul>
+        </section>
+      ) : null}
+
+      {tab === 'attendance' && canManage ? (
+        <section role="tabpanel" id="panel-attendance" aria-labelledby="tab-attendance">
+          <TeamAttendanceReport teamId={current.id} />
         </section>
       ) : null}
 

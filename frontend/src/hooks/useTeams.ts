@@ -8,6 +8,7 @@ import type {
   UpsertTeamEventRequest,
   UpsertTeamRequest,
 } from '../models/team'
+import type { IsoDate } from '../models/booking'
 import { eventService, messageService, teamService } from '../services/teamService'
 
 /**
@@ -70,6 +71,9 @@ export const useCoaches = (enabled: boolean) =>
 
 export const useRoster = (teamId: string, enabled = true) =>
   useQuery({ queryKey: [...TEAMS, 'roster', teamId], queryFn: () => teamService.roster(teamId), enabled })
+
+export const useRsvpReport = (teamId: string, from: IsoDate, to: IsoDate, enabled = true) =>
+  useQuery({ queryKey: [...TEAMS, 'rsvp-report', teamId, from, to], queryFn: () => teamService.rsvpReport(teamId, from, to), enabled })
 
 export const useTeamEvents = (teamId: string, fromUtc: string, toUtc: string) =>
   useQuery({ queryKey: [...EVENTS, 'team', teamId, fromUtc, toUtc], queryFn: () => eventService.forTeam(teamId, fromUtc, toUtc) })
