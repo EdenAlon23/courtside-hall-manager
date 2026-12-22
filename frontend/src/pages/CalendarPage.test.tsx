@@ -2,7 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useSearchParams } from 'react-router'
+import type { ReactNode } from 'react'
 import { AuthProvider } from '../context/AuthContext'
+import { AuthContext, type AuthContextValue } from '../context/authContextValue'
 import type { Availability, WeekAvailability } from '../models/booking'
 import type { Court, HallSettings } from '../models/court'
 import { bookingService } from '../services/bookingService'
@@ -32,6 +34,15 @@ vi.mock('../services/courtService', () => ({
     remove: vi.fn(),
     updateSettings: vi.fn(),
   },
+}))
+
+// Stand-in for the AI box: one press proposes court 2 on another date (the parsing itself has its own tests).
+vi.mock('../components/AiBookingBox', () => ({
+  AiBookingBox: ({ onUseProposal }: { onUseProposal: (draft: { courtId: string; date: string; startTime: string }) => void }) => (
+    <button type="button" onClick={() => onUseProposal({ courtId: 'c2', date: '2027-02-09', startTime: '10:00' })}>
+      הצעה לדוגמה
+    </button>
+  ),
 }))
 
 const availability = vi.mocked(bookingService.availability)
@@ -98,7 +109,7 @@ function LocationProbe() {
   )
 }
 
-function renderCalendar(initialEntry: string, courts: Court[] = [court]) {
+function renderCalendar(initialEntry: string, courts: Court[] = [court], signedInAs?: AuthContextValue) {
   availability.mockResolvedValue(dayAvailability)
   weekAvailability.mockResolvedValue(weekFixture())
   list.mockResolvedValue([])
@@ -107,10 +118,13 @@ function renderCalendar(initialEntry: string, courts: Court[] = [court]) {
   getSettings.mockResolvedValue(settings)
   holidays.mockResolvedValue([])
 
+  const AuthWrapper = ({ children }: { children: ReactNode }) =>
+    signedInAs ? <AuthContext value={signedInAs}>{children}</AuthContext> : <AuthProvider>{children}</AuthProvider>
+
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={[initialEntry]}>
-        <AuthProvider>
+        <AuthWrapper>
           <Routes>
             <Route
               path="/calendar"
@@ -122,7 +136,7 @@ function renderCalendar(initialEntry: string, courts: Court[] = [court]) {
               }
             />
           </Routes>
-        </AuthProvider>
+        </AuthWrapper>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -236,5 +250,15 @@ describe('CalendarPage: the picked court is kept in the URL', () => {
 
     // `<output>` also carries an implicit status role (the URL probe), so this is matched by text, not `getByRole('status')`.
     expect(screen.getByText('הזמינות של מגרש 1 עודכנה: 7 שעות פנויות השבוע.', { selector: 'p[role="status"]' })).toBeInTheDocument()
+  })
+
+  it('keeps both the date and the court of a proposal from the AI box', async () => {
+    const coach = { user: { id: 'u1', role: 'Coach', fullName: 'מאמן' } } as unknown as AuthContextValue
+    renderCalendar('/calendar?date=2027-01-05', [court, court2], coach)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'הצעה לדוגמה' }))
+
+    expect(screen.getByTestId('param-date')).toHaveTextContent('2027-02-09')
+    expect(screen.getByTestId('param-court')).toHaveTextContent('c2')
   })
 })

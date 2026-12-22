@@ -158,7 +158,7 @@ export function CalendarPage() {
 
       {/* Plain buttons, not the `tab`/`tabpanel` ARIA pattern: there is no roving-tabindex arrow-key navigation here,
           and (unlike UtilizationReportPage's range buttons, the same pattern) each press swaps the whole view below. */}
-      <div role="group" aria-label={t('תצוגת היומן')} className="flex gap-1 rounded-xl bg-slate-100 p-1">
+      <div role="group" aria-label={t('תצוגת היומן')} className="flex w-fit gap-1 rounded-xl bg-slate-100 p-1">
         <button
           type="button"
           aria-pressed={view === 'day'}
@@ -181,8 +181,13 @@ export function CalendarPage() {
         <AiBookingBox
           onUseProposal={(proposed) => {
             createBooking.reset()
-            setDate(proposed.date)
-            setCourt(proposed.courtId)
+            // One update for both: two `setSearchParams` calls in a row do not queue, the second would drop the date.
+            setSearchParams((prev) => {
+              const params = new URLSearchParams(prev)
+              params.set('date', proposed.date)
+              params.set('court', proposed.courtId)
+              return params
+            })
             setDraft(proposed)
           }}
         />

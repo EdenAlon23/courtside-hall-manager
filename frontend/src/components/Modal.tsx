@@ -15,8 +15,17 @@ interface ModalProps {
 function restoreFocusOnClose(opener: HTMLElement | null): void {
   if (opener && document.contains(opener)) {
     opener.focus()
+    // The same render that closes the dialog can also remove the opener (e.g. "Disconnect" disappears once it worked),
+    // which drops focus to <body>. Check again once that render is done.
+    queueMicrotask(() => {
+      if (document.activeElement === document.body) focusPageHeading()
+    })
     return
   }
+  focusPageHeading()
+}
+
+function focusPageHeading(): void {
   const fallback = document.querySelector<HTMLElement>('h1') ?? document.querySelector<HTMLElement>('main')
   if (!fallback) return
   if (!fallback.hasAttribute('tabindex')) fallback.setAttribute('tabindex', '-1')

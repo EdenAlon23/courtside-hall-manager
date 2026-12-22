@@ -83,4 +83,34 @@ describe('Modal focus restoration', () => {
     expect(screen.queryByRole('button', { name: 'פתיחה' })).not.toBeInTheDocument()
     expect(screen.getByText('כותרת הדף')).toHaveFocus()
   })
+
+  it('falls back to the page heading when the opener disappears in the same render that closes the dialog', async () => {
+    function HarnessWithSuccess() {
+      const [state, setState] = useState<'idle' | 'open' | 'done'>('idle')
+      return (
+        <div>
+          <h1>כותרת הדף</h1>
+          {state === 'open' ? (
+            <Modal title="כותרת" onClose={() => setState('idle')}>
+              <button type="button" onClick={() => setState('done')}>
+                אישור
+              </button>
+            </Modal>
+          ) : null}
+          {state !== 'done' ? (
+            <button type="button" onClick={() => setState('open')}>
+              ניתוק
+            </button>
+          ) : null}
+        </div>
+      )
+    }
+    const user = userEvent.setup()
+    render(<HarnessWithSuccess />)
+
+    await user.click(screen.getByRole('button', { name: 'ניתוק' }))
+    await user.click(screen.getByRole('button', { name: 'אישור' }))
+    expect(screen.queryByRole('button', { name: 'ניתוק' })).not.toBeInTheDocument()
+    expect(screen.getByText('כותרת הדף')).toHaveFocus()
+  })
 })
