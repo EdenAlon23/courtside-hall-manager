@@ -25,6 +25,7 @@ const RegisterPage = lazy(() => import('./pages/RegisterPage').then((m) => ({ de
 const StatsPage = lazy(() => import('./pages/StatsPage').then((m) => ({ default: m.StatsPage })))
 const TeamPage = lazy(() => import('./pages/TeamPage').then((m) => ({ default: m.TeamPage })))
 const TeamsPage = lazy(() => import('./pages/TeamsPage').then((m) => ({ default: m.TeamsPage })))
+const UtilizationReportPage = lazy(() => import('./pages/UtilizationReportPage').then((m) => ({ default: m.UtilizationReportPage })))
 
 export function App() {
   return (
@@ -59,6 +60,14 @@ export function App() {
                 element={
                   <RequireAuth roles={['Admin']}>
                     <PaymentsPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/admin/utilization"
+                element={
+                  <RequireAuth roles={['Admin']}>
+                    <UtilizationReportPage />
                   </RequireAuth>
                 }
               />

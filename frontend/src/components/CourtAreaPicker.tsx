@@ -1,4 +1,5 @@
 import type { CourtArea } from '../models/booking'
+import { moveWithArrows } from '../utils/arrowKeys'
 import { courtAreaLabel } from '../utils/bookingLabels'
 import { CourtDiagram } from './CourtDiagram'
 import { t } from '../i18n'
@@ -25,6 +26,8 @@ export function CourtAreaPicker({ value, onChange, allowsHalf, takenAreas = [] }
     value === 'Full' || value === half ? SELECTED : isTaken(half) || isTaken('Full') ? TAKEN : 'transparent'
 
   const options: CourtArea[] = allowsHalf ? ['Full', 'HalfA', 'HalfB'] : ['Full']
+  // One Tab stop for the group. If the chosen area just became taken, its button is disabled, so use the first free one.
+  const tabStop = isTaken(value) ? options.find((area) => !isTaken(area)) : value
 
   return (
     <fieldset className="space-y-2">
@@ -51,13 +54,14 @@ export function CourtAreaPicker({ value, onChange, allowsHalf, takenAreas = [] }
           </div>
         ) : null}
       </CourtDiagram>
-      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('כמה מהמגרש')}>
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('כמה מהמגרש')} onKeyDown={moveWithArrows}>
         {options.map((area) => (
           <button
             key={area}
             type="button"
             role="radio"
             aria-checked={value === area}
+            tabIndex={area === tabStop ? 0 : -1}
             disabled={isTaken(area)}
             onClick={() => onChange(area)}
             className="rounded-full px-3 py-1.5 text-sm font-semibold ring-1 ring-slate-300 transition aria-checked:bg-brand-600 aria-checked:text-snow aria-checked:ring-brand-600 disabled:opacity-40"

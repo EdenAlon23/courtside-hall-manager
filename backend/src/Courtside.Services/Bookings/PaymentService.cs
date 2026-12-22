@@ -40,6 +40,12 @@ internal sealed class PaymentService(
             throw new ConflictException("This booking was cancelled in time and has nothing to pay.");
         }
 
+        if (booking.Status is BookingStatus.Pending)
+        {
+            // A rejected request drops out of every payment screen, so money taken before approval would get lost.
+            throw new ConflictException("Approve this booking before recording a payment.");
+        }
+
         var outstanding = booking.Price - booking.Payments.Sum(p => p.Amount);
         if (request.Amount > outstanding)
         {

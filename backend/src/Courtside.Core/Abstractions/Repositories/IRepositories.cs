@@ -69,6 +69,12 @@ public interface IBookingRepository
 
     Task<IReadOnlyList<Booking>> ListWithOutstandingBalanceAsync(CancellationToken ct);
 
+    /// <summary>
+    /// Confirmed/Completed bookings on the given courts that overlap [fromUtc, toUtc), for the utilization report.
+    /// Pending bookings may still be rejected and cancelled ones left the court free, so neither counts.
+    /// </summary>
+    Task<IReadOnlyList<BusyRangeDto>> ListForUtilizationAsync(IReadOnlyCollection<Guid> courtIds, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct);
+
     Task<bool> AnyForCourtAsync(Guid courtId, CancellationToken ct);
 
     /// <summary>Active half-court bookings on the court that have not ended yet.</summary>
@@ -150,6 +156,14 @@ public interface ITeamEventRepository
     Task<TeamEvent?> GetByIdAsync(Guid id, CancellationToken ct);
     Task<IReadOnlyList<TeamEvent>> ListAsync(IReadOnlyCollection<Guid> teamIds, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct);
     Task<IReadOnlyList<TeamEvent>> ListByBookingAsync(Guid bookingId, CancellationToken ct);
+
+    /// <summary>
+    /// Non-cancelled events of one team whose start falls in [fromUtc, toUtc), with their RSVPs. For the RSVP
+    /// report (rule 1): the caller passes a toUtc already capped at "now", so an event that hasn't started yet
+    /// never counts.
+    /// </summary>
+    Task<IReadOnlyList<TeamEvent>> ListStartedAsync(Guid teamId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct);
+
     void Add(TeamEvent teamEvent);
     void AddRsvp(EventRsvp rsvp);
 }

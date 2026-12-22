@@ -1,6 +1,7 @@
 using Courtside.Api.Infrastructure.Auth;
 using Courtside.Core.Dtos;
 using Courtside.Services.Bookings;
+using Courtside.Services.Reports;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -83,9 +84,18 @@ public sealed class AvailabilityController(IAvailabilityService availabilityServ
 [ApiController]
 [Route("api/v1/reports")]
 [Authorize(Policy = Policies.Admin)]
-public sealed class ReportsController(IPaymentService paymentService) : ControllerBase
+public sealed class ReportsController(IPaymentService paymentService, IUtilizationReportService utilizationReportService) : ControllerBase
 {
     /// <summary>Bookings whose price is not fully paid (including late cancellations).</summary>
     [HttpGet("outstanding-payments")]
     public Task<OutstandingPaymentsReportDto> OutstandingPayments(CancellationToken ct) => paymentService.GetOutstandingAsync(ct);
+
+    /// <summary>B8: booked vs. available hours by court, weekday and hour, for a hall-local date range (at most 92 days).</summary>
+    [HttpGet("utilization")]
+    [ProducesResponseType<UtilizationReportDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<UtilizationReportDto> Utilization(
+        [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] Guid? courtId, CancellationToken ct) =>
+        utilizationReportService.GetAsync(from, to, courtId, ct);
 }

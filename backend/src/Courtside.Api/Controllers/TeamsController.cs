@@ -3,7 +3,9 @@ using Courtside.Core.Dtos;
 using Courtside.Core.Entities;
 using Courtside.Core.Exceptions;
 using Courtside.Services.Events;
+using Courtside.Services.Reports;
 using Courtside.Services.Teams;
+using Courtside.Services.Validation;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,8 +20,17 @@ public sealed class TeamsController(
     ITeamService teamService,
     ITeamImageService imageService,
     IRosterService rosterService,
-    IEventService eventService) : ControllerBase
+    IRosterImportService rosterImportService,
+    IEventService eventService,
+    IRsvpReportService rsvpReportService) : ControllerBase
 {
+    /// <summary>
+    /// The hard ceiling Kestrel enforces with a bare 413, before the request body is even read: the contract's
+    /// 64 KB file limit, plus 1 MB of slack for files that are over but still answered with a structured 400, plus
+    /// a little more for multipart framing overhead (boundary, headers, the other form fields).
+    /// </summary>
+    private const int RosterImportMaxReceivedBytes = RosterImportParser.MaxFileBytes + 1024 * 1024 + 16 * 1024;
+
     /// <summary>Active teams the caller can book for (booking form).</summary>
     [HttpGet]
     public Task<IReadOnlyList<TeamSummaryDto>> List(CancellationToken ct) => teamService.ListForAsync(User.ToCurrentUser(), ct);
@@ -104,6 +115,47 @@ public sealed class TeamsController(
         return CreatedAtAction(nameof(Roster), new { id }, entry);
     }
 
+    /// <summary>
+    /// Imports up to 100 players from a CSV (C3). dryRun=true checks everything and saves nothing; the coach's
+    /// privacy-notice confirmation is required only to actually save. All-or-nothing: see <see cref="RosterImportResultDto"/>.
+    /// Reading the upload and enforcing the 64 KB limit happens here: the Services layer takes raw bytes, not
+    /// ASP.NET Core's <see cref="IFormFile"/>.
+    /// </summary>
+    [HttpPost("{id:guid}/players/import")]
+    [Authorize(Policy = Policies.CoachOrAdmin)]
+    // The contract's own 64 KB limit is enforced below with a structured 400 "file" error, so uploads up to 1 MB
+    // past that limit are still received and answered properly. Only a file so large that receiving it at all is
+    // impractical - more than 1 MB past the contract limit - falls through to this hard backstop, as a bare 413.
+    [RequestSizeLimit(RosterImportMaxReceivedBytes)]
+    [ProducesResponseType<RosterImportResultDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<RosterImportResultDto> ImportPlayers(
+        Guid id, IFormFile? file, [FromForm] bool privacyNoticeGiven, [FromQuery] bool dryRun, CancellationToken ct)
+    {
+        var user = User.ToCurrentUser();
+        // Team existence/authorization (404) is checked before the file is even looked at, so a caller who may not
+        // manage the team never gets a 400 about the file instead of the 404 they should see.
+        await rosterImportService.EnsureTeamAccessAsync(user, id, ct);
+        var fileBytes = await ReadRosterFileAsync(file, ct);
+        return await rosterImportService.ImportAsync(user, id, fileBytes, privacyNoticeGiven, dryRun, ct);
+    }
+
+    private static async Task<byte[]> ReadRosterFileAsync(IFormFile? file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0)
+        {
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["file"] = [ServerText.Localize(ServerText.RosterImportFileRequired)] });
+        }
+        if (file.Length > RosterImportParser.MaxFileBytes)
+        {
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["file"] = [ServerText.Localize(ServerText.RosterImportFileTooLarge)] });
+        }
+        using var buffer = new MemoryStream((int)file.Length);
+        await file.CopyToAsync(buffer, ct);
+        return buffer.ToArray();
+    }
+
     [HttpPut("{id:guid}/players/{playerId:guid}")]
     [Authorize(Policy = Policies.CoachOrAdmin)]
     public Task<RosterEntryDto> UpdatePlayer(Guid id, Guid playerId, UpdatePlayerRequest request, CancellationToken ct) =>
@@ -136,6 +188,18 @@ public sealed class TeamsController(
         var created = await eventService.CreateAsync(User.ToCurrentUser(), id, request, ct);
         return CreatedAtAction(nameof(Events), new { id }, created);
     }
+
+    /// <summary>
+    /// Extension of D3/D4: how the team's players tend to answer RSVPs over a hall-local date range (at most 366 days).
+    /// Only the coach of the team, or an admin; answers given in advance, not recorded attendance.
+    /// </summary>
+    [HttpGet("{id:guid}/rsvp-report")]
+    [Authorize(Policy = Policies.CoachOrAdmin)]
+    [ProducesResponseType<RsvpReportDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<RsvpReportDto> RsvpReport(Guid id, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
+        rsvpReportService.GetAsync(User.ToCurrentUser(), id, from, to, ct);
 }
 
 [ApiController]

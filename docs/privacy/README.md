@@ -15,7 +15,7 @@ How Courtside meets the Israeli Privacy Protection Law (including Amendment 13, 
 | Data minimization for AI | No phone numbers sent to Claude; prompt text never stored (`AiUsageLog` keeps counts only) |
 | Security (basic level) | Argon2id, hashed rotating refresh tokens, HTTPS + HSTS + strict CSP, role-based access (`TeamAccess.CanManage`) |
 
-| Access logging (reg. 10) | `AuditLogs` table, append-only (Postgres trigger `TR_AuditLogs_AppendOnly` blocks UPDATE, and DELETE of rows younger than 12 months). `IAuditTrail` records sign-in (success, failure, lockout), profile/password changes, role/status changes, roster views, player add/update/remove, messages sent, data export/deletion and audit-log views. Admins read it at `/admin/audit` (`GET /api/v1/audit`); demo accounts can't. Kept 12 months |
+| Access logging (reg. 10) | `AuditLogs` table, append-only (Postgres trigger `TR_AuditLogs_AppendOnly` blocks UPDATE, and DELETE of rows younger than 12 months). `IAuditTrail` records sign-in (success, failure, lockout), profile/password changes, role/status changes, roster views, player add/update/remove, roster imports (team and number of players only), messages sent, data export/deletion and audit-log views. Admins read it at `/admin/audit` (`GET /api/v1/audit`); demo accounts can't. Kept 12 months |
 | Backup (reg. 17) | `.github/workflows/db-backup.yml`, weekly: `pg_dump` → AES-256 (gpg) → verified with `pg_restore --list` → artifact kept 56 days. Neon PITR on top. See [backup-and-restore.md](backup-and-restore.md) |
 
 ## Documents

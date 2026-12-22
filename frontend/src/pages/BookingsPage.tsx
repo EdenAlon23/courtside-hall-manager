@@ -48,6 +48,8 @@ export function BookingsPage() {
     return rangeKey === 'past' ? days.reverse() : days
   }, [bookings.data, from, range.days, rangeKey, showCancelled])
 
+  const shownCount = groups.reduce((sum, [, items]) => sum + items.length, 0)
+
   const open = (kind: Action['kind'], booking: Booking) => {
     cancel.reset()
     reject.reset()
@@ -98,7 +100,10 @@ export function BookingsPage() {
           {t('לא הצלחנו לטעון את ההזמנות.')}
         </p>
       ) : null}
-      {bookings.isSuccess && groups.length === 0 ? <p className="text-slate-600">{t('אין הזמנות בטווח הזה.')}</p> : null}
+      {/* Announces the result of changing the range or the "show cancelled" filter. */}
+      <p role="status" className={shownCount === 0 ? 'text-slate-600' : 'sr-only'}>
+        {!bookings.isSuccess ? '' : shownCount === 0 ? t('אין הזמנות בטווח הזה.') : t('{count} הזמנות', { count: shownCount })}
+      </p>
 
       {groups.map(([day, items]) => (
         <section key={day} aria-labelledby={`day-${day}`} className="space-y-2">

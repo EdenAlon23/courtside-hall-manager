@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react'
-import { Link, NavLink } from 'react-router'
+import { useRef, type ReactNode } from 'react'
+import { Link, NavLink, useLocation } from 'react-router'
 import { useAuth } from '../hooks/useAuth'
+import { usePageChange } from '../hooks/usePageChange'
 import type { UserRole } from '../models/auth'
+import { pageTitle } from '../utils/pageTitle'
 import { ROLE_LABELS } from '../utils/roles'
 import { BallIcon } from './BallLoader'
 import { ServerWakeBanner } from './ServerWakeBanner'
@@ -38,6 +40,9 @@ const NAV_ITEMS: NavItem[] = [
 /** Mobile-first layout: bottom navigation on phones, inline nav in the header from lg (1024px) up: the admin has 8 links, which overflow a tablet. */
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth()
+  const { pathname } = useLocation()
+  const mainRef = useRef<HTMLElement>(null)
+  usePageChange(mainRef)
   const items = NAV_ITEMS.filter((item) => (!item.guestOnly || !user) && (!item.roles || (user && item.roles.includes(user.role))))
 
   return (
@@ -93,7 +98,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       <ServerWakeBanner />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:py-8">{children}</main>
+      <main
+        ref={mainRef}
+        tabIndex={-1}
+        aria-label={pageTitle(pathname) ?? undefined}
+        className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 outline-none sm:py-8"
+      >
+        {children}
+      </main>
 
       <footer className="hidden px-4 py-6 text-center text-xs text-slate-500 lg:block">
         {t('פרויקט גמר · קורס LLM')} ·{' '}

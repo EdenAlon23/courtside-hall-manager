@@ -11,7 +11,10 @@ import { Modal } from '../components/Modal'
 import { PlayerCard } from '../components/PlayerCard'
 import { PlayerFormDialog } from '../components/PlayerFormDialog'
 import { RecipientsDialog } from '../components/RecipientsDialog'
+import { RosterImportDialog } from '../components/RosterImportDialog'
 import { RsvpListDialog } from '../components/RsvpListDialog'
+import { SuccessNotice } from '../components/SuccessNotice'
+import { TeamAttendanceReport } from '../components/TeamAttendanceReport'
 import { TeamFormDialog } from '../components/TeamFormDialog'
 import { useAuth } from '../hooks/useAuth'
 import { useDeleteGame, useRecordGame, useTeamGames } from '../hooks/useStats'
@@ -35,16 +38,20 @@ import { eventService } from '../services/teamService'
 import { formatHallDateTime } from '../utils/dateFormat'
 import { dateOf, formatDayHeading, timeOf, todayInHall, utcRangeAround } from '../utils/hallTime'
 import { BallLoader } from '../components/BallLoader'
+import { moveWithArrows } from '../utils/arrowKeys'
 import { t } from '../i18n'
 
-type Tab = 'roster' | 'games' | 'events' | 'messages'
+type Tab = 'roster' | 'games' | 'events' | 'messages' | 'attendance'
 
-const TABS: { key: Tab; label: string }[] = [
+const BASE_TABS: { key: Tab; label: string }[] = [
   { key: 'roster', label: t('סגל') },
   { key: 'games', label: t('משחקים') },
   { key: 'events', label: t('אירועים') },
   { key: 'messages', label: t('הודעות') },
 ]
+
+/** The "נוכחות" tab only exists for whoever can manage the team (API contract's "Screen" section). */
+const ATTENDANCE_TAB: { key: Tab; label: string } = { key: 'attendance', label: t('נוכחות') }
 
 type Dialog =
   | { kind: 'editTeam' }
@@ -56,6 +63,7 @@ type Dialog =
   | { kind: 'recipients'; message: Message }
   | { kind: 'game' }
   | { kind: 'deleteGame'; game: TeamGame }
+  | { kind: 'importRoster' }
 
 /** Team workspace for its coach (or an admin): roster with phones, events with RSVP, and messages with delivery status. */
 export function TeamPage() {
@@ -73,6 +81,7 @@ export function TeamPage() {
   const [tab, setTab] = useState<Tab>('roster')
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [now] = useState(() => Date.now())
+  const [importNotice, setImportNotice] = useState<string | null>(null)
 
   const saveTeam = useSaveTeam()
   const addPlayer = useAddPlayer()
@@ -104,6 +113,7 @@ export function TeamPage() {
 
   const current = team.data
   const players = roster.data ?? []
+  const tabs = canManage ? [...BASE_TABS, ATTENDANCE_TAB] : BASE_TABS
 
   /** Pre-fills a message addressed only to players who have not answered yet. */
   const remind = async (event: TeamEvent) => {
@@ -144,25 +154,37 @@ export function TeamPage() {
         ) : null}
       </div>
 
-      <div role="tablist" aria-label={t('אזורי הקבוצה')} className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-100 p-1">
-        {TABS.map((t) => (
+      <div
+        role="tablist"
+        aria-label={t('אזורי הקבוצה')}
+        className={`grid gap-1 rounded-2xl bg-slate-100 p-1 ${tabs.length === 5 ? 'grid-cols-5' : 'grid-cols-4'}`}
+        onKeyDown={moveWithArrows}
+      >
+        {tabs.map((entry) => (
           <button
-            key={t.key}
+            key={entry.key}
             type="button"
             role="tab"
-            aria-selected={tab === t.key}
-            onClick={() => setTab(t.key)}
+            id={`tab-${entry.key}`}
+            aria-selected={tab === entry.key}
+            aria-controls={tab === entry.key ? `panel-${entry.key}` : undefined}
+            tabIndex={tab === entry.key ? 0 : -1}
+            onClick={() => setTab(entry.key)}
             className="min-h-11 rounded-xl text-sm font-semibold text-slate-600 transition aria-selected:bg-brand-600/20 aria-selected:text-brand-300 aria-selected:shadow-[inset_0_-2px_0_var(--color-brand-500)]"
           >
-            {t.label}
+            {entry.label}
           </button>
         ))}
       </div>
 
       {tab === 'roster' ? (
-        <section className="space-y-3" aria-label={t('סגל')}>
+        <section className="space-y-3" role="tabpanel" id="panel-roster" aria-labelledby="tab-roster">
+          {importNotice ? <SuccessNotice key={importNotice} message={importNotice} onClose={() => setImportNotice(null)} /> : null}
           {canManage ? (
-            <div className="flex justify-end">
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="secondary" onClick={() => open({ kind: 'importRoster' })}>
+                {t('ייבוא מקובץ')}
+              </Button>
               <Button onClick={() => open({ kind: 'player', player: null })}>{t('+ הוספת שחקן')}</Button>
             </div>
           ) : null}
@@ -185,7 +207,7 @@ export function TeamPage() {
       ) : null}
 
       {tab === 'games' ? (
-        <section className="space-y-3" aria-label={t('משחקים')}>
+        <section className="space-y-3" role="tabpanel" id="panel-games" aria-labelledby="tab-games">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-slate-600">{t('הסטטיסטיקה של כל משחק נכנסת לממוצעים ולהשוואה ל-NBA.')}</p>
             <div className="flex gap-2">
@@ -211,7 +233,7 @@ export function TeamPage() {
       ) : null}
 
       {tab === 'events' ? (
-        <section className="space-y-3" aria-label={t('אירועים')}>
+        <section className="space-y-3" role="tabpanel" id="panel-events" aria-labelledby="tab-events">
           {canManage ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm text-slate-600">{t('אימונים נוצרים אוטומטית מהזמנת מגרש. כאן מוסיפים משחקים ואירועים אחרים.')}</p>
@@ -240,7 +262,7 @@ export function TeamPage() {
       ) : null}
 
       {tab === 'messages' ? (
-        <section className="space-y-3" aria-label={t('הודעות')}>
+        <section className="space-y-3" role="tabpanel" id="panel-messages" aria-labelledby="tab-messages">
           {canManage ? (
             <div className="flex justify-end">
               <Button onClick={() => open({ kind: 'compose', draft: null })} disabled={players.length === 0}>
@@ -289,6 +311,12 @@ export function TeamPage() {
         </section>
       ) : null}
 
+      {tab === 'attendance' && canManage ? (
+        <section role="tabpanel" id="panel-attendance" aria-labelledby="tab-attendance">
+          <TeamAttendanceReport teamId={current.id} />
+        </section>
+      ) : null}
+
       {dialog?.kind === 'editTeam' ? (
         <TeamFormDialog
           team={current}
@@ -310,6 +338,17 @@ export function TeamPage() {
             dialog.player &&
             updatePlayer.mutate({ teamId: current.id, playerId: dialog.player.playerId, details, membership }, { onSuccess: close })
           }
+          onClose={close}
+        />
+      ) : null}
+
+      {dialog?.kind === 'importRoster' ? (
+        <RosterImportDialog
+          teamId={current.id}
+          onImported={(count) => {
+            setImportNotice(t('{count} שחקנים נוספו לקבוצה', { count }))
+            close()
+          }}
           onClose={close}
         />
       ) : null}

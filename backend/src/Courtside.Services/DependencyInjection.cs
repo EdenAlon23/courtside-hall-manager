@@ -11,6 +11,7 @@ using Courtside.Services.Holidays;
 using Courtside.Services.Messaging;
 using Courtside.Services.Nba;
 using Courtside.Services.Privacy;
+using Courtside.Services.Reports;
 using Courtside.Services.Security;
 using Courtside.Services.Stats;
 using Courtside.Services.Teams;
@@ -46,7 +47,10 @@ public static class DependencyInjection
         services.AddScoped<IBookingService, BookingService>();
         services.AddScoped<IAvailabilityService, AvailabilityService>();
         services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<IUtilizationReportService, UtilizationReportService>();
+        services.AddScoped<IRsvpReportService, RsvpReportService>();
         services.AddScoped<IRosterService, RosterService>();
+        services.AddScoped<IRosterImportService, RosterImportService>();
         services.AddScoped<IEventService, EventService>();
         services.AddScoped<IMessagingService, MessagingService>();
         services.AddScoped<IOutboxProcessor, OutboxProcessor>();

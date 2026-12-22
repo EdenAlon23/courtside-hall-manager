@@ -13,6 +13,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'privacy.data.exported': t('הורדת המידע שלי'),
   'privacy.account.deleted': t('מחיקת חשבון'),
   'roster.viewed': t('צפייה בסגל'),
+  'roster.imported': t('ייבוא סגל מקובץ'),
   'player.added': t('הוספת שחקן'),
   'player.updated': t('עדכון שחקן'),
   'player.removed': t('הסרת שחקן מקבוצה'),

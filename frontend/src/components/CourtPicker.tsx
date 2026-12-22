@@ -195,6 +195,9 @@ export function CourtAvailabilityDialog({ court, date, canBook, onBook, onShowIn
       )}
 
       <div className="flex flex-wrap justify-end gap-2 pt-1">
+        <Button variant="ghost" onClick={onClose}>
+          {t('סגירה')}
+        </Button>
         <Button variant="secondary" onClick={onShowInCalendar}>
           {t('הצגה ביומן')}
         </Button>

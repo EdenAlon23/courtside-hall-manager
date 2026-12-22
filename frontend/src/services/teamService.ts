@@ -15,6 +15,9 @@ import type {
   UpsertTeamEventRequest,
   UpsertTeamRequest,
 } from '../models/team'
+import type { ImportResult } from '../models/rosterImport'
+import type { IsoDate } from '../models/booking'
+import type { RsvpReport } from '../models/attendanceReport'
 import { apiRequest } from './apiClient'
 
 const team = (id: string) => `/teams/${encodeURIComponent(id)}`
@@ -43,6 +46,18 @@ export const teamService = {
   updateMembership: (teamId: string, playerId: string, request: UpdateMembershipRequest) =>
     apiRequest<RosterEntry>('PATCH', `${player(teamId, playerId)}/membership`, { body: request }),
   removePlayer: (teamId: string, playerId: string) => apiRequest<void>('DELETE', player(teamId, playerId)),
+
+  /** `dryRun` checks the file and saves nothing; `privacyNoticeGiven` is only enforced by the server when `dryRun` is false. */
+  importRoster: (teamId: string, file: File, privacyNoticeGiven: boolean, dryRun: boolean) => {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('privacyNoticeGiven', String(privacyNoticeGiven))
+    return apiRequest<ImportResult>('POST', `${team(teamId)}/players/import?dryRun=${dryRun}`, { body: form })
+  },
+
+  /** GET /teams/{id}/rsvp-report: who tends to come, over a date range. Both days are hall-local and inclusive. */
+  rsvpReport: (teamId: string, from: IsoDate, to: IsoDate) =>
+    apiRequest<RsvpReport>('GET', `${team(teamId)}/rsvp-report?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
 }
 
 export const eventService = {

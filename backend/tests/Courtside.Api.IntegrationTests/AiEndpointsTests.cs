@@ -117,4 +117,18 @@ public sealed class AiEndpointsTests(CourtsideApiFactory factory)
         Assert.Equal(2, quota!.Used);
         Assert.Equal(2, quota.Limit);
     }
+
+    [Fact]
+    public async Task DailyQuota_HoldsForParallelRequests()
+    {
+        var (email, password) = await factory.NewCoachCredentialsAsync();
+        using var limited = factory.WithWebHostBuilder(b => b.UseSetting("Ai:DailyLimitPerUser", "2"));
+        var coach = await StaffHelpers.LoginAsync(limited.CreateClient(), email, password);
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ =>
+            coach.PostAsJsonAsync("/api/v1/ai/messages/draft", new { intent = "אימון מחר ב-18:00", tone = "Friendly" })));
+
+        Assert.Equal(2, responses.Count(r => r.StatusCode == HttpStatusCode.OK));
+        Assert.Equal(10, responses.Count(r => r.StatusCode == HttpStatusCode.TooManyRequests));
+    }
 }

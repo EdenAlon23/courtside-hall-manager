@@ -3,7 +3,7 @@ import type { CreateBookingRequest, CreateSeriesRequest, IsoDate, RecordPaymentR
 import { bookingService } from '../services/bookingService'
 
 // One prefix for everything that changes when a booking changes, so a single invalidation refreshes calendar, lists and reports.
-const BOOKINGS_ROOT = ['bookings'] as const
+export const BOOKINGS_ROOT = ['bookings'] as const
 
 export function useAvailability(date: IsoDate) {
   return useQuery({ queryKey: [...BOOKINGS_ROOT, 'availability', date], queryFn: () => bookingService.availability(date) })

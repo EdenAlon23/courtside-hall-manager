@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 using Courtside.Core.Abstractions;
 using Courtside.Core.Abstractions.Repositories;
 using Courtside.Core.Dtos;
@@ -47,7 +49,6 @@ internal sealed class AiService(
     {
         EnsureStaff(user);
         await parseValidator.EnsureValidAsync(request, ct);
-        var used = await EnsureQuotaAsync(user, ct);
 
         var settings = await hallSettings.GetAsync(ct);
         var activeCourts = await courts.ListAsync(includeInactive: false, ct);
@@ -62,8 +63,8 @@ internal sealed class AiService(
             [.. activeCourts.Select(c => new AiChoice(c.Id, c.Name))],
             [.. myTeams.Select(t => new AiChoice(t.Id, t.Name))]);
 
-        var result = await CallAsync(user, AiFeature.NlBooking, () => assistant.ExtractBookingAsync(context, request.Text.Trim(), ct), ct);
-        var quota = new AiQuotaDto(used + 1, Limit, IsLiveModel);
+        var (result, used) = await CallAsync(user, AiFeature.NlBooking, () => assistant.ExtractBookingAsync(context, request.Text.Trim(), ct), ct);
+        var quota = new AiQuotaDto(used, Limit, IsLiveModel);
         var intent = Sanitize(result.Value, context);
 
         var missing = MissingFields(intent);
@@ -116,8 +117,7 @@ internal sealed class AiService(
             teamName = team.Name;
         }
 
-        var used = await EnsureQuotaAsync(user, ct);
-        var result = await CallAsync(
+        var (result, used) = await CallAsync(
             user, AiFeature.MessageDraft, () => assistant.DraftMessageAsync(new MessageDraftContext(teamName, request.Intent.Trim(), request.Tone), ct), ct);
 
         var body = result.Value.Body.Trim();
@@ -126,7 +126,7 @@ internal sealed class AiService(
             throw new AiUnavailableException("The assistant returned an empty draft.");
         }
         var subject = string.IsNullOrWhiteSpace(result.Value.Subject) ? null : Truncate(result.Value.Subject.Trim(), 120);
-        return new MessageDraftDto(subject, Truncate(body, 1000), new AiQuotaDto(used + 1, Limit, IsLiveModel));
+        return new MessageDraftDto(subject, Truncate(body, 1000), new AiQuotaDto(used, Limit, IsLiveModel));
     }
 
     public async Task<AiQuotaDto> GetQuotaAsync(CurrentUser user, CancellationToken ct) =>
@@ -140,15 +140,42 @@ internal sealed class AiService(
         }
     }
 
-    /// <summary>30 requests per user per hall-local day (spec 03 §4.4). Counted before the call so a burst cannot overshoot by much.</summary>
-    private async Task<int> EnsureQuotaAsync(CurrentUser user, CancellationToken ct)
+    // Counting and reserving must be one step per user, or parallel requests all read the same count and pass.
+    // Render runs a single instance; with several instances this would need a DB-level guard.
+    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> QuotaLocks = new();
+
+    /// <summary>
+    /// 30 requests per user per hall-local day (spec 03 §4.4). The usage row is saved before the model is called, so
+    /// requests still in flight count too, and so do failed ones: a broken provider cannot be retried without limit.
+    /// </summary>
+    private async Task<(AiUsageLog Log, int Used)> ReserveQuotaAsync(CurrentUser user, AiFeature feature, CancellationToken ct)
     {
-        var used = await usage.CountSinceAsync(user.UserId, StartOfHallDayUtc(), ct);
-        if (used >= Limit)
+        var gate = QuotaLocks.GetOrAdd(user.UserId, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try
         {
-            throw new AiQuotaExceededException(Limit);
+            var used = await usage.CountSinceAsync(user.UserId, StartOfHallDayUtc(), ct);
+            if (used >= Limit)
+            {
+                throw new AiQuotaExceededException(Limit);
+            }
+
+            var log = new AiUsageLog
+            {
+                Id = Guid.CreateVersion7(),
+                UserId = user.UserId,
+                Feature = feature,
+                Provider = assistant.ProviderName,
+                CreatedAt = clock.UtcNow,
+            };
+            usage.Add(log);
+            await unitOfWork.SaveChangesAsync(ct);
+            return (log, used + 1);
         }
-        return used;
+        finally
+        {
+            gate.Release();
+        }
     }
 
     private DateTimeOffset StartOfHallDayUtc()
@@ -158,30 +185,16 @@ internal sealed class AiService(
         return midnight.ToUniversalTime();
     }
 
-    /// <summary>Logs every attempt (failed ones too, so a broken provider cannot be retried without limit).</summary>
-    private async Task<AiResult<T>> CallAsync<T>(CurrentUser user, AiFeature feature, Func<Task<AiResult<T>>> call, CancellationToken ct)
+    /// <summary>Reserves one request, calls the model, then records the outcome and token counts on the reserved row.</summary>
+    private async Task<(AiResult<T> Result, int Used)> CallAsync<T>(CurrentUser user, AiFeature feature, Func<Task<AiResult<T>>> call, CancellationToken ct)
     {
-        var log = new AiUsageLog
-        {
-            Id = Guid.CreateVersion7(),
-            UserId = user.UserId,
-            Feature = feature,
-            Provider = assistant.ProviderName,
-            CreatedAt = clock.UtcNow,
-        };
-        try
-        {
-            var result = await call();
-            log.Success = true;
-            log.InputTokens = result.InputTokens;
-            log.OutputTokens = result.OutputTokens;
-            return result;
-        }
-        finally
-        {
-            usage.Add(log);
-            await unitOfWork.SaveChangesAsync(CancellationToken.None);
-        }
+        var (log, used) = await ReserveQuotaAsync(user, feature, ct);
+        var result = await call();
+        log.Success = true;
+        log.InputTokens = result.InputTokens;
+        log.OutputTokens = result.OutputTokens;
+        await unitOfWork.SaveChangesAsync(CancellationToken.None);
+        return (result, used);
     }
 
     /// <summary>Drops anything the model was not allowed to pick (ids outside the lists, impossible durations).</summary>

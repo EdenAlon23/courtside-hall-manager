@@ -8,6 +8,7 @@ import type {
   UpsertTeamEventRequest,
   UpsertTeamRequest,
 } from '../models/team'
+import type { IsoDate } from '../models/booking'
 import { eventService, messageService, teamService } from '../services/teamService'
 
 /**
@@ -19,6 +20,9 @@ import { eventService, messageService, teamService } from '../services/teamServi
 const TEAMS = ['teams'] as const
 const EVENTS = ['events'] as const
 const MESSAGES = ['messages'] as const
+/** The RSVP report (`useRsvpReport`'s query key starts with this prefix), refreshed by anything that can change an
+ * answer: saving or cancelling an event changes its `eventCount`, and an RSVP changes `going`/`notGoing`/`maybe`/`noAnswer`. */
+const RSVP_REPORT = [...TEAMS, 'rsvp-report'] as const
 
 export const useTeamList = () => useQuery({ queryKey: [...TEAMS, 'details'], queryFn: teamService.list })
 
@@ -70,6 +74,9 @@ export const useCoaches = (enabled: boolean) =>
 
 export const useRoster = (teamId: string, enabled = true) =>
   useQuery({ queryKey: [...TEAMS, 'roster', teamId], queryFn: () => teamService.roster(teamId), enabled })
+
+export const useRsvpReport = (teamId: string, from: IsoDate, to: IsoDate, enabled = true) =>
+  useQuery({ queryKey: [...TEAMS, 'rsvp-report', teamId, from, to], queryFn: () => teamService.rsvpReport(teamId, from, to), enabled })
 
 export const useTeamEvents = (teamId: string, fromUtc: string, toUtc: string) =>
   useQuery({ queryKey: [...EVENTS, 'team', teamId, fromUtc, toUtc], queryFn: () => eventService.forTeam(teamId, fromUtc, toUtc) })
@@ -136,15 +143,42 @@ export const useRemovePlayer = () =>
     teamService.removePlayer(teamId, playerId),
   )
 
+/**
+ * Runs one dry-run or save call. The roster and player counts are only invalidated when the server actually saved
+ * (rule: all-or-nothing), so a dry run or a rejected save never triggers a pointless refetch.
+ */
+export function useImportRoster() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      teamId,
+      file,
+      privacyNoticeGiven,
+      dryRun,
+    }: {
+      teamId: string
+      file: File
+      privacyNoticeGiven: boolean
+      dryRun: boolean
+    }) => teamService.importRoster(teamId, file, privacyNoticeGiven, dryRun),
+    onSuccess: (result) =>
+      result.saved ? Promise.all([TEAMS, EVENTS].map((queryKey) => queryClient.invalidateQueries({ queryKey }))) : undefined,
+  })
+}
+
 export const useSaveEvent = () =>
-  useInvalidating([EVENTS], ({ teamId, eventId, request }: { teamId: string; eventId: string | null; request: UpsertTeamEventRequest }) =>
-    eventId ? eventService.update(eventId, request) : eventService.create(teamId, request),
+  useInvalidating(
+    [EVENTS, RSVP_REPORT],
+    ({ teamId, eventId, request }: { teamId: string; eventId: string | null; request: UpsertTeamEventRequest }) =>
+      eventId ? eventService.update(eventId, request) : eventService.create(teamId, request),
   )
 
-export const useCancelEvent = () => useInvalidating([EVENTS], (eventId: string) => eventService.cancel(eventId))
+export const useCancelEvent = () => useInvalidating([EVENTS, RSVP_REPORT], (eventId: string) => eventService.cancel(eventId))
 
 export const useRsvp = () =>
-  useInvalidating([EVENTS], ({ eventId, status }: { eventId: string; status: RsvpStatus }) => eventService.rsvp(eventId, status))
+  useInvalidating([EVENTS, RSVP_REPORT], ({ eventId, status }: { eventId: string; status: RsvpStatus }) =>
+    eventService.rsvp(eventId, status),
+  )
 
 export const useSendMessage = () => useInvalidating([MESSAGES], (request: SendMessageRequest) => messageService.send(request))
 

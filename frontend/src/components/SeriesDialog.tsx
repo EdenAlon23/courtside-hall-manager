@@ -100,11 +100,14 @@ export function SeriesDialog(props: SeriesDialogProps) {
         </div>
         <CourtAreaPicker value={allowsHalf ? area : 'Full'} onChange={(next) => setValue('area', next)} allowsHalf={allowsHalf} />
 
+        {/* Always mounted: screen readers announce a change inside a live region, not a region that appears with its text. */}
+        <p role="status" className={preview ? 'text-sm' : 'sr-only'}>
+          {preview
+            ? t('{available} מתוך {total} תאריכים פנויים · {price} למפגש', { available, total: preview.occurrences.length, price: formatShekels(preview.pricePerOccurrence) })
+            : ''}
+        </p>
         {preview ? (
           <section aria-label={t('תצוגה מקדימה')} className="space-y-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
-            <p className="text-sm">
-              {t('{available} מתוך {total} תאריכים פנויים · {price} למפגש', { available, total: preview.occurrences.length, price: formatShekels(preview.pricePerOccurrence) })}
-            </p>
             <ul className="max-h-48 space-y-1 overflow-y-auto text-sm">
               {preview.occurrences.map((o) => (
                 <li key={o.date} className="flex justify-between">

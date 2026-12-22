@@ -172,7 +172,7 @@ internal sealed class RosterService(
         return ToDto(entry, entry.Player!);
     }
 
-    private static void ApplyContactDetails(
+    internal static void ApplyContactDetails(
         Player player, string? email, DateOnly? birthDate, string? guardianName, string? guardianPhone, bool consent,
         ConsentGivenBy? consentGivenBy, Guid recordedBy, DateTimeOffset now)
     {

@@ -57,6 +57,18 @@ public sealed class TeamsAndMessagingEndpointsTests(CourtsideApiFactory factory)
     }
 
     [Fact]
+    public async Task MessageToATeamWithoutPlayers_Returns400()
+    {
+        var coach = await factory.LoginAsAsync("Coach");
+        var team = await CreateTeamAsync(coach);
+
+        var response = await coach.PostAsJsonAsync("/api/v1/messages", new { teamId = team.Id, body = "שלום", channels = InAppOnly });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("playerIds", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Coach_CreatesTeam_AndDuplicateNameIs409_PlayerCannotCreate()
     {
         var coach = await factory.LoginAsAsync("Coach");

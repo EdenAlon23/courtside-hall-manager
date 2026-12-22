@@ -17,7 +17,8 @@ interface BookingCardProps {
 
 export function BookingCard({ booking, isAdmin, onCancel, onApprove, onReject, onPay }: BookingCardProps) {
   const outstanding = booking.price - booking.paidAmount
-  const isChargeable = booking.status !== 'Cancelled' || booking.isLateCancellation
+  // A request is charged only once it is approved; a cancelled booking only when it was cancelled late.
+  const isChargeable = booking.status === 'Cancelled' ? booking.isLateCancellation : booking.status !== 'Pending'
 
   return (
     <li className="flex flex-col gap-3 card rounded-2xl p-4 shadow-sm ring-1 ring-slate-200 sm:flex-row sm:items-center">
@@ -44,7 +45,7 @@ export function BookingCard({ booking, isAdmin, onCancel, onApprove, onReject, o
           ) : null}
           <span className="text-slate-700">
             {formatShekels(booking.price)}
-            {isChargeable && booking.paidAmount > 0 ? ` · ${t('שולם {amount}', { amount: formatShekels(booking.paidAmount) })}` : ''}
+            {booking.paidAmount > 0 ? ` · ${t('שולם {amount}', { amount: formatShekels(booking.paidAmount) })}` : ''}
           </span>
         </p>
         {booking.status === 'Confirmed' || booking.status === 'Pending' ? (

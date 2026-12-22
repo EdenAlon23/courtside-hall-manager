@@ -37,6 +37,7 @@ public static class AuditActions
     public const string PlayerUpdated = "player.updated";
     public const string PlayerRemoved = "player.removed";
     public const string PlayerDeleted = "player.deleted";
+    public const string RosterImported = "roster.imported";
     public const string MessageSent = "message.sent";
     public const string AuditViewed = "audit.viewed";
     public const string RetentionPurged = "retention.purged";
