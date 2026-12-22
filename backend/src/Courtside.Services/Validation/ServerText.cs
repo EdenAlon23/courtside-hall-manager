@@ -62,6 +62,17 @@ public static class ServerText
         ["Made shots can't exceed attempts."] = "מספר הקליעות לא יכול לעלות על מספר הניסיונות.",
         ["Three-pointers are part of the field goals."] = "שלשות נספרות גם בזריקות מהשדה.",
         ["Points don't match the made shots."] = "הנקודות לא תואמות לקליעות.",
+        ["Minimum booking length is {0} minutes."] = "הזמנה היא לפחות {0} דקות.",
+        ["Maximum booking length is {0} minutes."] = "הזמנה היא לכל היותר {0} דקות.",
+        ["Length must be a multiple of {0} minutes."] = "משך ההזמנה חייב להיות כפולה של {0} דקות.",
+        ["Start time must be on the {0}-minute grid within opening hours."] = "שעת ההתחלה חייבת להיות בשעות הפתיחה ובקפיצות של {0} דקות.",
+        ["The booking must end by closing time ({0:HH\\:mm})."] = "ההזמנה חייבת להסתיים עד שעת הסגירה ({0:HH\\:mm}).",
+        ["This local time does not exist (daylight-saving change)."] = "השעה הזו לא קיימת בגלל המעבר לשעון קיץ.",
+        ["This local time does not exist."] = "השעה הזו לא קיימת בגלל המעבר לשעון קיץ.",
+        ["Court not found or inactive."] = "המגרש לא נמצא או לא פעיל.",
+        ["Team not found or not yours."] = "הקבוצה לא נמצאה או שאינה שלך.",
+        ["This court can only be booked as a whole."] = "את המגרש הזה אפשר להזמין רק בשלמותו.",
+        ["Bookings cannot start in the past."] = "אי אפשר להזמין לשעה שכבר עברה.",
         [DemoReadOnly] = "חשבונות הדמו משותפים לכל המבקרים ולכן אי אפשר לשנות אותם.",
         [BookingTooFarAhead] = "אפשר להזמין עד שנה מראש.",
         [BirthDateInFuture] = "תאריך הלידה לא יכול להיות בעתיד.",
@@ -93,10 +104,14 @@ public static class ServerText
         ["duration"] = "משך",
     };
 
-    /// <summary>The message in the current UI culture: Hebrew for "he", the English source otherwise.</summary>
     /// <summary>True when the request asked for Hebrew (the default when no Accept-Language is sent).</summary>
     public static bool IsHebrew => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "he";
 
+    /// <summary>The message in the current UI culture: Hebrew for "he", the English source otherwise.</summary>
     public static string Localize(string english) =>
         CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "he" && Hebrew.TryGetValue(english, out var hebrew) ? hebrew : english;
+
+    /// <summary>Same, for a message with values: the template ("... {0} minutes.") is what gets translated.</summary>
+    public static string Localize(string englishTemplate, params ReadOnlySpan<object?> values) =>
+        string.Format(CultureInfo.InvariantCulture, Localize(englishTemplate), values);
 }

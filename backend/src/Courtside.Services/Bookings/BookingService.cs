@@ -405,7 +405,7 @@ internal sealed class BookingService(
         var court = await courts.GetByIdAsync(courtId, ct);
         if (court is null || !court.IsActive)
         {
-            throw new RequestValidationException(new Dictionary<string, string[]> { ["courtId"] = ["Court not found or inactive."] });
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["courtId"] = [ServerText.Localize("Court not found or inactive.")] });
         }
         return court;
     }
@@ -416,7 +416,7 @@ internal sealed class BookingService(
         var team = await teams.GetByIdAsync(teamId, ct);
         if (team is null || !team.IsActive || (!user.IsAdmin && team.CoachUserId != user.UserId))
         {
-            throw new RequestValidationException(new Dictionary<string, string[]> { ["teamId"] = ["Team not found or not yours."] });
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["teamId"] = [ServerText.Localize("Team not found or not yours.")] });
         }
         return team;
     }
@@ -426,7 +426,7 @@ internal sealed class BookingService(
     {
         if (area.IsHalf() && !court.AllowsHalfBooking)
         {
-            throw new RequestValidationException(new Dictionary<string, string[]> { ["area"] = ["This court can only be booked as a whole."] });
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["area"] = [ServerText.Localize("This court can only be booked as a whole.")] });
         }
     }
 
@@ -538,7 +538,7 @@ internal sealed class BookingService(
     private (DateTimeOffset StartUtc, DateTimeOffset EndUtc) ToUtcRange(DateTime startLocal, int durationMinutes)
     {
         var startUtc = BookingRules.TryToUtc(startLocal, Tz)
-            ?? throw new RequestValidationException(new Dictionary<string, string[]> { ["startLocal"] = ["This local time does not exist."] });
+            ?? throw new RequestValidationException(new Dictionary<string, string[]> { ["startLocal"] = [ServerText.Localize("This local time does not exist.")] });
         var endUtc = BookingRules.TryToUtc(startLocal.AddMinutes(durationMinutes), Tz) ?? startUtc.AddMinutes(durationMinutes);
         return (startUtc, endUtc);
     }

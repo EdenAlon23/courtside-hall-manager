@@ -27,7 +27,7 @@ Each line can be checked by someone who did not build the project. Status is fro
 | 5 | A message to a team gives a delivery status per player, and SMS/WhatsApp is never sent without consent | `TeamMessage_SkipsWithoutConsent_DeliversThroughOutbox_AndReachesPlayerInbox` | ✅ with a simulated SMS/WhatsApp provider |
 | 6 | Every **Must** story in the [PRD](system-spec/04-prd.md) works on a phone and a desktop | The 5-minute [demo scenario](system-spec/05-mvp-prep.md), then the PRD line by line | ✅ The last two, the week view (B2, D1) and the user roles screen (A2), were added on 2026-12-22 |
 | 7 | Test coverage of the services layer is at least 70% | `dotnet test --collect "XPlat Code Coverage"` | ✅ 81.8% of lines |
-| 8 | Lighthouse mobile scores above 90 | Lighthouse on a production build | ✅ 91–100 on 2026-12-16; to be measured again |
+| 8 | Lighthouse mobile scores above 90 | Lighthouse on a production build | ✅ 95–100 on 2026-12-22 |
 | 9 | `main` is ready to merge into: build, format, lint, types and all tests pass | [CI](../.github/workflows/ci.yml) on every pull request | ✅ |
 | 10 | No open High or Critical security finding | Security tab (CodeQL, Trivy, Dependabot) | ⏳ scans pass; final check before submission |
 | 11 | The live demo runs the code on `main` | [courtside-hall-manager.vercel.app](https://courtside-hall-manager.vercel.app) | ⏳ the site is current; the API is updated after 2027-01-01, when the free build minutes reset |
