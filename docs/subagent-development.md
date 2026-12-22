@@ -1,6 +1,6 @@
 # פיתוח בחלוקה בין שני subagents (22.12.2026)
 
-שלושה פיצ'רים של Courtside נבנו בחלוקה בין שני subagents של Claude Code שעבדו במקביל: `backend-developer` כתב רק את השרת
+חמישה פיצ'רים של Courtside נבנו בחלוקה בין שני subagents של Claude Code שעבדו במקביל: `backend-developer` כתב רק את השרת
 (`backend/`), ו-`frontend-developer` כתב רק את הלקוח (`frontend/`). הקוד שנכתב לפני כן לא נבנה בחלוקה הזאת.
 
 ## איך זה עובד
@@ -23,6 +23,8 @@
 | **דוח ניצולת** (PRD, סיפור B8): כמה האולם מלא לפי מגרש, יום ושעה | [utilization-report](api-contracts/utilization-report.md) | `GET /reports/utilization`, חישוב השעות, חצי מגרש כחצי שעה | דף `/admin/utilization` עם מפת חום, טווחים וסינון לפי מגרש |
 | **ייבוא שחקנים מ-CSV** (PRD, סיפור C3) | [roster-import](api-contracts/roster-import.md) | `POST /teams/{id}/players/import`, קריאת הקובץ, בדיקה של כל שורה, שמירה של הכול או כלום | חלון ייבוא: תבנית להורדה, בדיקה לפני שמירה, שגיאות לכל שורה |
 | **דוח אישורי הגעה** (הרחבה של D3 ו-D4, לא היה ב-PRD) | [attendance-report](api-contracts/attendance-report.md) | `GET /teams/{id}/rsvp-report`, רק אירועים מאז שהשחקן הצטרף | לשונית "נוכחות" בדף הקבוצה |
+| **תצוגת שבוע ביומן** (PRD, סיפורים B2 ו-D1) | [week-availability](api-contracts/week-availability.md) | `GET /availability/week`, מצב של כל שעה בשבוע בשאילתה אחת | טבלת שבוע ב-`/calendar?view=week`, מעבר ליום בלחיצה |
+| **ניהול משתמשים** (PRD, סיפור A2, ו-A4 באופן ידני) | [user-administration](api-contracts/user-administration.md) | שינוי תפקיד וסטטוס, חיבור חשבון לכרטיס שחקן, רישום ביומן הביקורת | דף `/admin/users`, טבלה במחשב וכרטיסים בטלפון |
 
 הקוד של כל סוכן נמצא ב-commit נפרד:
 
@@ -32,8 +34,12 @@
 | ייבוא שחקנים | [`1a3dcfd`](https://github.com/EdenAlon23/courtside-hall-manager/commit/1a3dcfd63da1074197680484a29990efee2f6466) | [`efaa75c`](https://github.com/EdenAlon23/courtside-hall-manager/commit/efaa75c184c0a3aeb7b56113a8a45d8c0cd11d7b) |
 | דוח אישורי הגעה | [`ffcb6ce`](https://github.com/EdenAlon23/courtside-hall-manager/commit/ffcb6cef51721bbfc594c3be94416e7ce9a1e8c2) | [`4ccd992`](https://github.com/EdenAlon23/courtside-hall-manager/commit/4ccd9929cefe1761f58af8402bc4565a1dcb97a7) |
 | תיקונים אחרי הביקורת | [`1141054`](https://github.com/EdenAlon23/courtside-hall-manager/commit/11410543af1f388d4499c526f6df8356292eff05) | [`3b98679`](https://github.com/EdenAlon23/courtside-hall-manager/commit/3b98679627bf7679d8b1b30316de9c65ac31af3c) |
+| תצוגת שבוע וניהול משתמשים | [`d12cd9b`](https://github.com/EdenAlon23/courtside-hall-manager/commit/d12cd9b73dd029c96def94abf526bc79fcd035cd) | [`18f3cb6`](https://github.com/EdenAlon23/courtside-hall-manager/commit/18f3cb650c6a5efa2bcdd62751b4c0d71e86d54a) |
+| תיקונים אחרי הביקורת השנייה | [`5821557`](https://github.com/EdenAlon23/courtside-hall-manager/commit/582155769a6b0b10d036a9f0193fe828051193d7) | [`bc829d4`](https://github.com/EdenAlon23/courtside-hall-manager/commit/bc829d4c7b33a24c22cd307e9a083aa5ae30c5f6) |
 
 ## מה מצאה הבדיקה
+
+### שלושת הפיצ'רים הראשונים
 
 **השיחה הראשית** מצאה בעיות שהסוכנים לא ראו, והם תיקנו אותן:
 
@@ -58,13 +64,38 @@
   הנתונים. גם הוספה ידנית לא חוסמת את זה, והמאמן רואה את הכפילות ויכול להסיר. מספר חולצה כפול כן נחסם במסד הנתונים.
 - **נוסחאות בקובץ CSV שיורד מהמערכת** (`security-auditor`). היום יורדת רק תבנית קבועה, בלי מידע של משתמשים.
 
+### תצוגת שבוע וניהול משתמשים
+
+סוכני הביקורת דיווחו על 15 ממצאים, וכולם הובילו לשינוי:
+
+| Subagent | ממצאים | הבולט |
+| --- | --- | --- |
+| `code-reviewer` | 4 | כששעת הפתיחה היא 07:30, שעות בטבלה הציגו מצב של משבצת אחת במקום שתיים |
+| `security-auditor` | 1 | שינוי תפקיד וחיבור כרטיס באותו רגע יכלו להשאיר חשבון של מאמן מחובר לכרטיס שחקן |
+| `test-engineer` | 5 | לא נבדק שחשבון מושבת באמת לא יכול להיכנס |
+| `accessibility-reviewer` | 5 | בחירת תפקיד עם החצים במקלדת פתחה חלון אישור מיד |
+
+השיחה הראשית מצאה בחיבור, בדפדפן ובקריאת הקוד:
+
+- תאריך בקצה הטווח (31.12.9999) החזיר שגיאת שרת 500. עכשיו זו שגיאת קלט 400.
+- התיקון ששמר את המגרש בכתובת מחק את התאריך של הצעה מה-AI. היומן שמאחורי הטופס נשאר על היום הקודם ([`cc9092c`](https://github.com/EdenAlon23/courtside-hall-manager/commit/cc9092cc52f47836765b8c90819e56b7de83789c)).
+- אחרי ניתוק כרטיס הפוקוס של המקלדת אבד, כי הכפתור שפתח את החלון נעלם. עכשיו הוא עובר לכותרת הדף.
+
 ## מה לא עבד בפעם הראשונה
 
 - בפיצ'ר השני הריצה נעצרה לפני ששני הסוכנים סיימו. הם הופעלו שוב כדי להשלים אותו: השרת עוד היה בלי בדיקות.
 - גם בסבב התיקונים הריצה נעצרה לפני שה-`backend-developer` דיווח. השיחה הראשית הריצה את כל הבדיקות, ותיקנה בדיקה אחת שלו
   שנכשלה לפעמים: היא הניחה סדר מסוים בין בקשות מקבילות.
 - השיחה הראשית התאימה בעצמה את רוחב טבלת הייבוא למסך של טלפון.
+- הסיבה להפסקות נמצאה בסבב השני: Claude Code עוצר סוכנים שרצים ברקע אחרי 10 דקות, כשמריצים אותו בלי מסך. עם
+  `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` סבב התיקונים השני הסתיים במלואו.
+- בחוזה של ניהול המשתמשים השיחה הראשית כתבה `total`, אבל השרת מחזיר `totalCount`. ה-Frontend נבנה לפי החוזה, ולכן המעבר לעמוד
+  הבא לא הופיע. הטעות התגלתה רק בחיבור, והחוזה והקוד תוקנו.
 
 ## בדיקות
 
-אחרי החיבור עוברות 145 בדיקות יחידה ו-152 בדיקות אינטגרציה בשרת, ו-149 בדיקות בלקוח. לפני שלושת הפיצ'רים היו 81, 107 ו-105.
+| | יחידה (שרת) | אינטגרציה (שרת) | לקוח |
+| --- | --- | --- | --- |
+| לפני החלוקה | 81 | 107 | 105 |
+| אחרי שלושת הפיצ'רים הראשונים | 145 | 152 | 149 |
+| אחרי תצוגת השבוע וניהול המשתמשים | 166 | 214 | 204 |

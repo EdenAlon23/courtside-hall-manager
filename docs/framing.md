@@ -25,8 +25,8 @@ Each line can be checked by someone who did not build the project. Status is fro
 | 3 | The AI never saves a booking by itself | `POST /ai/booking/parse` returns a proposal; only `POST /bookings`, sent by the user's form, writes | ✅ |
 | 4 | A coach cannot reach another coach's team | `OtherCoach…` integration tests expect 403 or 404 | ✅ |
 | 5 | A message to a team gives a delivery status per player, and SMS/WhatsApp is never sent without consent | `TeamMessage_SkipsWithoutConsent_DeliversThroughOutbox_AndReachesPlayerInbox` | ✅ with a simulated SMS/WhatsApp provider |
-| 6 | Every **Must** story in the [PRD](system-spec/04-prd.md) works on a phone and a desktop | The 5-minute [demo scenario](system-spec/05-mvp-prep.md), then the PRD line by line | ⏳ missing: the week view (B2, D1) and a screen for user roles (A2). In progress |
-| 7 | Test coverage of the services layer is at least 70% | `dotnet test --collect "XPlat Code Coverage"` | ✅ 80.8% of lines |
+| 6 | Every **Must** story in the [PRD](system-spec/04-prd.md) works on a phone and a desktop | The 5-minute [demo scenario](system-spec/05-mvp-prep.md), then the PRD line by line | ✅ The last two, the week view (B2, D1) and the user roles screen (A2), were added on 2026-12-22 |
+| 7 | Test coverage of the services layer is at least 70% | `dotnet test --collect "XPlat Code Coverage"` | ✅ 81.8% of lines |
 | 8 | Lighthouse mobile scores above 90 | Lighthouse on a production build | ✅ 91–100 on 2026-12-16; to be measured again |
 | 9 | `main` is ready to merge into: build, format, lint, types and all tests pass | [CI](../.github/workflows/ci.yml) on every pull request | ✅ |
 | 10 | No open High or Critical security finding | Security tab (CodeQL, Trivy, Dependabot) | ⏳ scans pass; final check before submission |
@@ -45,7 +45,7 @@ Each line can be checked by someone who did not build the project. Status is fro
 **Planned as "Should" and not built as planned:**
 
 - Password reset by e-mail (A3), because no real e-mail is sent.
-- Connecting a new account to a player card automatically by phone number (A4). The app does not verify phones or e-mails, so the admin will do it by hand ([contract](api-contracts/user-administration.md)).
+- Connecting a new account to a player card automatically by phone number (A4). The app does not verify phones or e-mails, so the admin does it by hand at `/admin/users` ([contract](api-contracts/user-administration.md)).
 
 **Added after the first specification:** half-court bookings, team images, the live hall map, English, calendar export, game statistics and the privacy tools. Calendar sync and game results were out of scope at first.
 

@@ -30,7 +30,7 @@ Built by **Eden Alon** · [eden-alon.com](https://eden-alon.com/) ([עברית](
 
 ### What works today
 
-- **Hall calendar** (`/calendar`, public): free/taken slots per court for any day; coaches and admins see their bookings labeled by team.
+- **Hall calendar** (`/calendar`, public): free/taken slots per court for any day, or a whole week of one court (`?view=week`); coaches and admins see their bookings labeled by team.
 - **Bookings**: one-off or weekly series (with a dry-run preview of every date). Hours, 30-minute grid, minimum length and "not in the past" are enforced on the server. Prices are computed on the server with peak-hour rates.
 - **No double bookings, even under a race**: a PostgreSQL `EXCLUDE USING gist` constraint rejects overlapping active bookings on the same court; the API turns it into `409 Conflict` with free alternatives (another court at the same time, or the nearest free time). An integration test fires 6 parallel requests for one slot and expects exactly one `201`.
 - **Half-court bookings**: tap the court picture to rent the whole court or one half. Two teams can share a court at the same time, each on its own half at half price; the exclusion constraint also covers a "court units" range (`int4range`), so a full-court booking still blocks both halves.
@@ -42,6 +42,7 @@ Built by **Eden Alon** · [eden-alon.com](https://eden-alon.com/) ([עברית](
 - **Cancellation policy**: cancelling less than 24 hours before the start is marked as a late cancellation and stays chargeable.
 - **Payments** (admin): record cash/transfer/Bit/card payments per booking, with an outstanding-balance report.
 - **Utilization report** (`/admin/utilization`, admin): how full the hall is by court, weekday and hour, for the last 7 or 30 days or the next 7, with a heatmap. A half-court booking counts as half.
+- **User administration** (`/admin/users`, admin): search accounts, change a role, block or unblock sign-in, and connect a player's account to their roster card, so they see the team's schedule and messages. Every change is in the audit log.
 - **Teams and rosters** (`/teams`): coaches manage their own teams; each player has a phone stored in E.164 (`+9725...`), optional guardian details and an explicit SMS/WhatsApp consent flag. Tap-to-call (`tel:`) and WhatsApp (`wa.me`) links on every player. One player can be on several teams. Another coach gets `404` on a roster that is not theirs. A whole team can be **imported from a CSV file**: every row is checked before anything is saved, and imported players start without messaging consent.
 - **Game stats and NBA twins** (`/stats`): coaches record each game's box score (minutes, points, rebounds, assists, steals, blocks, turnovers and made/attempted shots; points follow the shots, and made can never exceed attempted, checked in the form, the API and by database constraints). The players table shows everyone's averages next to the **most similar NBA player**, and each team next to its most similar NBA team, with photos, logos and a similarity score. NBA season averages and live scores come from ESPN's public JSON (no key), fetched by the server and cached (6 hours for stats, 30 seconds for scores); photos and logos are served through the API so the site's strict CSP/COEP stay same-origin. Matching: players are compared per 36 minutes, teams on pace-free ratios, every feature as a z-score against the NBA distribution, similarity = 100·exp(-d²/2) of the weighted RMS distance. If ESPN is down, the table still shows our averages.
 - **Team events and RSVP**: booking a court for a team can create a linked practice (cancelled together with the booking); coaches add games and other events. Players answer "going / maybe / not going" from `/schedule`; coaches see counts, who has not answered, and can send a reminder to just those players. The team page also reports, per player, how often they said yes, no or nothing over a period.
@@ -65,7 +66,7 @@ Built by **Eden Alon** · [eden-alon.com](https://eden-alon.com/) ([עברית](
 
 | Check | Result |
 |---|---|
-| Tests | Backend: 145 unit + 152 integration (real PostgreSQL); frontend: 149 (Vitest + Testing Library). All in CI on every PR. |
+| Tests | Backend: 166 unit + 214 integration (real PostgreSQL); frontend: 204 (Vitest + Testing Library). All in CI on every PR. |
 | Lighthouse (mobile, production build) | Performance 91–93 · Accessibility 100 · Best Practices 100 · SEO 100 (home, calendar, login) |
 | CodeQL (C#, TypeScript, Actions) | Every push/PR + weekly |
 | Trivy | API container image on every backend change + weekly; fails on Critical, all findings go to the Security tab |
@@ -132,30 +133,33 @@ A feature that touches both sides is split between two subagents that work **in 
 
 The main session first writes an **API contract** ([`docs/api-contracts`](docs/api-contracts)), so the frontend can be built before the API exists. Afterwards it joins the halves, runs all tests and tries the feature in a browser. [`CLAUDE.md`](CLAUDE.md) makes this the rule for every such feature.
 
-Three features were built this way on 2026-12-22. The code before them was not.
+Five features were built this way on 2026-12-22. The code before them was not.
 
 | Feature | Contract | Backend commit | Frontend commit |
 |---|---|---|---|
 | Utilization report by court, weekday and hour | [contract](docs/api-contracts/utilization-report.md) | [`5a4021b`](https://github.com/EdenAlon23/courtside-hall-manager/commit/5a4021b4e293f4cf767678afee547b52db6069bc) | [`5b0d386`](https://github.com/EdenAlon23/courtside-hall-manager/commit/5b0d386d5a32e35e808d29f35296939ac0a06f43) |
 | Roster import from CSV | [contract](docs/api-contracts/roster-import.md) | [`1a3dcfd`](https://github.com/EdenAlon23/courtside-hall-manager/commit/1a3dcfd63da1074197680484a29990efee2f6466) | [`efaa75c`](https://github.com/EdenAlon23/courtside-hall-manager/commit/efaa75c184c0a3aeb7b56113a8a45d8c0cd11d7b) |
 | RSVP report for a team | [contract](docs/api-contracts/attendance-report.md) | [`ffcb6ce`](https://github.com/EdenAlon23/courtside-hall-manager/commit/ffcb6cef51721bbfc594c3be94416e7ce9a1e8c2) | [`4ccd992`](https://github.com/EdenAlon23/courtside-hall-manager/commit/4ccd9929cefe1761f58af8402bc4565a1dcb97a7) |
+| Week view of the calendar, and user administration | [week](docs/api-contracts/week-availability.md), [users](docs/api-contracts/user-administration.md) | [`d12cd9b`](https://github.com/EdenAlon23/courtside-hall-manager/commit/d12cd9b73dd029c96def94abf526bc79fcd035cd) | [`18f3cb6`](https://github.com/EdenAlon23/courtside-hall-manager/commit/18f3cb650c6a5efa2bcdd62751b4c0d71e86d54a) |
 
 Who built what, what the reviews found and what did not work the first time is in the [development log](docs/subagent-development.md) (Hebrew).
 
 ![Utilization report](docs/screenshots/utilization-desktop.png)
 
+![Week view: one court, every hour of the week](docs/screenshots/week-view-desktop.png)
+
 ### Review: four read-only agents
 
 A reviewer that did not write the code judges it more critically. These four can only read (`Read`, `Grep`, `Glob`): they report, and the main session checks each finding before anything is changed.
 
-| Subagent | What it checks in Courtside | Findings: whole codebase | Findings: the three features |
-|---|---|---|---|
-| [`code-reviewer`](.claude/agents/code-reviewer.md) | Clean Architecture layers, booking rules, races, queries, React Query caches | 6 | 2 |
-| [`security-auditor`](.claude/agents/security-auditor.md) | Access to other teams' data, sessions, input, AI limits, privacy, CI workflows | 1 | 3 |
-| [`test-engineer`](.claude/agents/test-engineer.md) | Business rules that no test would catch if they broke | 5 | 7 |
-| [`accessibility-reviewer`](.claude/agents/accessibility-reviewer.md) | WCAG 2.2 AA, keyboard, screen readers, Hebrew and English direction | 5 | 3 |
+| Subagent | What it checks in Courtside | Findings: whole codebase | Findings: first three features | Findings: last two features |
+|---|---|---|---|---|
+| [`code-reviewer`](.claude/agents/code-reviewer.md) | Clean Architecture layers, booking rules, races, queries, React Query caches | 6 | 2 | 4 |
+| [`security-auditor`](.claude/agents/security-auditor.md) | Access to other teams' data, sessions, input, AI limits, privacy, CI workflows | 1 | 3 | 1 |
+| [`test-engineer`](.claude/agents/test-engineer.md) | Business rules that no test would catch if they broke | 5 | 7 | 5 |
+| [`accessibility-reviewer`](.claude/agents/accessibility-reviewer.md) | WCAG 2.2 AA, keyboard, screen readers, Hebrew and English direction | 5 | 3 | 5 |
 
-Of these 32 findings, 26 led to a change. The most important: 12 parallel requests all passed an AI quota of 2, because the count was checked before the usage was saved. A new test reproduced it before the fix. The full lists, including what was not fixed and why, are in the [first review](docs/qa/2026-12-22-subagent-review.md) and the [development log](docs/subagent-development.md).
+Of these 47 findings, 41 led to a change. The most important: 12 parallel requests all passed an AI quota of 2, because the count was checked before the usage was saved. A new test reproduced it before the fix. The full lists, including what was not fixed and why, are in the [first review](docs/qa/2026-12-22-subagent-review.md) and the [development log](docs/subagent-development.md).
 
 **Run them again:** open the repository in Claude Code and ask, for example, "Build the password reset with the backend-developer and frontend-developer subagents". Claude Code loads the definitions when the session starts.
 
