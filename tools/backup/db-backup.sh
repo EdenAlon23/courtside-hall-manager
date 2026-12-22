@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Encrypted logical backup of the Courtside database.
 #
-#   DATABASE_URL       libpq URI of the database (use Neon's direct, non-pooled endpoint)
+#   DATABASE_URL       the database: a postgresql:// URI, or the .NET form the API uses
+#                      (Host=...;Database=...;Username=...;Password=...). Neon's "-pooler" host is
+#                      switched to the direct endpoint, which pg_dump needs.
 #   BACKUP_PASSPHRASE  passphrase for symmetric AES-256 encryption (keep it outside GitHub too)
 #   OUT_DIR            where to write the backup (default: ./backup-out)
 #   PG_DUMP / PG_RESTORE  override the client commands (the workflow runs them in a postgres:18 container)
@@ -21,6 +23,41 @@ if [ "${#BACKUP_PASSPHRASE}" -lt 20 ]; then
   echo "BACKUP_PASSPHRASE must be at least 20 characters." >&2
   exit 1
 fi
+
+# Accept the .NET (Npgsql) connection string too, and turn it into libpq "key='value'" form.
+to_libpq() {
+  local raw="$1"
+  # Trim whitespace and one pair of surrounding quotes (a common copy-paste leftover).
+  raw="$(printf '%s' "$raw" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+  raw="${raw#\"}"; raw="${raw%\"}"; raw="${raw#\'}"; raw="${raw%\'}"
+  case "$raw" in
+    postgres://*|postgresql://*) printf '%s' "${raw/-pooler./.}"; return ;;
+  esac
+  local out="" part key value
+  IFS=';' read -r -a parts <<< "$raw"
+  for part in "${parts[@]}"; do
+    [ -n "${part//[[:space:]]/}" ] || continue
+    key="$(printf '%s' "${part%%=*}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+    value="${part#*=}"
+    case "$key" in
+      host|server) key=host; value="${value/-pooler./.}" ;;
+      port) ;;
+      database|db) key=dbname ;;
+      username|userid|user) key=user ;;
+      password|pwd) key=password ;;
+      sslmode) # Npgsql writes VerifyFull / VerifyCA; libpq wants verify-full / verify-ca.
+        value="$(printf '%s' "$value" | tr -d '[:space:]-' | tr '[:upper:]' '[:lower:]')"
+        case "$value" in verifyfull) value=verify-full ;; verifyca) value=verify-ca ;; esac ;;
+      channelbinding) key=channel_binding; value="$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]')" ;;
+      *) continue ;; # Npgsql-only options (Trust Server Certificate, Pooling, ...)
+    esac
+    value="${value//\\/\\\\}"; value="${value//\'/\\\'}"
+    out+="$key='$value' "
+  done
+  case "$out" in *"sslmode="*) ;; *) out+="sslmode='require'" ;; esac
+  printf '%s' "$out"
+}
+DATABASE_URL="$(to_libpq "$DATABASE_URL")"
 
 umask 077
 mkdir -p "$OUT_DIR"
