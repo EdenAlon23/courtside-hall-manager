@@ -29,6 +29,14 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * The site and the API are deployed separately, so a new screen can be live before its endpoint is. An unknown route answers with
+ * the framework's plain "Not Found" (or 405 when only the method is new), while a missing record names what was not found.
+ */
+export function isEndpointMissing(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 405 || (error.status === 404 && error.message === 'Not Found'))
+}
+
 export interface ProblemDetails {
   type?: string
   title?: string
