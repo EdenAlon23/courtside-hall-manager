@@ -1,6 +1,7 @@
 using Courtside.Core.Dtos;
 using Courtside.Core.Entities;
 using Courtside.Core.Enums;
+using Courtside.Services.Validation;
 
 namespace Courtside.Services.Bookings;
 
@@ -45,15 +46,15 @@ public static class BookingRules
 
         if (durationMinutes < settings.MinBookingMinutes)
         {
-            errors["durationMinutes"] = [$"Minimum booking length is {settings.MinBookingMinutes} minutes."];
+            errors["durationMinutes"] = [ServerText.Localize("Minimum booking length is {0} minutes.", settings.MinBookingMinutes)];
         }
         else if (durationMinutes > MaxBookingMinutes)
         {
-            errors["durationMinutes"] = [$"Maximum booking length is {MaxBookingMinutes} minutes."];
+            errors["durationMinutes"] = [ServerText.Localize("Maximum booking length is {0} minutes.", MaxBookingMinutes)];
         }
         else if (durationMinutes % settings.SlotMinutes != 0)
         {
-            errors["durationMinutes"] = [$"Length must be a multiple of {settings.SlotMinutes} minutes."];
+            errors["durationMinutes"] = [ServerText.Localize("Length must be a multiple of {0} minutes.", settings.SlotMinutes)];
         }
 
         var startTime = TimeOnly.FromDateTime(startLocal);
@@ -62,23 +63,23 @@ public static class BookingRules
 
         if (startLocal.Second != 0 || startLocal.Millisecond != 0 || startTime < settings.OpenTime || minutesFromOpen % settings.SlotMinutes != 0)
         {
-            errors["startLocal"] = [$"Start time must be on the {settings.SlotMinutes}-minute grid within opening hours."];
+            errors["startLocal"] = [ServerText.Localize("Start time must be on the {0}-minute grid within opening hours.", settings.SlotMinutes)];
         }
         else if (endLocal.Date != startLocal.Date || TimeOnly.FromDateTime(endLocal) > settings.CloseTime)
         {
-            errors["startLocal"] = [$"The booking must end by closing time ({settings.CloseTime:HH\\:mm})."];
+            errors["startLocal"] = [ServerText.Localize("The booking must end by closing time ({0:HH\\:mm}).", settings.CloseTime)];
         }
         else if (TryToUtc(startLocal, hallTimeZone) is not { } startUtc)
         {
-            errors["startLocal"] = ["This local time does not exist (daylight-saving change)."];
+            errors["startLocal"] = [ServerText.Localize("This local time does not exist (daylight-saving change).")];
         }
         else if (checkPast && startUtc <= nowUtc)
         {
-            errors["startLocal"] = ["Bookings cannot start in the past."];
+            errors["startLocal"] = [ServerText.Localize("Bookings cannot start in the past.")];
         }
         else if (checkPast && startUtc > nowUtc.Add(MaxBookingHorizon))
         {
-            errors["startLocal"] = [Validation.ServerText.Localize(Validation.ServerText.BookingTooFarAhead)];
+            errors["startLocal"] = [ServerText.Localize(ServerText.BookingTooFarAhead)];
         }
 
         return errors;
