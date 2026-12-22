@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<IAiUsageRepository, AiUsageRepository>();
         services.AddScoped<IGameRepository, GameRepository>();
         services.AddScoped<IPrivacyRepository, PrivacyRepository>();
+        services.AddScoped<IAuditRepository, AuditRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<DemoDataSeeder>();
         return services;

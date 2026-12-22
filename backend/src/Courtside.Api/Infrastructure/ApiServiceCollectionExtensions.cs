@@ -25,6 +25,8 @@ internal static class ApiServiceCollectionExtensions
         services.AddExceptionHandler<GlobalExceptionHandler>();
         services.AddHostedService<OutboxWorker>();
         services.AddHostedService<RetentionWorker>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<Courtside.Core.Abstractions.IRequestContext, HttpRequestContext>();
 
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen(options =>

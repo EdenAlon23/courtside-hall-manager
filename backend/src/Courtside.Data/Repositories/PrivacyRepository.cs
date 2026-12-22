@@ -64,7 +64,8 @@ internal sealed class PrivacyRepository(CourtsideDbContext db) : IPrivacyReposit
     }
 
     public async Task<RetentionResult> PurgeAsync(
-        DateTimeOffset tokensExpiredBefore, DateTimeOffset messagesBefore, DateTimeOffset aiLogsBefore, DateTimeOffset orphansUntouchedSince, CancellationToken ct)
+        DateTimeOffset tokensExpiredBefore, DateTimeOffset messagesBefore, DateTimeOffset aiLogsBefore, DateTimeOffset orphansUntouchedSince,
+        DateTimeOffset auditBefore, CancellationToken ct)
     {
         var tokens = await db.RefreshTokens.Where(t => t.ExpiresAt < tokensExpiredBefore).ExecuteDeleteAsync(ct);
 
@@ -78,6 +79,9 @@ internal sealed class PrivacyRepository(CourtsideDbContext db) : IPrivacyReposit
         await db.MessageRecipients.Where(r => orphans.Select(p => p.Id).Contains(r.PlayerId)).ExecuteDeleteAsync(ct);
         var orphanPlayers = await orphans.ExecuteDeleteAsync(ct);
 
-        return new RetentionResult(tokens, messages, aiLogs, orphanPlayers);
+        // The append-only trigger allows exactly this: deleting rows past the 12-month retention period.
+        var audit = await db.AuditLogs.Where(a => a.OccurredAt < auditBefore).ExecuteDeleteAsync(ct);
+
+        return new RetentionResult(tokens, messages, aiLogs, orphanPlayers, audit);
     }
 }

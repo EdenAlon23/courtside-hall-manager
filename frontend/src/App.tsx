@@ -11,6 +11,7 @@ import { NotFoundPage } from './pages/NotFoundPage'
 
 // The landing, calendar and login pages ship in the main bundle; everything behind a login loads on demand,
 // so a first-time visitor downloads less JavaScript.
+const AuditLogPage = lazy(() => import('./pages/AuditLogPage').then((m) => ({ default: m.AuditLogPage })))
 const BookingsPage = lazy(() => import('./pages/BookingsPage').then((m) => ({ default: m.BookingsPage })))
 const CourtsPage = lazy(() => import('./pages/CourtsPage').then((m) => ({ default: m.CourtsPage })))
 const HallSettingsPage = lazy(() => import('./pages/HallSettingsPage').then((m) => ({ default: m.HallSettingsPage })))
@@ -42,6 +43,14 @@ export function App() {
                 element={
                   <RequireAuth roles={['Admin', 'Coach']}>
                     <BookingsPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/admin/audit"
+                element={
+                  <RequireAuth roles={['Admin']}>
+                    <AuditLogPage />
                   </RequireAuth>
                 }
               />

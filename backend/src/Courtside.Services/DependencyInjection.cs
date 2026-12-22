@@ -2,6 +2,7 @@ using Courtside.Core.Abstractions;
 using Courtside.Core.Abstractions.Security;
 using Courtside.Core.Enums;
 using Courtside.Services.Ai;
+using Courtside.Services.Audit;
 using Courtside.Services.Auth;
 using Courtside.Services.Bookings;
 using Courtside.Services.Courts;
@@ -20,6 +21,7 @@ using FluentValidation;
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 
 namespace Courtside.Services;
@@ -50,6 +52,10 @@ public static class DependencyInjection
         services.AddScoped<IOutboxProcessor, OutboxProcessor>();
         services.AddScoped<IPrivacyService, PrivacyService>();
         services.AddScoped<IDataRetentionService, DataRetentionService>();
+        services.AddScoped<IAuditTrail, AuditTrail>();
+        services.AddScoped<IAuditService, AuditService>();
+        // The API replaces this with the HTTP request's user and address; background jobs keep the empty one.
+        services.TryAddScoped<IRequestContext, NoRequestContext>();
 
         // Free, keyless Hebcal API for holiday badges in the calendar. Short timeout: holidays are advisory.
         services.AddMemoryCache();

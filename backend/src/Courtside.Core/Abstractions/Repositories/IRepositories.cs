@@ -132,7 +132,17 @@ public interface IPrivacyRepository
     Task DeleteUserTracesAsync(Guid userId, CancellationToken ct);
 
     /// <summary>Deletes rows past their retention period. Each statement runs immediately (not through the unit of work).</summary>
-    Task<RetentionResult> PurgeAsync(DateTimeOffset tokensExpiredBefore, DateTimeOffset messagesBefore, DateTimeOffset aiLogsBefore, DateTimeOffset orphansUntouchedSince, CancellationToken ct);
+    Task<RetentionResult> PurgeAsync(
+        DateTimeOffset tokensExpiredBefore, DateTimeOffset messagesBefore, DateTimeOffset aiLogsBefore, DateTimeOffset orphansUntouchedSince,
+        DateTimeOffset auditBefore, CancellationToken ct);
+}
+
+public interface IAuditRepository
+{
+    /// <summary>Tracked insert, committed by the unit of work.</summary>
+    void Add(AuditLog entry);
+
+    Task<(IReadOnlyList<AuditEntryDto> Items, int Total)> SearchAsync(AuditQuery query, CancellationToken ct);
 }
 
 public interface ITeamEventRepository
