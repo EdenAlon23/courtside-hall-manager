@@ -15,6 +15,17 @@ export function addDays(date: IsoDate, days: number): IsoDate {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
 }
 
+/** The Sunday on or before `date` (the week view and series always start the week on Sunday). */
+export function startOfWeek(date: IsoDate): IsoDate {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number]
+  return addDays(date, -new Date(Date.UTC(y, m - 1, d)).getUTCDay())
+}
+
+/** The 7 days of the week starting at `start` (expected to already be a Sunday). */
+export function weekDates(start: IsoDate): IsoDate[] {
+  return Array.from({ length: 7 }, (_, i) => addDays(start, i))
+}
+
 const DAY_NAMES: DayOfWeek[] = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 export function dayOfWeek(date: IsoDate): DayOfWeek {
@@ -47,6 +58,27 @@ export function formatDayHeading(date: IsoDate): string {
   return new Intl.DateTimeFormat(intlLocale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
     new Date(Date.UTC(y, m - 1, d)),
   )
+}
+
+/** "2027-01-03" -> "3.1" (day.month), for compact weekday column headers. */
+export function formatShortDate(date: IsoDate): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number]
+  return new Intl.DateTimeFormat(intlLocale(), { day: 'numeric', month: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)))
+}
+
+/** The 7-day range starting at `start`, as text for the week navigator header. */
+export function formatWeekRange(start: IsoDate): string {
+  const end = addDays(start, 6)
+  const [ys, ms, ds] = start.split('-').map(Number) as [number, number, number]
+  const [ye, me, de] = end.split('-').map(Number) as [number, number, number]
+  const startDate = new Date(Date.UTC(ys, ms - 1, ds))
+  const endDate = new Date(Date.UTC(ye, me - 1, de))
+  const full = new Intl.DateTimeFormat(intlLocale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+  if (ys === ye && ms === me) {
+    const dayOnly = new Intl.DateTimeFormat(intlLocale(), { day: 'numeric', timeZone: 'UTC' })
+    return `${dayOnly.format(startDate)}–${full.format(endDate)}`
+  }
+  return `${full.format(startDate)} – ${full.format(endDate)}`
 }
 
 /** UTC instant at the start of a hall-local day, padded by a day each side; the server filters precisely. */

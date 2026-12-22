@@ -120,6 +120,28 @@ export interface Availability {
   courts: CourtAvailability[]
 }
 
+/** Mirrors Courtside.Core.Enums.HourStatus (the week view, one entry per clock hour). */
+export type HourStatus = 'Free' | 'Taken' | 'Partial' | 'Unavailable'
+
+export interface WeekDayHour {
+  hour: number
+  status: HourStatus
+}
+
+export interface WeekDay {
+  date: IsoDate
+  hours: WeekDayHour[]
+}
+
+/** Mirrors the response of GET /availability/week: one court, 7 days, no booking details. */
+export interface WeekAvailability {
+  start: IsoDate
+  courtId: string
+  courtName: string
+  allowsHalfBooking: boolean
+  days: WeekDay[]
+}
+
 /** A free alternative the server suggests when the requested slot is taken. */
 export interface BookingAlternative {
   courtId: string

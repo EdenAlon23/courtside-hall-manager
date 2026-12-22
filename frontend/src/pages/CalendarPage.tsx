@@ -1,22 +1,37 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { AiBookingBox } from '../components/AiBookingBox'
 import { BookingFormDialog, type BookingDraft } from '../components/BookingFormDialog'
 import { CourtAvailabilityDialog, CourtPicker } from '../components/CourtPicker'
 import { Button } from '../components/Button'
 import { DayNavigator } from '../components/DayNavigator'
+import { FormAlert } from '../components/FormAlert'
 import { HolidayBadges } from '../components/HolidayBadges'
+import { SelectField } from '../components/SelectField'
 import { SeriesDialog } from '../components/SeriesDialog'
 import { SuccessNotice } from '../components/SuccessNotice'
+import { WeekAvailabilityTable } from '../components/WeekAvailabilityTable'
+import { WeekNavigator } from '../components/WeekNavigator'
 import { useAuth } from '../hooks/useAuth'
-import { useAvailability, useBookingsInRange, useCreateBooking, useCreateSeries, useTeams } from '../hooks/useBookings'
+import {
+  useAvailability,
+  useBookingsInRange,
+  useCreateBooking,
+  useCreateSeries,
+  useTeams,
+  useWeekAvailability,
+} from '../hooks/useBookings'
 import { useCourts, useHallSettings } from '../hooks/useCourts'
 import type { Booking, CourtArea, CourtAvailability, IsoDate } from '../models/booking'
 import { STATUS_LABELS, courtWithArea } from '../utils/bookingLabels'
 import { formatShekels } from '../utils/currency'
-import { buildDurations, buildStartTimes, dateOf, timeOf, timeRangeOf, todayInHall, utcRangeAround } from '../utils/hallTime'
+import { buildDurations, buildStartTimes, dateOf, startOfWeek, timeOf, timeRangeOf, todayInHall, utcRangeAround } from '../utils/hallTime'
+import { motionSafeScrollBehavior } from '../utils/motion'
+import { countFreeHours } from '../utils/weekAvailability'
 import { BallLoader } from '../components/BallLoader'
 import { getLang, t } from '../i18n'
+
+type CalendarView = 'day' | 'week'
 
 /**
  * Hall day view. Everyone sees free/taken slots (public availability, no personal data).
@@ -28,13 +43,50 @@ export function CalendarPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const canBook = user?.role === 'Admin' || user?.role === 'Coach'
-  const [date, setDate] = useState<IsoDate>(todayInHall())
-  const [selectedCourt, setSelectedCourt] = useState<string | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  // Day is the default view and is not itself written to the URL; the date and an explicit "week" view are (BR: reload/back must work).
+  const view: CalendarView = searchParams.get('view') === 'week' ? 'week' : 'day'
+  const date: IsoDate = searchParams.get('date') || todayInHall()
+  const weekStart = startOfWeek(date)
+  const courtParam = searchParams.get('court')
   /** The court whose availability popup is open (from the court pictures). */
   const [popupCourtId, setPopupCourtId] = useState<string | null>(null)
   const [draft, setDraft] = useState<BookingDraft | null>(null)
   const [isSeriesOpen, setSeriesOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+
+  const setDate = (next: IsoDate) =>
+    setSearchParams((prev) => {
+      const params = new URLSearchParams(prev)
+      params.set('date', next)
+      return params
+    })
+  const setView = (next: CalendarView) =>
+    setSearchParams((prev) => {
+      const params = new URLSearchParams(prev)
+      if (next === 'week') {
+        params.set('view', 'week')
+        params.set('date', startOfWeek(params.get('date') || todayInHall()))
+      } else {
+        params.delete('view')
+      }
+      return params
+    })
+  /** From a week-view cell or day header: switch to the day view of that date, with the same court already selected. */
+  const openDay = (openDate: IsoDate) =>
+    setSearchParams((prev) => {
+      const params = new URLSearchParams(prev)
+      params.delete('view')
+      params.set('date', openDate)
+      return params
+    })
+  /** Kept in the URL (`court=<id>`) for both views, so a reload or the back button keeps the picked court (BR). */
+  const setCourt = (id: string) =>
+    setSearchParams((prev) => {
+      const params = new URLSearchParams(prev)
+      params.set('court', id)
+      return params
+    })
 
   const availability = useAvailability(date)
   const settings = useHallSettings()
@@ -44,6 +96,10 @@ export function CalendarPage() {
   const visibleBookings = useBookingsInRange(range.fromUtc, range.toUtc, canBook)
   const createBooking = useCreateBooking()
   const createSeries = useCreateSeries()
+  // An unknown/stale `court` id (e.g. a court since deactivated) is ignored rather than erroring: fall back to the default.
+  const selectedCourt = courtParam && (courts.data ?? []).some((c) => c.id === courtParam) ? courtParam : null
+  const weekCourtId = selectedCourt ?? courts.data?.[0]?.id ?? null
+  const weekAvailability = useWeekAvailability(weekStart, view === 'week' ? weekCourtId : null)
 
   const bookingsOfDay = useMemo(
     () => (visibleBookings.data ?? []).filter((b) => dateOf(b.startLocal) === date && b.status !== 'Cancelled'),
@@ -80,7 +136,7 @@ export function CalendarPage() {
             {t('🏟️ מפת האולם עכשיו')}
           </Link>
         </div>
-        {canBook ? (
+        {view === 'day' && canBook ? (
           <div className="flex gap-2">
             <Button
               variant="secondary"
@@ -100,19 +156,61 @@ export function CalendarPage() {
 
       {notice ? <SuccessNotice key={notice} message={notice} onClose={() => setNotice(null)} /> : null}
 
-      {canBook ? (
+      {/* Plain buttons, not the `tab`/`tabpanel` ARIA pattern: there is no roving-tabindex arrow-key navigation here,
+          and (unlike UtilizationReportPage's range buttons, the same pattern) each press swaps the whole view below. */}
+      <div role="group" aria-label={t('תצוגת היומן')} className="flex w-fit gap-1 rounded-xl bg-slate-100 p-1">
+        <button
+          type="button"
+          aria-pressed={view === 'day'}
+          onClick={() => setView('day')}
+          className="min-h-9 rounded-lg px-4 text-sm font-semibold text-slate-600 transition focus-visible:ring-2 focus-visible:ring-brand-500 aria-pressed:bg-white aria-pressed:text-brand-700 aria-pressed:shadow-sm"
+        >
+          {t('יום')}
+        </button>
+        <button
+          type="button"
+          aria-pressed={view === 'week'}
+          onClick={() => setView('week')}
+          className="min-h-9 rounded-lg px-4 text-sm font-semibold text-slate-600 transition focus-visible:ring-2 focus-visible:ring-brand-500 aria-pressed:bg-white aria-pressed:text-brand-700 aria-pressed:shadow-sm"
+        >
+          {t('שבוע')}
+        </button>
+      </div>
+
+      {view === 'day' && canBook ? (
         <AiBookingBox
           onUseProposal={(proposed) => {
             createBooking.reset()
-            setDate(proposed.date)
-            setSelectedCourt(proposed.courtId)
+            // One update for both: two `setSearchParams` calls in a row do not queue, the second would drop the date.
+            setSearchParams((prev) => {
+              const params = new URLSearchParams(prev)
+              params.set('date', proposed.date)
+              params.set('court', proposed.courtId)
+              return params
+            })
             setDraft(proposed)
           }}
         />
       ) : null}
 
-      <DayNavigator date={date} onChange={setDate} />
-      <HolidayBadges date={date} />
+      {view === 'day' ? (
+        <>
+          <DayNavigator date={date} onChange={setDate} />
+          <HolidayBadges date={date} />
+        </>
+      ) : (
+        <>
+          <WeekNavigator start={weekStart} onChange={setDate} />
+          <div className="max-w-xs">
+            <SelectField
+              label={t('מגרש')}
+              value={weekCourtId ?? ''}
+              options={(courts.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
+              onChange={(e) => setCourt(e.target.value)}
+            />
+          </div>
+        </>
+      )}
 
       {!user ? (
         <p className="text-sm text-slate-600">
@@ -124,53 +222,77 @@ export function CalendarPage() {
         </p>
       ) : null}
 
-      {availability.isPending ? <BallLoader label={t('טוען זמינות…')} /> : null}
-      {availability.isError ? (
-        <p role="alert" className="text-red-700">
-          {t('לא הצלחנו לטעון את היומן. ייתכן שהשרת מתעורר, נסו שוב בעוד רגע.')}
-        </p>
-      ) : null}
-
-      {courtsToShow.length > 0 ? (
+      {view === 'week' ? (
         <>
-          <CourtPicker courts={courtsToShow} activeCourtId={activeCourtId} onOpen={setPopupCourtId} />
-
-          <div className="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
-            {courtsToShow.map((court) => (
-              <CourtColumn
-                key={court.courtId}
-                court={court}
-                bookings={bookingsOfDay.filter((b) => b.courtId === court.courtId)}
-                hiddenOnMobile={court.courtId !== activeCourtId}
-                canBook={canBook}
-                scrollToTime={scrollToTime}
-                onPick={(startTime, area) => openDraft(court.courtId, startTime, area)}
-              />
-            ))}
-          </div>
+          <FormAlert error={weekAvailability.error} />
+          {weekAvailability.isPending ? <BallLoader label={t('טוען זמינות…')} /> : null}
+          {/* Announces the result once per change of court or week (the text only changes when the data does, same
+              technique as UtilizationReportPage's range/court announcement). */}
+          <p role="status" className="sr-only">
+            {weekAvailability.isSuccess
+              ? t('הזמינות של {court} עודכנה: {hours} שעות פנויות השבוע.', {
+                  court: weekAvailability.data.courtName,
+                  hours: countFreeHours(weekAvailability.data),
+                })
+              : ''}
+          </p>
+          {weekAvailability.data ? <WeekAvailabilityTable week={weekAvailability.data} onOpenDay={openDay} /> : null}
         </>
       ) : null}
 
-      {popupCourt ? (
-        <CourtAvailabilityDialog
-          court={popupCourt}
-          date={date}
-          canBook={canBook}
-          onBook={(startTime, area) => {
-            setPopupCourtId(null)
-            setSelectedCourt(popupCourt.courtId)
-            openDraft(popupCourt.courtId, startTime, area)
-          }}
-          onShowInCalendar={() => {
-            setPopupCourtId(null)
-            setSelectedCourt(popupCourt.courtId)
-            // After the dialog closes, bring that court's column into view (on mobile it is the only one shown).
-            requestAnimationFrame(() =>
-              document.getElementById(`court-${popupCourt.courtId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-            )
-          }}
-          onClose={() => setPopupCourtId(null)}
-        />
+      {view === 'day' ? (
+        <>
+          {availability.isPending ? <BallLoader label={t('טוען זמינות…')} /> : null}
+          {availability.isError ? (
+            <p role="alert" className="text-red-700">
+              {t('לא הצלחנו לטעון את היומן. ייתכן שהשרת מתעורר, נסו שוב בעוד רגע.')}
+            </p>
+          ) : null}
+
+          {courtsToShow.length > 0 ? (
+            <>
+              <CourtPicker courts={courtsToShow} activeCourtId={activeCourtId} onOpen={setPopupCourtId} />
+
+              <div className="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
+                {courtsToShow.map((court) => (
+                  <CourtColumn
+                    key={court.courtId}
+                    court={court}
+                    bookings={bookingsOfDay.filter((b) => b.courtId === court.courtId)}
+                    hiddenOnMobile={court.courtId !== activeCourtId}
+                    canBook={canBook}
+                    scrollToTime={scrollToTime}
+                    onPick={(startTime, area) => openDraft(court.courtId, startTime, area)}
+                  />
+                ))}
+              </div>
+            </>
+          ) : null}
+
+          {popupCourt ? (
+            <CourtAvailabilityDialog
+              court={popupCourt}
+              date={date}
+              canBook={canBook}
+              onBook={(startTime, area) => {
+                setPopupCourtId(null)
+                setCourt(popupCourt.courtId)
+                openDraft(popupCourt.courtId, startTime, area)
+              }}
+              onShowInCalendar={() => {
+                setPopupCourtId(null)
+                setCourt(popupCourt.courtId)
+                // After the dialog closes, bring that court's column into view (on mobile it is the only one shown).
+                requestAnimationFrame(() =>
+                  document
+                    .getElementById(`court-${popupCourt.courtId}`)
+                    ?.scrollIntoView({ behavior: motionSafeScrollBehavior(), block: 'start' }),
+                )
+              }}
+              onClose={() => setPopupCourtId(null)}
+            />
+          ) : null}
+        </>
       ) : null}
 
       {draft && courts.data && settings.data ? (

@@ -19,6 +19,7 @@ const PAGE_TITLES: [path: string, title: string][] = [
   ['/admin/utilization', t('דוח ניצולת')],
   ['/admin/settings', t('הגדרות אולם')],
   ['/admin/audit', t('יומן ביקורת')],
+  ['/admin/users', t('ניהול משתמשים')],
 ]
 
 /** The name of the page at this path, or null for the home page. */

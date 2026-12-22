@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 
 interface ModalProps {
   title: string
@@ -7,15 +7,46 @@ interface ModalProps {
 }
 
 /**
+ * Moves focus back to whatever opened the dialog (a native `showModal()` would do this itself when closed via
+ * `.close()`, e.g. Esc - but every "Cancel"/"Close" button here calls the `onClose` prop directly, which unmounts
+ * the dialog without ever calling `.close()`, so the browser never gets the chance). If the opener is gone from the
+ * DOM, land on the page's own heading, or failing that its <main>, so focus is never simply dropped to <body>.
+ */
+function restoreFocusOnClose(opener: HTMLElement | null): void {
+  if (opener && document.contains(opener)) {
+    opener.focus()
+    // The same render that closes the dialog can also remove the opener (e.g. "Disconnect" disappears once it worked),
+    // which drops focus to <body>. Check again once that render is done.
+    queueMicrotask(() => {
+      if (document.activeElement === document.body) focusPageHeading()
+    })
+    return
+  }
+  focusPageHeading()
+}
+
+function focusPageHeading(): void {
+  const fallback = document.querySelector<HTMLElement>('h1') ?? document.querySelector<HTMLElement>('main')
+  if (!fallback) return
+  if (!fallback.hasAttribute('tabindex')) fallback.setAttribute('tabindex', '-1')
+  fallback.focus()
+}
+
+/**
  * Shared native <dialog> wrapper: focus trap, Esc-to-close and backdrop come from the browser.
  * Esc fires onClose; a "Cancel" button calls onClose directly and the parent unmounts the dialog.
  */
 export function Modal({ title, onClose, children }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const openerRef = useRef<HTMLElement | null>(null)
   const titleId = `modal-${title.replace(/\s+/g, '-')}`
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // `document.body` is not a real opener (nothing was focused when the dialog appeared); treat it as none.
+    const active = document.activeElement
+    openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null
     dialogRef.current?.showModal()
+    return () => restoreFocusOnClose(openerRef.current)
   }, [])
 
   return (

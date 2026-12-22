@@ -9,6 +9,15 @@ export function useAvailability(date: IsoDate) {
   return useQuery({ queryKey: [...BOOKINGS_ROOT, 'availability', date], queryFn: () => bookingService.availability(date) })
 }
 
+/** The week view (story B2/D1): one court, the 7 days starting `start`. `courtId` is required by the endpoint. */
+export function useWeekAvailability(start: IsoDate, courtId: string | null) {
+  return useQuery({
+    queryKey: [...BOOKINGS_ROOT, 'availability-week', start, courtId],
+    queryFn: () => bookingService.weekAvailability(start, courtId as string),
+    enabled: courtId !== null,
+  })
+}
+
 export function useBookingsInRange(fromUtc: string, toUtc: string, enabled = true) {
   return useQuery({
     queryKey: [...BOOKINGS_ROOT, 'list', fromUtc, toUtc],
@@ -35,10 +44,17 @@ function useInvalidatingMutation<TVariables, TResult>(mutationFn: (variables: TV
 
 export const useCreateBooking = () => useInvalidatingMutation((request: CreateBookingRequest) => bookingService.create(request))
 
-export const useCreateSeries = () =>
-  useInvalidatingMutation(({ request, dryRun }: { request: CreateSeriesRequest; dryRun: boolean }) =>
-    bookingService.createSeries(request, dryRun),
-  )
+/** A dry run only previews the series (nothing is written), so it must not invalidate/refetch any cached data. */
+export function useCreateSeries() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ request, dryRun }: { request: CreateSeriesRequest; dryRun: boolean }) => bookingService.createSeries(request, dryRun),
+    onSuccess: (_result, { dryRun }) => {
+      if (dryRun) return undefined
+      return queryClient.invalidateQueries({ queryKey: BOOKINGS_ROOT })
+    },
+  })
+}
 
 export const useCancelBooking = () =>
   useInvalidatingMutation(({ id, reason }: { id: string; reason: string | null }) => bookingService.cancel(id, reason))

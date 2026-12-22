@@ -6,6 +6,15 @@ namespace Courtside.Core.Abstractions.Repositories;
 public interface IUserRepository
 {
     Task<User?> GetByIdAsync(Guid id, CancellationToken ct);
+
+    /// <summary>
+    /// Same as <see cref="GetByIdAsync"/>, but locks the row (SELECT ... FOR UPDATE) until the ambient transaction
+    /// commits or rolls back. Callers must only use this inside <see cref="IUnitOfWork.ExecuteSeriallyAsync"/>, so a
+    /// concurrent change to the same user (a role change racing a card connect, for example) waits for this one to
+    /// finish and then sees its committed result, instead of acting on a stale read.
+    /// </summary>
+    Task<User?> GetByIdForUpdateAsync(Guid id, CancellationToken ct);
+
     Task<User?> GetByEmailAsync(string normalizedEmail, CancellationToken ct);
     Task<bool> EmailExistsAsync(string normalizedEmail, CancellationToken ct);
     Task<(IReadOnlyList<User> Items, int Total)> SearchAsync(string? search, int page, int pageSize, CancellationToken ct);
@@ -53,6 +62,15 @@ public interface IHallSettingsRepository
 public interface IUnitOfWork
 {
     Task SaveChangesAsync(CancellationToken ct);
+
+    /// <summary>
+    /// Runs <paramref name="operation"/> and the changes it queues (entity edits, <c>Add</c>s, and audit entries)
+    /// as one retried transaction, the same pattern used internally for serialized booking writes. Because the
+    /// retrying execution strategy can run <paramref name="operation"/> again from scratch after a transient
+    /// failure, it must only read/lock rows and queue changes on tracked entities/repositories; it must have no
+    /// effect outside the database (no emails, no return value capture that assumes a single run).
+    /// </summary>
+    Task ExecuteSeriallyAsync(Func<CancellationToken, Task> operation, CancellationToken ct);
 }
 
 public sealed record BookingQuery(DateTimeOffset FromUtc, DateTimeOffset ToUtc, Guid? CourtId, Guid? TeamId, Guid? VisibleToCoachId);
@@ -109,6 +127,9 @@ public interface IPlayerRepository
 
     Task<Player?> GetByUserIdAsync(Guid userId, CancellationToken ct);
 
+    /// <summary>The connected player (with teams) for each of the given users, keyed by user id. One query, not one per row.</summary>
+    Task<IReadOnlyDictionary<Guid, Player>> GetByUserIdsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct);
+
     /// <summary>Roster rows with the player and the player's other memberships (for "also plays in").</summary>
     Task<IReadOnlyList<TeamMember>> GetRosterAsync(Guid teamId, CancellationToken ct);
 
@@ -123,6 +144,23 @@ public interface IPlayerRepository
     /// Memberships, RSVPs and stat lines cascade in the database. Committed by the unit of work.
     /// </summary>
     Task RemoveWithHistoryAsync(Player player, CancellationToken ct);
+
+    /// <summary>
+    /// Cards free to connect (user administration, A4): not connected to any account, and on at least one team.
+    /// <paramref name="nameSearch"/> matches the name; without it, only cards whose phone equals
+    /// <paramref name="accountPhoneE164"/> are returned. Cards with a matching phone come first, then by name.
+    /// </summary>
+    Task<IReadOnlyList<Player>> SearchCandidatesAsync(string? nameSearch, string? accountPhoneE164, int take, CancellationToken ct);
+
+    /// <summary>
+    /// Atomically connects the player to the user, but only if the player is not already connected to anyone.
+    /// Returns false when it lost the race (to another connect of the same card, or of another card to the same
+    /// account, caught here as the unique-index violation it causes).
+    /// </summary>
+    Task<bool> TryConnectUserAsync(Guid playerId, Guid userId, CancellationToken ct);
+
+    /// <summary>Disconnects whichever card is connected to the user, if any. A no-op when none is.</summary>
+    Task DisconnectByUserIdAsync(Guid userId, CancellationToken ct);
 }
 
 /// <summary>Queries behind the privacy features: the personal-data export, account deletion checks and retention purges.</summary>

@@ -10,3 +10,11 @@ if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.sho
     this.dispatchEvent(new Event('close'))
   }
 }
+
+// jsdom does not lay out the page, so it has no `Element.scrollIntoView` at all; a no-op stand-in lets components
+// that scroll a container into view (e.g. to today's column) run in tests without throwing.
+if (typeof HTMLElement !== 'undefined' && !HTMLElement.prototype.scrollIntoView) {
+  HTMLElement.prototype.scrollIntoView = function scrollIntoView() {
+    // no-op: there is no real layout/scrolling to perform in jsdom
+  }
+}

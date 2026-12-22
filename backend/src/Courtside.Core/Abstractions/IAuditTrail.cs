@@ -30,6 +30,8 @@ public static class AuditActions
     public const string ProfileUpdated = "user.profile.updated";
     public const string RoleChanged = "user.role.changed";
     public const string StatusChanged = "user.status.changed";
+    public const string PlayerConnected = "user.player.connected";
+    public const string PlayerDisconnected = "user.player.disconnected";
     public const string DataExported = "privacy.data.exported";
     public const string AccountDeleted = "privacy.account.deleted";
     public const string RosterViewed = "roster.viewed";

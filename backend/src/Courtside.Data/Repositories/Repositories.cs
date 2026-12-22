@@ -16,6 +16,14 @@ internal sealed class UserRepository(CourtsideDbContext db) : IUserRepository
     public Task<User?> GetByIdAsync(Guid id, CancellationToken ct) =>
         db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
 
+    public async Task<User?> GetByIdForUpdateAsync(Guid id, CancellationToken ct)
+    {
+        // Locks the row for the rest of the ambient transaction; the plain tracked read afterwards then sees
+        // whatever is currently committed (blocking until a concurrent writer on the same row finishes).
+        await db.Database.ExecuteSqlInterpolatedAsync($"""SELECT 1 FROM "Users" WHERE "Id" = {id} FOR UPDATE""", ct);
+        return await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
+    }
+
     public async Task<(bool IsActive, Core.Enums.UserRole Role)?> GetAuthStateAsync(Guid id, CancellationToken ct)
     {
         var state = await db.Users.AsNoTracking()
@@ -225,19 +233,46 @@ internal sealed class UnitOfWork(CourtsideDbContext db) : IUnitOfWork
     // Namespace for the transaction-level advisory locks that serialize booking writes per court.
     private const int BookingCourtLockNamespace = 0x0C0B_0001;
 
-    public async Task SaveChangesAsync(CancellationToken ct)
+    public Task SaveChangesAsync(CancellationToken ct) => RunWithTranslatedExceptionsAsync(async () =>
+    {
+        var courtIds = CourtsWithBookingWrites();
+        if (courtIds.Count == 0)
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        else
+        {
+            await SaveBookingWritesSeriallyAsync(courtIds, ct);
+        }
+    });
+
+    /// <summary>
+    /// Same retrying-execution-strategy-plus-explicit-transaction shape as <see cref="SaveBookingWritesSeriallyAsync"/>,
+    /// generalized for callers (user administration: role/status changes, connecting and disconnecting a card) that
+    /// need their own reads, row locks and writes to land in one transaction together with their audit entries,
+    /// instead of each repository call committing on its own.
+    /// </summary>
+    public Task ExecuteSeriallyAsync(Func<CancellationToken, Task> operation, CancellationToken ct) => RunWithTranslatedExceptionsAsync(async () =>
+    {
+        var strategy = db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            // A retry re-runs `operation` from scratch (it re-acquires locks and re-reads), so any change it queued
+            // in a failed attempt must not linger into the next one.
+            db.ChangeTracker.Clear();
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await operation(ct);
+            await db.SaveChangesAsync(acceptAllChangesOnSuccess: false, ct);
+            await transaction.CommitAsync(ct);
+        });
+        db.ChangeTracker.AcceptAllChanges();
+    });
+
+    private static async Task RunWithTranslatedExceptionsAsync(Func<Task> work)
     {
         try
         {
-            var courtIds = CourtsWithBookingWrites();
-            if (courtIds.Count == 0)
-            {
-                await db.SaveChangesAsync(ct);
-            }
-            else
-            {
-                await SaveBookingWritesSeriallyAsync(courtIds, ct);
-            }
+            await work();
         }
         catch (DbUpdateConcurrencyException)
         {

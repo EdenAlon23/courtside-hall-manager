@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<ITeamImageService, TeamImageService>();
         services.AddScoped<IBookingService, BookingService>();
         services.AddScoped<IAvailabilityService, AvailabilityService>();
+        services.AddScoped<IWeekAvailabilityService, WeekAvailabilityService>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IUtilizationReportService, UtilizationReportService>();
         services.AddScoped<IRsvpReportService, RsvpReportService>();
