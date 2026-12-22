@@ -23,6 +23,7 @@ internal sealed class AuthService(
     IValidator<LoginRequest> loginValidator,
     IValidator<UpdateProfileRequest> profileValidator,
     IValidator<ChangePasswordRequest> passwordValidator,
+    IAuditTrail audit,
     IClock clock) : IAuthService
 {
     public static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(7);
@@ -60,6 +61,7 @@ internal sealed class AuthService(
             PrivacyAcceptedAt = now,
         };
         users.Add(user);
+        audit.Record(AuditActions.Register, nameof(User), user.Id.ToString(), userId: user.Id);
 
         var result = IssueTokens(user, ipAddress, now);
         await unitOfWork.SaveChangesAsync(ct);
@@ -75,6 +77,8 @@ internal sealed class AuthService(
         if (user is null)
         {
             passwordHasher.Verify(request.Password, DummyHash.Value);
+            // No e-mail in the trail: a typo'd address is someone's personal data too. The IP is enough to spot guessing.
+            await audit.RecordNowAsync(AuditActions.LoginFailed, nameof(User), null, ct, new { reason = "unknown-account" });
             throw new AuthenticationFailedException();
         }
 
@@ -90,12 +94,18 @@ internal sealed class AuthService(
             if (!user.IsSharedDemo)
             {
                 user.RegisterFailedLogin(now);
-                await unitOfWork.SaveChangesAsync(ct);
+                if (user.IsLockedOut(now))
+                {
+                    audit.Record(AuditActions.AccountLocked, nameof(User), user.Id.ToString(), userId: user.Id);
+                }
             }
+            audit.Record(AuditActions.LoginFailed, nameof(User), user.Id.ToString(), new { reason = user.IsActive ? "wrong-password" : "inactive" }, user.Id);
+            await unitOfWork.SaveChangesAsync(ct);
             throw new AuthenticationFailedException();
         }
 
         user.RegisterSuccessfulLogin(now);
+        audit.Record(AuditActions.LoginSucceeded, nameof(User), user.Id.ToString(), userId: user.Id);
         var result = IssueTokens(user, ipAddress, now);
         await unitOfWork.SaveChangesAsync(ct);
         return result;
@@ -178,6 +188,7 @@ internal sealed class AuthService(
         user.FullName = request.FullName.Trim();
         user.PhoneE164 = PhoneNumbers.NormalizeIsraeli(request.Phone);
         user.UpdatedAt = clock.UtcNow;
+        audit.Record(AuditActions.ProfileUpdated, nameof(User), user.Id.ToString(), userId: user.Id);
         await unitOfWork.SaveChangesAsync(ct);
         return user.ToDto();
     }
@@ -199,6 +210,7 @@ internal sealed class AuthService(
         if (!passwordHasher.Verify(request.CurrentPassword, user.PasswordHash))
         {
             user.RegisterFailedLogin(now);
+            audit.Record(AuditActions.LoginFailed, nameof(User), user.Id.ToString(), new { reason = "wrong-current-password" }, user.Id);
             await unitOfWork.SaveChangesAsync(ct);
             throw new RequestValidationException(new Dictionary<string, string[]>
             {
@@ -210,6 +222,7 @@ internal sealed class AuthService(
         user.UpdatedAt = now;
         // Anyone holding an old session (a lost phone, a shared computer) is signed out; this browser gets new tokens.
         await refreshTokens.RevokeAllForUserAsync(user.Id, now, ct);
+        audit.Record(AuditActions.PasswordChanged, nameof(User), user.Id.ToString(), userId: user.Id);
         var result = IssueTokens(user, ipAddress, now);
         await unitOfWork.SaveChangesAsync(ct);
         return result;

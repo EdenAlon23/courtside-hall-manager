@@ -27,12 +27,15 @@ internal sealed class PrivacyService(
     IUnitOfWork unitOfWork,
     IPasswordHasher passwordHasher,
     IValidator<DeleteAccountRequest> deleteValidator,
+    IAuditTrail audit,
     IClock clock) : IPrivacyService
 {
     public async Task<MyDataExportDto> ExportMyDataAsync(Guid userId, CancellationToken ct)
     {
         var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException(nameof(User), userId);
-        return await privacy.BuildExportAsync(user, clock.UtcNow, ct);
+        var export = await privacy.BuildExportAsync(user, clock.UtcNow, ct);
+        await audit.RecordNowAsync(AuditActions.DataExported, nameof(User), user.Id.ToString(), ct, userId: user.Id);
+        return export;
     }
 
     public async Task DeleteMyAccountAsync(Guid userId, DeleteAccountRequest request, CancellationToken ct)
@@ -53,6 +56,7 @@ internal sealed class PrivacyService(
         {
             // Counts toward the lockout like a failed login, so a stolen session can't guess its way to deletion.
             user.RegisterFailedLogin(now);
+            audit.Record(AuditActions.LoginFailed, nameof(User), user.Id.ToString(), new { reason = "wrong-password-on-delete" }, user.Id);
             await unitOfWork.SaveChangesAsync(ct);
             throw new RequestValidationException(new Dictionary<string, string[]>
             {
@@ -86,6 +90,7 @@ internal sealed class PrivacyService(
         }
 
         // Bookings and payments stay (7-year accounting records) but now point to an anonymous row.
+        audit.Record(AuditActions.AccountDeleted, nameof(User), user.Id.ToString(), userId: user.Id);
         user.Anonymize(passwordHasher.Hash(Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N")), now);
         await unitOfWork.SaveChangesAsync(ct);
         await privacy.DeleteUserTracesAsync(user.Id, ct);

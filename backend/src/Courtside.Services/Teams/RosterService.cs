@@ -28,13 +28,17 @@ internal sealed class RosterService(
     IPlayerRepository players,
     IUnitOfWork unitOfWork,
     IClock clock,
+    IAuditTrail audit,
     IValidator<AddPlayerToTeamRequest> addValidator,
     IValidator<UpdatePlayerRequest> updateValidator) : IRosterService
 {
     public async Task<IReadOnlyList<RosterEntryDto>> GetRosterAsync(CurrentUser user, Guid teamId, CancellationToken ct)
     {
         await GetManagedTeamAsync(user, teamId, ct);
-        return [.. (await players.GetRosterAsync(teamId, ct)).Select(m => ToDto(m, m.Player!))];
+        var roster = await players.GetRosterAsync(teamId, ct);
+        // Reading the roster exposes phones, birth dates and guardian details, so the access itself is logged.
+        await audit.RecordNowAsync(AuditActions.RosterViewed, nameof(Team), teamId.ToString(), ct, new { players = roster.Count });
+        return [.. roster.Select(m => ToDto(m, m.Player!))];
     }
 
     public async Task<RosterEntryDto> AddPlayerAsync(CurrentUser user, Guid teamId, AddPlayerToTeamRequest request, CancellationToken ct)
@@ -84,6 +88,7 @@ internal sealed class RosterService(
             JoinedAt = now,
         };
         players.AddMembership(membership);
+        audit.Record(AuditActions.PlayerAdded, nameof(Player), player.Id.ToString(), new { teamId, existing = request.PlayerId is not null });
         await unitOfWork.SaveChangesAsync(ct);
         return ToDto(membership, player);
     }
@@ -115,9 +120,11 @@ internal sealed class RosterService(
         // guardian details are deleted for good, with the delivery history that copied the phone (data minimization).
         // A player with an account keeps the card; it is theirs, and goes when they delete the account.
         var player = await players.GetByIdAsync(playerId, ct);
+        audit.Record(AuditActions.PlayerRemoved, nameof(Player), playerId.ToString(), new { teamId });
         if (player is { UserId: null } && player.Memberships.All(m => m.TeamId == teamId))
         {
             await players.RemoveWithHistoryAsync(player, ct);
+            audit.Record(AuditActions.PlayerDeleted, nameof(Player), playerId.ToString(), new { reason = "removed-from-last-team" });
         }
         await unitOfWork.SaveChangesAsync(ct);
     }
@@ -136,6 +143,7 @@ internal sealed class RosterService(
         player.FullName = request.FullName.Trim();
         player.PhoneE164 = PhoneNumbers.NormalizeIsraeli(request.Phone)!;
         ApplyContactDetails(player, request.Email, request.BirthDate, request.GuardianName, request.GuardianPhone, request.ConsentMessaging, request.ConsentGivenBy, user.UserId, now);
+        audit.Record(AuditActions.PlayerUpdated, nameof(Player), playerId.ToString(), new { teamId, consent = request.ConsentMessaging });
         await unitOfWork.SaveChangesAsync(ct);
         return await ReloadEntryAsync(teamId, playerId, ct);
     }

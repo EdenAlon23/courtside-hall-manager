@@ -28,6 +28,7 @@ internal sealed class MessagingService(
     IPlayerRepository players,
     IUnitOfWork unitOfWork,
     IClock clock,
+    IAuditTrail audit,
     IValidator<SendMessageRequest> validator) : IMessagingService
 {
     private const int HistorySize = 50;
@@ -99,6 +100,8 @@ internal sealed class MessagingService(
         }
 
         messages.Add(message);
+        audit.Record(AuditActions.MessageSent, nameof(Message), message.Id.ToString(),
+            new { teamId = message.TeamId, recipients = message.Recipients.Count, skipped = message.Recipients.Count(r => r.Status == DeliveryStatus.Skipped) });
         await unitOfWork.SaveChangesAsync(ct);
         return ToDto(message, team?.Name, string.Empty);
     }

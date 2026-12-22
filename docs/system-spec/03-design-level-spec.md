@@ -250,7 +250,7 @@ CREATE INDEX "IX_Bookings_Team_Start"  ON "Bookings" ("TeamId","StartUtc");
 | Audit Log | אבטחה | Append-only | 12 חודשים |
 | סודות (מפתחות API, JWT key, Connection string) | קריטי | **רק** במשתני סביבה של Render/Vercel ו-GitHub Secrets; `appsettings.json` בריפו בלי סודות | — |
 
-גיבויים: ל-Neon Free יש היסטוריית שחזור קצרה בלבד, לכן GitHub Action שבועי מריץ `pg_dump` מוצפן ל-Artifact פרטי (בפרויקט האקדמי מספיק; בייצור עוברים לתכנית עם PITR).
+גיבויים: GitHub Action שבועי (`.github/workflows/db-backup.yml`) מריץ `pg_dump`, מצפין ב-AES-256 ומעלה ל-Artifact שנשמר 56 יום. ה-repo ציבורי, ולכן ההצפנה היא שמגינה על הקובץ. בנוסף, תכנית Launch של Neon נותנת שחזור לנקודת זמן (PITR). שחזור: `docs/privacy/backup-and-restore.md`.
 
 ---
 

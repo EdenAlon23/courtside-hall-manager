@@ -32,6 +32,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/courts', label: t('מגרשים'), icon: '🏀', desktopOnlyWhenLoggedIn: true },
   { to: '/admin/payments', label: t('תשלומים'), icon: '💰', roles: ['Admin'] },
   { to: '/admin/settings', label: t('הגדרות'), icon: '⚙️', roles: ['Admin'] },
+  { to: '/admin/audit', label: t('יומן ביקורת'), icon: '🛡️', roles: ['Admin'], desktopOnlyWhenLoggedIn: true },
 ]
 
 /** Mobile-first layout: bottom navigation on phones, inline nav in the header from lg (1024px) up: the admin has 8 links, which overflow a tablet. */

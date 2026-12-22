@@ -46,4 +46,9 @@ public sealed record ExportMessageDto(DateTimeOffset At, string? Team, string? S
 public sealed record ExportRsvpDto(string Event, DateTimeOffset StartUtc, RsvpStatus Status);
 
 /// <summary>Row counts removed by one retention run.</summary>
-public sealed record RetentionResult(int RefreshTokens, int Messages, int AiUsageLogs, int OrphanPlayers);
+public sealed record RetentionResult(int RefreshTokens, int Messages, int AiUsageLogs, int OrphanPlayers, int AuditLogs = 0);
+
+/// <summary>One audit row for the admin view, with the actor's current display name (null for anonymous/system).</summary>
+public sealed record AuditEntryDto(long Id, DateTimeOffset OccurredAt, Guid? UserId, string? UserName, string Action, string EntityType, string? EntityId, string? IpAddress, string? Details);
+
+public sealed record AuditQuery(string? Action, Guid? UserId, DateTimeOffset? FromUtc, DateTimeOffset? ToUtc, int Page, int PageSize);

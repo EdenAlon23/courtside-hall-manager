@@ -14,7 +14,7 @@ public interface IUserService
     Task<UserDto> ChangeStatusAsync(Guid actorId, Guid userId, bool isActive, CancellationToken ct);
 }
 
-internal sealed class UserService(IUserRepository users, IRefreshTokenRepository refreshTokens, IUnitOfWork unitOfWork, IClock clock) : IUserService
+internal sealed class UserService(IUserRepository users, IRefreshTokenRepository refreshTokens, IUnitOfWork unitOfWork, IAuditTrail audit, IClock clock) : IUserService
 {
     public const int MaxPageSize = 100;
 
@@ -45,6 +45,7 @@ internal sealed class UserService(IUserRepository users, IRefreshTokenRepository
         user.UpdatedAt = clock.UtcNow;
         // Existing access tokens carry the old role for up to 15 minutes; force re-login so the change applies now.
         await refreshTokens.RevokeAllForUserAsync(user.Id, clock.UtcNow, ct);
+        audit.Record(AuditActions.RoleChanged, nameof(User), user.Id.ToString(), new { role = role.ToString() }, actorId);
         await unitOfWork.SaveChangesAsync(ct);
         return user.ToDto();
     }
@@ -64,6 +65,7 @@ internal sealed class UserService(IUserRepository users, IRefreshTokenRepository
         {
             await refreshTokens.RevokeAllForUserAsync(user.Id, clock.UtcNow, ct);
         }
+        audit.Record(AuditActions.StatusChanged, nameof(User), user.Id.ToString(), new { isActive }, actorId);
         await unitOfWork.SaveChangesAsync(ct);
         return user.ToDto();
     }
