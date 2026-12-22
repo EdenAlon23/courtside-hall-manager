@@ -56,21 +56,21 @@ export function AppShell({ children }: { children: ReactNode }) {
               Court<span className="text-brand-500">side</span>
             </span>
           </Link>
-          <nav aria-label={t('ניווט ראשי')} className="ms-6 hidden gap-1 lg:flex">
+          <nav aria-label={t('ניווט ראשי')} className="ms-3 hidden lg:flex">
             {items.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.to === '/'}
                 className={({ isActive }) =>
-                  `rounded-lg px-3 py-1.5 text-sm transition ${isActive ? 'bg-brand-600/20 text-brand-300 shadow-[inset_0_-2px_0_var(--color-brand-500)]' : 'text-slate-600 hover:bg-snow/10 hover:text-snow'}`
+                  `whitespace-nowrap rounded-lg px-2 py-1.5 text-sm transition ${isActive ? 'bg-brand-600/20 text-brand-300 shadow-[inset_0_-2px_0_var(--color-brand-500)]' : 'text-slate-600 hover:bg-snow/10 hover:text-snow'}`
                 }
               >
                 {item.label}
               </NavLink>
             ))}
           </nav>
-          <div className="ms-auto flex items-center gap-3 text-sm">
+          <div className="ms-auto flex items-center gap-1 text-sm sm:gap-2">
             <LanguageToggle />
             {user ? (
               <>
@@ -79,12 +79,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                   aria-label={t('הפרופיל שלי: {name}', { name: user.fullName })}
                   className="rounded-lg px-2 py-1.5 hover:bg-snow/10 hover:text-snow"
                 >
-                  <span className="hidden lg:inline">
-                    {user.fullName} · <span className="text-brand-300">{ROLE_LABELS[user.role]}</span>
+                  {/* Two short lines: the admin has nine links, and a long name must not push them onto a second row. */}
+                  <span className="hidden max-w-28 text-xs leading-tight lg:block">
+                    <span className="block truncate">{user.fullName}</span>
+                    <span className="block truncate text-brand-300">{ROLE_LABELS[user.role]}</span>
                   </span>
                   <span className="lg:hidden">{t('פרופיל')}</span>
                 </Link>
-                <button type="button" onClick={() => void logout()} className="whitespace-nowrap rounded-lg px-3 py-1.5 hover:bg-snow/10">
+                <button type="button" onClick={() => void logout()} className="whitespace-nowrap rounded-lg px-2 py-1.5 hover:bg-snow/10">
                   {t('יציאה')}
                 </button>
               </>
