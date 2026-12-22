@@ -114,6 +114,57 @@ cd backend && dotnet run --project src/Courtside.Api     # http://localhost:5230
 cd frontend && npm install && npm run dev                 # http://localhost:5173
 ```
 
+## Claude Code subagents
+
+A **subagent** is a separate Claude instance that the main Claude Code session starts for one focused task. It has its own context window, instructions and allowed tools, and returns only a summary. This keeps long searches and reviews out of the main conversation, and gives a reviewer that did not write the code.
+
+**Available is not the same as used.** The tables list the 42 subagent types available in the project's Claude Code environment on 2026-12-22. They come with Claude Code or with installed plugins; none were written for Courtside, and they are not part of the application.
+
+- **How Courtside was built:** with Claude Code, in separate working sessions per topic (development, deployment, QA audit, privacy), which did the work directly. The session statistics checked for this section show one subagent run: `web-fetch`, during the [QA audit](docs/qa/2026-12-19-edge-case-audit.md).
+- **AI inside the product:** the booking assistant and message drafts call the Claude API from the backend. They are not subagents; see [AI providers and evaluation](#ai-providers-and-evaluation).
+
+### General and development
+
+| Source | Subagent | Purpose |
+|---|---|---|
+| Built-in | `general-purpose` | Research and multi-step tasks |
+| Built-in | `claude` | Default for tasks that fit no other agent |
+| Built-in | `Explore` | Broad, read-only code search |
+| Built-in | `Plan` | Architecture and implementation planning |
+| Built-in | `web-fetch` | Reads public web pages and reports the answer |
+| Built-in | `claude-code-guide` | Answers questions about Claude Code and the Claude API |
+| Built-in | `statusline-setup` | Configures the Claude Code status line |
+| `agent-protocols` | `code-reviewer` | Code review before merge |
+| `agent-protocols` | `security-auditor` | Vulnerability detection and threat modeling |
+| `agent-protocols` | `test-engineer` | Test strategy, test writing and coverage |
+| `agent-protocols` | `performance-engineer` | Profiling and performance regressions |
+| `agent-protocols` | `accessibility-specialist` | WCAG, keyboard and screen-reader review |
+| `agent-protocols` | `release-engineer` | CI/CD, staged rollout and rollback |
+| `agent-protocols` | `documentation-specialist` | ADRs, API docs and runbooks |
+| `agent-protocols` | `spec-analyst` | PRD quality and acceptance criteria |
+| `vercel` | `deployment-expert` | Deployments, domains and environment variables |
+| `vercel` | `performance-optimizer` | Core Web Vitals, caching and bundle size |
+| `vercel` | `ai-architect` | Design of AI features on Vercel |
+
+The most relevant to a system like Courtside are `code-reviewer`, `security-auditor`, `test-engineer` and `accessibility-specialist`.
+
+### Security scanning (`claude-security`)
+
+Most of these are internal steps that the plugin starts by itself during a scan.
+
+| Stage | Subagents |
+|---|---|
+| Orchestration and code mapping | `claude-security`, `explore` |
+| Scan preparation | `scan-inventory`, `scan-context`, `scan-loader`, `scan-path-checker` |
+| Vulnerability research | `scan-researcher`, `scan-component-researcher`, `scan-sheet-researcher` |
+| Verification and redaction of secrets | `scan-verifier`, `scan-redactor` |
+| Attack surface analysis | `attack-surface-stage`, `attack-surface-verifier`, `attack-surface-redactor` |
+| Fixes and explanations | `patch-generator`, `patch-verifier`, `finding-explainer` |
+
+### Not related to Courtside (`claude-for-financial-advisors`)
+
+Installed in the same environment, but meant for financial advisors: `compliance-lookup`, `compliance-scan`, `holdings-sanity`, `statement-extract`, `source-extract`, `research-read`, `titling-compare`.
+
 ## Repository layout
 
 ```
