@@ -11,7 +11,9 @@ import { Modal } from '../components/Modal'
 import { PlayerCard } from '../components/PlayerCard'
 import { PlayerFormDialog } from '../components/PlayerFormDialog'
 import { RecipientsDialog } from '../components/RecipientsDialog'
+import { RosterImportDialog } from '../components/RosterImportDialog'
 import { RsvpListDialog } from '../components/RsvpListDialog'
+import { SuccessNotice } from '../components/SuccessNotice'
 import { TeamFormDialog } from '../components/TeamFormDialog'
 import { useAuth } from '../hooks/useAuth'
 import { useDeleteGame, useRecordGame, useTeamGames } from '../hooks/useStats'
@@ -57,6 +59,7 @@ type Dialog =
   | { kind: 'recipients'; message: Message }
   | { kind: 'game' }
   | { kind: 'deleteGame'; game: TeamGame }
+  | { kind: 'importRoster' }
 
 /** Team workspace for its coach (or an admin): roster with phones, events with RSVP, and messages with delivery status. */
 export function TeamPage() {
@@ -74,6 +77,7 @@ export function TeamPage() {
   const [tab, setTab] = useState<Tab>('roster')
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [now] = useState(() => Date.now())
+  const [importNotice, setImportNotice] = useState<string | null>(null)
 
   const saveTeam = useSaveTeam()
   const addPlayer = useAddPlayer()
@@ -165,8 +169,12 @@ export function TeamPage() {
 
       {tab === 'roster' ? (
         <section className="space-y-3" role="tabpanel" id="panel-roster" aria-labelledby="tab-roster">
+          {importNotice ? <SuccessNotice key={importNotice} message={importNotice} onClose={() => setImportNotice(null)} /> : null}
           {canManage ? (
-            <div className="flex justify-end">
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="secondary" onClick={() => open({ kind: 'importRoster' })}>
+                {t('ייבוא מקובץ')}
+              </Button>
               <Button onClick={() => open({ kind: 'player', player: null })}>{t('+ הוספת שחקן')}</Button>
             </div>
           ) : null}
@@ -314,6 +322,17 @@ export function TeamPage() {
             dialog.player &&
             updatePlayer.mutate({ teamId: current.id, playerId: dialog.player.playerId, details, membership }, { onSuccess: close })
           }
+          onClose={close}
+        />
+      ) : null}
+
+      {dialog?.kind === 'importRoster' ? (
+        <RosterImportDialog
+          teamId={current.id}
+          onImported={(count) => {
+            setImportNotice(t('{count} שחקנים נוספו לקבוצה', { count }))
+            close()
+          }}
           onClose={close}
         />
       ) : null}

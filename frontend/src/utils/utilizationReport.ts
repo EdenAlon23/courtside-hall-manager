@@ -37,24 +37,74 @@ export function buildHeatmap(cells: UtilizationCell[]): HeatmapGrid {
   return { days, hours, cellAt: (day, hour) => lookup.get(`${day}-${hour}`) }
 }
 
+/** One extreme (busiest or quietest) of the week in range: its cell, and how many cells share that same utilization. */
+export interface ExtremeHour {
+  cell: UtilizationCell
+  /** 1 when this cell alone has the extreme value; more when several hours tie for it. */
+  tieCount: number
+}
+
 export interface BusiestQuietest {
-  busiest: UtilizationCell | null
-  quietest: UtilizationCell | null
+  busiest: ExtremeHour | null
+  quietest: ExtremeHour | null
 }
 
 /**
- * The busiest and quietest open hour of the week in range, for the one-sentence summary.
- * A tie keeps the earlier cell, since the API already orders `cells` Sunday to Saturday, then by hour.
+ * The busiest and quietest open hour of the week in range, for the one-sentence summary, plus how many hours tie
+ * for each extreme. A range with dozens of empty hours ties dozens of cells at 0% for quietest; naming only the
+ * first of them (see `describeBusiestAndQuietest`) would misleadingly suggest it is the one dead hour.
+ * On a tie the representative cell is the earliest one, since the API already orders `cells` Sunday to Saturday,
+ * then by hour.
  */
 export function findBusiestAndQuietest(cells: UtilizationCell[]): BusiestQuietest {
   if (cells.length === 0) return { busiest: null, quietest: null }
-  let busiest = cells[0] as UtilizationCell
-  let quietest = cells[0] as UtilizationCell
-  for (const cell of cells) {
-    if (cell.utilization > busiest.utilization) busiest = cell
-    if (cell.utilization < quietest.utilization) quietest = cell
+  const utilizations = cells.map((cell) => cell.utilization)
+  const maxUtilization = Math.max(...utilizations)
+  const minUtilization = Math.min(...utilizations)
+  const busiestCells = cells.filter((cell) => cell.utilization === maxUtilization)
+  const quietestCells = cells.filter((cell) => cell.utilization === minUtilization)
+  return {
+    busiest: { cell: busiestCells[0] as UtilizationCell, tieCount: busiestCells.length },
+    quietest: { cell: quietestCells[0] as UtilizationCell, tieCount: quietestCells.length },
   }
-  return { busiest, quietest }
+}
+
+/**
+ * The one-sentence summary that names the busiest and quietest hour of the range (API contract's "Screen" section).
+ * When several hours tie for an extreme, naming one of them arbitrarily is misleading (e.g. "Sunday 07:00-08:00
+ * (0.0%)" when 40 other hours are also empty), so that side of the sentence instead says how many hours tie.
+ * When every open hour in range has the exact same utilization, busiest and quietest collapse into one clause.
+ */
+export function describeBusiestAndQuietest(extreme: BusiestQuietest, dayLabels: Record<DayOfWeek, string>): string | null {
+  const { busiest, quietest } = extreme
+  if (!busiest || !quietest) return null
+
+  if (busiest.cell.utilization === quietest.cell.utilization) {
+    return t('כל השעות הפתוחות בטווח מנוצלות באותה מידה ({pct}).', { pct: formatUtilization(busiest.cell.utilization) })
+  }
+
+  const busyPart =
+    busiest.tieCount > 1
+      ? t('{count} שעות השבוע עמוסות ביותר במידה שווה ({pct})', { count: busiest.tieCount, pct: formatUtilization(busiest.cell.utilization) })
+      : t('השעה העמוסה ביותר היא {day} {hour} ({pct})', {
+          day: dayLabels[busiest.cell.dayOfWeek],
+          hour: hourRangeLabel(busiest.cell.hour),
+          pct: formatUtilization(busiest.cell.utilization),
+        })
+
+  const quietPart =
+    quietest.tieCount > 1
+      ? t('ו-{count} שעות השבוע שקטות ביותר במידה שווה ({pct})', {
+          count: quietest.tieCount,
+          pct: formatUtilization(quietest.cell.utilization),
+        })
+      : t('והשקטה ביותר היא {day} {hour} ({pct})', {
+          day: dayLabels[quietest.cell.dayOfWeek],
+          hour: hourRangeLabel(quietest.cell.hour),
+          pct: formatUtilization(quietest.cell.utilization),
+        })
+
+  return `${busyPart}, ${quietPart}.`
 }
 
 /** 0.2087 -> "20.9%". */

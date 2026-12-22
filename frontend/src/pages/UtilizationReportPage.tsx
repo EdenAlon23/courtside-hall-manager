@@ -8,10 +8,10 @@ import { useUtilizationReport } from '../hooks/useReports'
 import { DAY_LABELS, todayInHall } from '../utils/hallTime'
 import {
   buildHeatmap,
+  describeBusiestAndQuietest,
   findBusiestAndQuietest,
   formatHours,
   formatUtilization,
-  hourRangeLabel,
   utilizationRanges,
   type UtilizationRangeKey,
 } from '../utils/utilizationReport'
@@ -33,7 +33,8 @@ export function UtilizationReportPage() {
   const report = useUtilizationReport(range.from, range.to, courtId || null)
 
   const heatmap = report.data ? buildHeatmap(report.data.cells) : null
-  const { busiest, quietest } = report.data ? findBusiestAndQuietest(report.data.cells) : { busiest: null, quietest: null }
+  const extreme = report.data ? findBusiestAndQuietest(report.data.cells) : { busiest: null, quietest: null }
+  const summarySentence = describeBusiestAndQuietest(extreme, DAY_LABELS)
   const hasBookings = (report.data?.total.bookedHours ?? 0) > 0
 
   return (
@@ -89,18 +90,7 @@ export function UtilizationReportPage() {
                 })}
               </p>
             </div>
-            {busiest && quietest && hasBookings ? (
-              <p className="text-sm text-slate-700">
-                {t('השעה העמוסה ביותר היא {busyDay} {busyHour} ({busyPct}), והשקטה ביותר היא {quietDay} {quietHour} ({quietPct}).', {
-                  busyDay: DAY_LABELS[busiest.dayOfWeek],
-                  busyHour: hourRangeLabel(busiest.hour),
-                  busyPct: formatUtilization(busiest.utilization),
-                  quietDay: DAY_LABELS[quietest.dayOfWeek],
-                  quietHour: hourRangeLabel(quietest.hour),
-                  quietPct: formatUtilization(quietest.utilization),
-                })}
-              </p>
-            ) : null}
+            {summarySentence && hasBookings ? <p className="text-sm text-slate-700">{summarySentence}</p> : null}
           </section>
 
           <section aria-labelledby="utilization-by-court" className="space-y-2">

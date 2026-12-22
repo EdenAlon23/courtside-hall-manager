@@ -136,6 +136,29 @@ export const useRemovePlayer = () =>
     teamService.removePlayer(teamId, playerId),
   )
 
+/**
+ * Runs one dry-run or save call. The roster and player counts are only invalidated when the server actually saved
+ * (rule: all-or-nothing), so a dry run or a rejected save never triggers a pointless refetch.
+ */
+export function useImportRoster() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      teamId,
+      file,
+      privacyNoticeGiven,
+      dryRun,
+    }: {
+      teamId: string
+      file: File
+      privacyNoticeGiven: boolean
+      dryRun: boolean
+    }) => teamService.importRoster(teamId, file, privacyNoticeGiven, dryRun),
+    onSuccess: (result) =>
+      result.saved ? Promise.all([TEAMS, EVENTS].map((queryKey) => queryClient.invalidateQueries({ queryKey }))) : undefined,
+  })
+}
+
 export const useSaveEvent = () =>
   useInvalidating([EVENTS], ({ teamId, eventId, request }: { teamId: string; eventId: string | null; request: UpsertTeamEventRequest }) =>
     eventId ? eventService.update(eventId, request) : eventService.create(teamId, request),
