@@ -20,6 +20,9 @@ import { eventService, messageService, teamService } from '../services/teamServi
 const TEAMS = ['teams'] as const
 const EVENTS = ['events'] as const
 const MESSAGES = ['messages'] as const
+/** The RSVP report (`useRsvpReport`'s query key starts with this prefix), refreshed by anything that can change an
+ * answer: saving or cancelling an event changes its `eventCount`, and an RSVP changes `going`/`notGoing`/`maybe`/`noAnswer`. */
+const RSVP_REPORT = [...TEAMS, 'rsvp-report'] as const
 
 export const useTeamList = () => useQuery({ queryKey: [...TEAMS, 'details'], queryFn: teamService.list })
 
@@ -164,14 +167,18 @@ export function useImportRoster() {
 }
 
 export const useSaveEvent = () =>
-  useInvalidating([EVENTS], ({ teamId, eventId, request }: { teamId: string; eventId: string | null; request: UpsertTeamEventRequest }) =>
-    eventId ? eventService.update(eventId, request) : eventService.create(teamId, request),
+  useInvalidating(
+    [EVENTS, RSVP_REPORT],
+    ({ teamId, eventId, request }: { teamId: string; eventId: string | null; request: UpsertTeamEventRequest }) =>
+      eventId ? eventService.update(eventId, request) : eventService.create(teamId, request),
   )
 
-export const useCancelEvent = () => useInvalidating([EVENTS], (eventId: string) => eventService.cancel(eventId))
+export const useCancelEvent = () => useInvalidating([EVENTS, RSVP_REPORT], (eventId: string) => eventService.cancel(eventId))
 
 export const useRsvp = () =>
-  useInvalidating([EVENTS], ({ eventId, status }: { eventId: string; status: RsvpStatus }) => eventService.rsvp(eventId, status))
+  useInvalidating([EVENTS, RSVP_REPORT], ({ eventId, status }: { eventId: string; status: RsvpStatus }) =>
+    eventService.rsvp(eventId, status),
+  )
 
 export const useSendMessage = () => useInvalidating([MESSAGES], (request: SendMessageRequest) => messageService.send(request))
 

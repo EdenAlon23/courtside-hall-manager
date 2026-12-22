@@ -70,7 +70,7 @@ describe('TeamAttendanceReport', () => {
     rsvpReport.mockResolvedValueOnce(baseReport)
     renderReport()
 
-    expect(await screen.findByText('לשחקן אין חשבון באפליקציה, ולכן אינו יכול לענות על הזמנות')).toBeInTheDocument()
+    expect(await screen.findByText('אין חשבון באפליקציה')).toBeInTheDocument()
   })
 
   it('shows a message for a team without players', async () => {

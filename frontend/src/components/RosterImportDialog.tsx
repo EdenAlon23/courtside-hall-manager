@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { Fragment, useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router'
 import { useImportRoster } from '../hooks/useTeams'
 import type { ImportField, ImportResult } from '../models/rosterImport'
@@ -36,9 +36,14 @@ function allRowsValid(result: ImportResult): boolean {
 }
 
 /** A 400 on the file itself (wrong format, too big, missing column…) carries its message under the `file` key. */
-function FileError({ error }: { error: unknown }) {
+function FileError({ error, id }: { error: unknown; id?: string }) {
   const fileMessage = error instanceof ApiError && error.status === 400 ? error.fieldErrors.file?.[0] : undefined
-  if (fileMessage) return <p role="alert" className="text-sm text-red-700">{fileMessage}</p>
+  if (fileMessage)
+    return (
+      <p id={id} role="alert" className="text-sm text-red-700">
+        {fileMessage}
+      </p>
+    )
   return <FormAlert error={error} />
 }
 
@@ -86,6 +91,9 @@ export function RosterImportDialog({ teamId, onImported, onClose }: RosterImport
   }
 
   const canImport = result !== null && allRowsValid(result) && privacyNoticeGiven && !busy
+  const fileHintId = 'roster-import-file-hint'
+  const fileErrorId = 'roster-import-file-error'
+  const hasFileError = Boolean(sizeError) || check.isError
 
   return (
     <Modal title={t('ייבוא שחקנים מקובץ')} onClose={onClose}>
@@ -104,7 +112,13 @@ export function RosterImportDialog({ teamId, onImported, onClose }: RosterImport
 
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" className="text-sm" disabled={busy} onClick={() => inputRef.current?.click()}>
+            <Button
+              variant="secondary"
+              className="text-sm"
+              disabled={busy}
+              aria-describedby={hasFileError ? `${fileHintId} ${fileErrorId}` : fileHintId}
+              onClick={() => inputRef.current?.click()}
+            >
               {t('בחירת קובץ')}
             </Button>
             {file ? <span className="text-sm text-slate-600">{file.name}</span> : null}
@@ -115,19 +129,27 @@ export function RosterImportDialog({ teamId, onImported, onClose }: RosterImport
             accept=".csv,text/csv"
             aria-label={t('בחירת קובץ CSV')}
             className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
             onChange={onPick}
           />
-          <p className="text-xs text-slate-500">{t('קובץ CSV בקידוד UTF-8, עד 64KB ועד 100 שחקנים.')}</p>
+          <p id={fileHintId} className="text-xs text-slate-500">
+            {t('קובץ CSV בקידוד UTF-8, עד 64KB ועד 100 שחקנים.')}
+          </p>
         </div>
 
-        {sizeError ? <p role="alert" className="text-sm text-red-700">{sizeError}</p> : null}
+        {sizeError ? (
+          <p id={fileErrorId} role="alert" className="text-sm text-red-700">
+            {sizeError}
+          </p>
+        ) : null}
         {check.isPending ? <BallLoader label={t('בודק את הקובץ…')} /> : null}
-        {check.isError ? <FileError error={check.error} /> : null}
+        {check.isError ? <FileError error={check.error} id={fileErrorId} /> : null}
         {!file && !sizeError ? <p className="text-sm text-slate-600">{t('בחרו קובץ כדי להתחיל.')}</p> : null}
 
         {result ? (
           <div className="space-y-2">
-            <p className="text-sm font-medium">
+            <p role="status" className="text-sm font-medium">
               {t('{valid} מתוך {total} שורות תקינות', { valid: result.validRows, total: result.totalRows })}
             </p>
             <div className="overflow-x-auto">
@@ -135,46 +157,57 @@ export function RosterImportDialog({ teamId, onImported, onClose }: RosterImport
                 <caption className="sr-only">{t('תוצאות הבדיקה')}</caption>
                 <thead>
                   <tr className="text-start text-xs text-slate-500">
-                    <th scope="col" className="py-1 text-start font-medium">
+                    <th scope="col" className="px-2 py-1 text-start font-medium">
                       {t('שורה')}
                     </th>
-                    <th scope="col" className="py-1 text-start font-medium">
+                    <th scope="col" className="px-2 py-1 text-start font-medium">
                       {t('שם מלא')}
                     </th>
-                    <th scope="col" className="py-1 text-start font-medium">
+                    <th scope="col" className="px-2 py-1 text-start font-medium">
                       {t('טלפון')}
                     </th>
-                    <th scope="col" className="py-1 text-start font-medium">
+                    <th scope="col" className="px-2 py-1 text-start font-medium">
                       {t('מספר חולצה')}
                     </th>
-                    <th scope="col" className="py-1 text-start font-medium">
+                    <th scope="col" className="px-2 py-1 text-start font-medium">
                       {t('סטטוס')}
                     </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {result.rows.map((row) => (
-                    <tr key={row.line}>
-                      <td className="py-2 tabular-nums">{row.line}</td>
-                      <td className="py-2">{row.fullName}</td>
-                      <td className="py-2" dir="ltr">
-                        {row.phone}
-                      </td>
-                      <td className="py-2 tabular-nums">{row.jerseyNumber ?? '–'}</td>
-                      <td className="py-2">
-                        {row.errors.length === 0 ? (
-                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
-                            {t('תקין')}
-                          </span>
-                        ) : (
-                          <ul className="space-y-0.5 text-xs text-red-800">
-                            {row.errors.map((error, i) => (
-                              <li key={i}>{`${FIELD_LABELS[error.field]}: ${error.message}`}</li>
-                            ))}
-                          </ul>
-                        )}
-                      </td>
-                    </tr>
+                    <Fragment key={row.line}>
+                      <tr>
+                        <td className="px-2 py-2 tabular-nums">{row.line}</td>
+                        <td className="px-2 py-2">{row.fullName}</td>
+                        <td className="px-2 py-2">
+                          <span dir="ltr">{row.phone}</span>
+                        </td>
+                        <td className="px-2 py-2 tabular-nums">{row.jerseyNumber ?? '–'}</td>
+                        <td className="px-2 py-2">
+                          {row.errors.length === 0 ? (
+                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
+                              {t('תקין')}
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">
+                              {t('לא תקין')}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                      {row.errors.length > 0 ? (
+                        <tr>
+                          <td colSpan={5} className="px-2 pb-2 text-xs text-red-800">
+                            <ul className="space-y-0.5">
+                              {row.errors.map((error, i) => (
+                                <li key={i}>{`${FIELD_LABELS[error.field]}: ${error.message}`}</li>
+                              ))}
+                            </ul>
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
@@ -183,7 +216,7 @@ export function RosterImportDialog({ teamId, onImported, onClose }: RosterImport
         ) : null}
 
         <p className="text-xs text-slate-500">
-          {t('שחקנים שיובאו מתחילים בלי הסכמה להודעות SMS/WhatsApp; כל מאמן מוסיף את ההסכמה בנפרד לכל שחקן.')}
+          {t('שחקנים שיובאו מתחילים בלי הסכמה להודעות SMS/WhatsApp. את ההסכמה מסמנים אחר כך בכרטיס של כל שחקן.')}
         </p>
 
         <label className="flex items-start gap-2 text-sm">

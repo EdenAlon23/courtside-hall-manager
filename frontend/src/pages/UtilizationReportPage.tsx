@@ -71,6 +71,16 @@ export function UtilizationReportPage() {
       <FormAlert error={report.error} />
       {report.isPending ? <BallLoader label={t('טוען את הדוח…')} /> : null}
 
+      {/* Announces the result of changing the range or court, exactly once per change (the text only changes when the data does). */}
+      <p role="status" className="sr-only">
+        {report.isSuccess
+          ? t('הדוח עודכן: {booked} מתוך {available} שעות פתוחות הוזמנו.', {
+              booked: formatHours(report.data.total.bookedHours),
+              available: formatHours(report.data.total.availableHours),
+            })
+          : ''}
+      </p>
+
       {report.data ? (
         <>
           {!hasBookings ? (

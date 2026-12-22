@@ -118,8 +118,9 @@ export const en: Record<string, string> = {
   "תוצאות הבדיקה": "Check results",
   "שורה": "Line",
   "תקין": "Valid",
-  "שחקנים שיובאו מתחילים בלי הסכמה להודעות SMS/WhatsApp; כל מאמן מוסיף את ההסכמה בנפרד לכל שחקן.":
-    "Imported players start without consent to SMS/WhatsApp messages; each coach adds consent separately for each player.",
+  "לא תקין": "Invalid",
+  "שחקנים שיובאו מתחילים בלי הסכמה להודעות SMS/WhatsApp. את ההסכמה מסמנים אחר כך בכרטיס של כל שחקן.":
+    "Imported players start without consent to SMS/WhatsApp messages. Consent is then marked on each player's card.",
   "ייבוא לקבוצה": "Import to team",
   "{count} שחקנים נוספו לקבוצה": "{count} players were added to the team",
   "נועה כהן": "Noa Cohen",
@@ -731,6 +732,7 @@ export const en: Record<string, string> = {
   "אין אירועים בטווח הזה.": "There are no events in this range.",
   "נוכחות השחקנים בטווח התאריכים שנבחר": "Player attendance in the chosen date range",
   "מס׳": "No.",
-  "אחוז הגעה": "Going rate",
-  "לשחקן אין חשבון באפליקציה, ולכן אינו יכול לענות על הזמנות": "This player has no app account, so they cannot answer invitations",
+  "אחוז אישורי הגעה": "Going rate",
+  "הדוח עודכן: {count} אירועים בטווח שנבחר.": "Report updated: {count} events in the chosen range.",
+  "הדוח עודכן: {booked} מתוך {available} שעות פתוחות הוזמנו.": "Report updated: {booked} of {available} open hours were booked.",
 }

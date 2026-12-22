@@ -41,6 +41,11 @@ export function TeamAttendanceReport({ teamId }: { teamId: string }) {
       <FormAlert error={report.error} />
       {report.isPending ? <BallLoader label={t('טוען את הדוח…')} /> : null}
 
+      {/* Announces the result of changing the date range, exactly once per change (the text only changes when the data does). */}
+      <p role="status" className="sr-only">
+        {report.isSuccess ? t('הדוח עודכן: {count} אירועים בטווח שנבחר.', { count: report.data.eventCount }) : ''}
+      </p>
+
       {report.data ? (
         report.data.players.length === 0 ? (
           <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">{t('אין עדיין שחקנים בקבוצה.')}</p>
@@ -71,7 +76,7 @@ export function TeamAttendanceReport({ teamId }: { teamId: string }) {
                     {t('לא ענה')}
                   </th>
                   <th scope="col" className="p-3 text-start font-medium">
-                    {t('אחוז הגעה')}
+                    {t('אחוז אישורי הגעה')}
                   </th>
                 </tr>
               </thead>
@@ -79,7 +84,9 @@ export function TeamAttendanceReport({ teamId }: { teamId: string }) {
                 {report.data.players.map((player) => (
                   <tr key={player.playerId} className="border-t border-slate-100 align-top">
                     <td className="p-3 tabular-nums text-slate-500">{player.jerseyNumber ?? '–'}</td>
-                    <td className="p-3 font-medium">{player.fullName}</td>
+                    <th scope="row" className="p-3 text-start font-medium">
+                      {player.fullName}
+                    </th>
                     {player.hasAppAccount ? (
                       <>
                         <td className="p-3 tabular-nums">{player.going}</td>
@@ -100,7 +107,7 @@ export function TeamAttendanceReport({ teamId }: { teamId: string }) {
                       </>
                     ) : (
                       <td colSpan={5} className="p-3 text-slate-500">
-                        {t('לשחקן אין חשבון באפליקציה, ולכן אינו יכול לענות על הזמנות')}
+                        {t('אין חשבון באפליקציה')}
                       </td>
                     )}
                   </tr>
