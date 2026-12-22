@@ -66,8 +66,8 @@ Built by **Eden Alon** · [eden-alon.com](https://eden-alon.com/) ([עברית](
 
 | Check | Result |
 |---|---|
-| Tests | Backend: 166 unit + 214 integration (real PostgreSQL); frontend: 204 (Vitest + Testing Library). All in CI on every PR. |
-| Lighthouse (mobile, production build) | Performance 91–93 · Accessibility 100 · Best Practices 100 · SEO 100 (home, calendar, login) |
+| Tests | Backend: 173 unit + 214 integration (real PostgreSQL); frontend: 204 (Vitest + Testing Library). All in CI on every PR. |
+| Lighthouse (mobile, production build) | Performance 95–99 · Accessibility 100 · Best Practices 100 · SEO 100 (home, calendar day and week, hall map, login; 2026-12-22) |
 | CodeQL (C#, TypeScript, Actions) | Every push/PR + weekly |
 | Trivy | API container image on every backend change + weekly; fails on Critical, all findings go to the Security tab |
 | OWASP ZAP baseline | Passive DAST of the live demo, weekly + on demand; findings are filed as a GitHub issue |
