@@ -47,6 +47,7 @@ jobs:
           # The runner's own client may be older than the Neon server; the 18 client dumps any older server.
           PG_DUMP: docker run --rm --network host postgres:18-alpine pg_dump
           PG_RESTORE: docker run --rm -i postgres:18-alpine pg_restore
+        shell: bash # turns on pipefail, so a failed script is not hidden by tee
         run: tools/backup/db-backup.sh | tee -a "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
