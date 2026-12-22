@@ -14,7 +14,7 @@
 
 | Secret | ערך |
 |---|---|
-| `BACKUP_DATABASE_URL` | ב-Neon: Connect → לבטל את Connection pooling → להעתיק את ה-URI (`postgresql://...neon.tech/neondb?sslmode=require`). חיבור ישיר מתאים ל-pg_dump יותר מה-pooler |
+| `BACKUP_DATABASE_URL` | ה-connection string של Neon: URI (`postgresql://...`) או הצורה של .NET (`Host=...;Database=...`) שה-API משתמש בה. כתובת `-pooler` מוחלפת אוטומטית בחיבור הישיר, ש-pg_dump צריך |
 | `BACKUP_PASSPHRASE` | סיסמה אקראית של 32+ תווים (למשל `openssl rand -base64 32`). **לשמור גם במנהל סיסמאות**: בלי הסיסמה אי אפשר לשחזר, ו-GitHub לא מציג secret אחרי שנשמר |
 
 עד שה-secrets מוגדרים, הריצה השבועית נכשלת עם הודעה ברורה. זה בכוונה: גיבוי שלא קורה בשקט גרוע מריצה אדומה.
