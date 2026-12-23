@@ -1,0 +1,69 @@
+# Manual smoke test of the live site, through the same /api route the web app uses:
+# readiness (incl. DB), the web app shell, sign-in as the public demo coach, a booking, and its cancellation.
+# The booking is made ~45 days ahead, tagged "live smoke test" and cancelled in the same run (a cancelled
+# booking frees the slot; the row stays, as for any cancellation). Uses only the public demo login.
+name: Live smoke test
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE: https://courtside-hall-manager.vercel.app
+    steps:
+      - name: Readiness (wakes Render, checks the database)
+        run: curl --fail --silent --show-error --retry 6 --retry-delay 20 --retry-all-errors --max-time 90 "$SITE/api/v1/health/ready"
+      - name: Web app shell loads
+        run: |
+          html="$(curl --fail --silent --show-error "$SITE/login")"
+          echo "$html" | grep -q '<div id="root"' || { echo "::error::/login did not return the app shell"; exit 1; }
+      - name: Sign in, book, cancel
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="$SITE/api/v1"
+          jar="$(mktemp)"
+          call() { # method path [json] -> body on stdout, status in $code
+            local out auth=(); out="$(mktemp)"
+            [ -z "${token:-}" ] || auth=(-H "Authorization: Bearer $token")
+            code="$(curl --silent --show-error -o "$out" -w '%{http_code}' -X "$1" "$api$2" \
+              -H 'Content-Type: application/json' -H "Origin: $SITE" "${auth[@]}" \
+              -b "$jar" -c "$jar" ${3:+--data "$3"})"
+            cat "$out"
+          }
+          token=""
+          login="$(call POST /auth/login '{"email":"coach@courtside.demo","password":"Demo!Coach2026"}')"
+          [ "$code" = 200 ] || { echo "::error::login returned $code: $login"; exit 1; }
+          token="$(jq -r .accessToken <<<"$login")"
+          grep -q cs_refresh "$jar" || echo "::warning::no refresh cookie was set"
+          me="$(call GET /auth/me)"; [ "$code" = 200 ] || { echo "::error::/auth/me returned $code"; exit 1; }
+          echo "Signed in as $(jq -r '.role' <<<"$me")"
+
+          courts="$(call GET /courts)"; [ "$code" = 200 ] || { echo "::error::/courts returned $code"; exit 1; }
+          court="$(jq -r '[.[] | select(.isActive)][0].id' <<<"$courts")"
+          day="$(TZ=Asia/Jerusalem date -d '+45 days' +%F)"
+          id=""
+          for hour in 21 20 19 18 17 16 15 14 13 12 11 10 9 8; do
+            body="$(jq -nc --arg c "$court" --arg s "${day}T$(printf %02d "$hour"):00:00" \
+              '{courtId:$c, startLocal:$s, durationMinutes:60, notes:"live smoke test (cancelled automatically)"}')"
+            created="$(call POST /bookings "$body")"
+            if [ "$code" = 201 ] || [ "$code" = 200 ]; then id="$(jq -r .id <<<"$created")"; break; fi
+            echo "  $day $hour:00 -> $code"
+          done
+          [ -n "$id" ] || { echo "::error::could not create a booking on $day"; exit 1; }
+          echo "Booked $day: status $(jq -r .status <<<"$created")"
+
+          got="$(call GET "/bookings/$id")"; [ "$code" = 200 ] || { echo "::error::reading the booking returned $code"; exit 1; }
+          cancelled="$(call POST "/bookings/$id/cancel" '{"reason":"live smoke test"}')"
+          [ "$code" = 200 ] || { echo "::error::cancel returned $code: $cancelled (booking $id left active)"; exit 1; }
+          echo "Cancelled: status $(jq -r .status <<<"$cancelled")"
+          {
+            echo '### Live smoke test'
+            echo "- Sign-in (demo coach): OK"
+            echo "- Booking on $day: created, read back, cancelled ($(jq -r .status <<<"$cancelled"))"
+          } >> "$GITHUB_STEP_SUMMARY"
