@@ -28,38 +28,38 @@ jobs:
           set -euo pipefail
           api="$SITE/api/v1"
           jar="$(mktemp)"
-          call() { # method path [json] -> body on stdout, status in $code
+          call() { # method path [json] -> sets $code and $body (no subshell, so both survive)
             local out auth=(); out="$(mktemp)"
             [ -z "${token:-}" ] || auth=(-H "Authorization: Bearer $token")
             code="$(curl --silent --show-error -o "$out" -w '%{http_code}' -X "$1" "$api$2" \
               -H 'Content-Type: application/json' -H "Origin: $SITE" "${auth[@]}" \
               -b "$jar" -c "$jar" ${3:+--data "$3"})"
-            cat "$out"
+            body="$(cat "$out")"
           }
           token=""
-          login="$(call POST /auth/login '{"email":"coach@courtside.demo","password":"Demo!Coach2026"}')"
+          call POST /auth/login '{"email":"coach@courtside.demo","password":"Demo!Coach2026"}'; login="$body"
           [ "$code" = 200 ] || { echo "::error::login returned $code: $login"; exit 1; }
           token="$(jq -r .accessToken <<<"$login")"
           grep -q cs_refresh "$jar" || echo "::warning::no refresh cookie was set"
-          me="$(call GET /auth/me)"; [ "$code" = 200 ] || { echo "::error::/auth/me returned $code"; exit 1; }
+          call GET /auth/me; me="$body"; [ "$code" = 200 ] || { echo "::error::/auth/me returned $code"; exit 1; }
           echo "Signed in as $(jq -r '.role' <<<"$me")"
 
-          courts="$(call GET /courts)"; [ "$code" = 200 ] || { echo "::error::/courts returned $code"; exit 1; }
+          call GET /courts; courts="$body"; [ "$code" = 200 ] || { echo "::error::/courts returned $code"; exit 1; }
           court="$(jq -r '[.[] | select(.isActive)][0].id' <<<"$courts")"
           day="$(TZ=Asia/Jerusalem date -d '+45 days' +%F)"
           id=""
           for hour in 21 20 19 18 17 16 15 14 13 12 11 10 9 8; do
-            body="$(jq -nc --arg c "$court" --arg s "${day}T$(printf %02d "$hour"):00:00" \
+            req="$(jq -nc --arg c "$court" --arg s "${day}T$(printf %02d "$hour"):00:00" \
               '{courtId:$c, startLocal:$s, durationMinutes:60, notes:"live smoke test (cancelled automatically)"}')"
-            created="$(call POST /bookings "$body")"
+            call POST /bookings "$req"; created="$body"
             if [ "$code" = 201 ] || [ "$code" = 200 ]; then id="$(jq -r .id <<<"$created")"; break; fi
             echo "  $day $hour:00 -> $code"
           done
           [ -n "$id" ] || { echo "::error::could not create a booking on $day"; exit 1; }
           echo "Booked $day: status $(jq -r .status <<<"$created")"
 
-          got="$(call GET "/bookings/$id")"; [ "$code" = 200 ] || { echo "::error::reading the booking returned $code"; exit 1; }
-          cancelled="$(call POST "/bookings/$id/cancel" '{"reason":"live smoke test"}')"
+          call GET "/bookings/$id"; got="$body"; [ "$code" = 200 ] || { echo "::error::reading the booking returned $code"; exit 1; }
+          call POST "/bookings/$id/cancel" '{"reason":"live smoke test"}'; cancelled="$body"
           [ "$code" = 200 ] || { echo "::error::cancel returned $code: $cancelled (booking $id left active)"; exit 1; }
           echo "Cancelled: status $(jq -r .status <<<"$cancelled")"
           {
