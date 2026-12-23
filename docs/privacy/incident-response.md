@@ -22,7 +22,7 @@
 
 ### 2. בלימה (תוך שעה מזיהוי)
 - סוד דלף: מחליפים אותו מיד (Render/Vercel env, GitHub Secrets) ופורסים מחדש. החלפת `Jwt__SigningKey` מנתקת את כל המשתמשים, וזה רצוי.
-- סיסמת DB דלפה: מאפסים את סיסמת ה-role ב-Neon ומעדכנים את `ConnectionStrings__Default` ואת `BACKUP_DATABASE_URL`.
+- סיסמת DB דלפה: מאפסים את סיסמת ה-role ב-Neon ומעדכנים את `ConnectionStrings__Default` ואת `NEW_DATABASE_URL`.
 - חשבון משתמש נפרץ: משביתים אותו ב-`/admin/users` (המערכת מבטלת את הטוקנים שלו).
 - חשבון ספק נפרץ: משנים סיסמה, מבטלים sessions וטוקנים, בודקים 2FA.
 - נדרש עצירה מלאה: משעים את השירות ב-Render.

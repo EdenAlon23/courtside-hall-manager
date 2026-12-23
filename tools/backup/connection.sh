@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Shared by db-backup.sh and db-copy.sh.
+# Used by db-backup.sh.
 
 # Accept the .NET (Npgsql) connection string too, and turn it into libpq "key='value'" form.
 to_libpq() {
