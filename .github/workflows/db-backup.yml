@@ -3,7 +3,7 @@
 # GitHub user can download artifacts of a public repository. Without the passphrase the file is useless.
 #
 # Needs two repository secrets (Settings -> Secrets and variables -> Actions):
-#   BACKUP_DATABASE_URL  Neon connection string: postgresql://... URI or the .NET Host=...;Database=... form
+#   NEW_DATABASE_URL     the production database (Neon Free project courtside-db-free). Neon connection string: postgresql://... URI or the .NET Host=...;Database=... form
 #   BACKUP_PASSPHRASE    a long random passphrase, also kept in a password manager (needed to restore)
 # Restore steps: docs/privacy/backup-and-restore.md
 name: Weekly DB backup
@@ -28,11 +28,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Check the secrets are set
         env:
-          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.NEW_DATABASE_URL }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
           missing=""
-          [ -n "$DATABASE_URL" ] || missing="$missing BACKUP_DATABASE_URL"
+          [ -n "$DATABASE_URL" ] || missing="$missing NEW_DATABASE_URL"
           [ -n "$BACKUP_PASSPHRASE" ] || missing="$missing BACKUP_PASSPHRASE"
           if [ -n "$missing" ]; then
             echo "::error::No backup was taken. Add the repository secrets:$missing"
@@ -41,7 +41,7 @@ jobs:
       - name: Dump, encrypt and verify
         id: backup
         env:
-          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.NEW_DATABASE_URL }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
           OUT_DIR: backup-out
           # The runner's own client may be older than the Neon server; the 18 client dumps any older server.
