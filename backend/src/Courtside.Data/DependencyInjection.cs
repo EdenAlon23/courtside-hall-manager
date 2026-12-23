@@ -13,7 +13,7 @@ public static class DependencyInjection
     public static IServiceCollection AddCourtsideData(this IServiceCollection services, string? connectionString)
     {
         services.AddDbContext<CourtsideDbContext>(options =>
-            options.UseNpgsql(connectionString, npgsql =>
+            options.UseNpgsql(Unquote(connectionString), npgsql =>
             {
                 // Neon/Render can drop idle connections; retry transient failures instead of failing the request.
                 npgsql.EnableRetryOnFailure(maxRetryCount: 3);
@@ -36,5 +36,15 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<DemoDataSeeder>();
         return services;
+    }
+
+    /// <summary>
+    /// Neon's "Copy snippet" wraps the .NET connection string in double quotes. Pasted as is into a hosting
+    /// dashboard, they become part of the value and Npgsql refuses to start.
+    /// </summary>
+    public static string? Unquote(string? connectionString)
+    {
+        var value = connectionString?.Trim();
+        return value is ['"', .. var inner, '"'] ? inner.Trim() : value;
     }
 }
