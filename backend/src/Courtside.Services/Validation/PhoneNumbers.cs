@@ -35,6 +35,7 @@ public static partial class PhoneNumbers
     /// </summary>
     public static string? Mask(string? e164) => e164 is { Length: > 7 } d ? $"{d[..6]}***{d[^4..]}" : e164;
 
-    [GeneratedRegex(@"\D")]
+    // Not \D: that keeps other scripts' digits (Arabic-Indic, full-width), which must never reach an E.164 number.
+    [GeneratedRegex("[^0-9]")]
     private static partial Regex NonDigits();
 }

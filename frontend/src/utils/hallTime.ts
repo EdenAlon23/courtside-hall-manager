@@ -9,6 +9,14 @@ export function todayInHall(now: Date = new Date()): IsoDate {
   return new Intl.DateTimeFormat('en-CA', { timeZone: HALL_TIME_ZONE }).format(now)
 }
 
+/** True for a real calendar date as "YYYY-MM-DD" in the years the server accepts. Dates in the URL can be anything. */
+export function isIsoDate(value: string | null): value is IsoDate {
+  if (!value || !/^(20\d{2}|2100)-\d{2}-\d{2}$/.test(value)) return false
+  const parsed = new Date(`${value}T00:00:00Z`)
+  // 2027-02-31 parses as March 3 in some engines and as an invalid date in others; neither round-trips.
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value)
+}
+
 /** Calendar arithmetic on "YYYY-MM-DD" done in UTC, so the browser's own DST rules never shift the date. */
 export function addDays(date: IsoDate, days: number): IsoDate {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number]

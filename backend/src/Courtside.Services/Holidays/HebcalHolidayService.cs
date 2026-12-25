@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 
 using Courtside.Core.Dtos;
 using Courtside.Core.Exceptions;
+using Courtside.Services.Time;
 
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
@@ -28,6 +29,8 @@ internal sealed partial class HebcalHolidayService(HttpClient http, IMemoryCache
     public async Task<IReadOnlyList<HolidayDto>> GetAsync(DateOnly fromDate, DateOnly toDate, CancellationToken ct)
     {
         var (from, to) = (fromDate, toDate);
+        SupportedDates.EnsureSupported("from", from);
+        SupportedDates.EnsureSupported("to", to);
         if (to < from || to.DayNumber - from.DayNumber > MaxRangeDays)
         {
             throw new RequestValidationException(new Dictionary<string, string[]> { ["to"] = [$"The range must be 0-{MaxRangeDays} days."] });

@@ -9,7 +9,7 @@ import type { Availability, WeekAvailability } from '../models/booking'
 import type { Court, HallSettings } from '../models/court'
 import { bookingService } from '../services/bookingService'
 import { courtService } from '../services/courtService'
-import { addDays } from '../utils/hallTime'
+import { addDays, startOfWeek, todayInHall } from '../utils/hallTime'
 import { CalendarPage } from './CalendarPage'
 
 // `week-availability.md`: the day/week switch and the date are kept in the URL, so a reload and the back button work.
@@ -260,5 +260,12 @@ describe('CalendarPage: the picked court is kept in the URL', () => {
 
     expect(screen.getByTestId('param-date')).toHaveTextContent('2027-02-09')
     expect(screen.getByTestId('param-court')).toHaveTextContent('c2')
+  })
+
+  it.each(['garbage', '9999-12-31', '2027-02-31', '2027-1-3'])('opens today when the date in the URL is not usable (%s)', async (bad) => {
+    renderCalendar(`/calendar?view=week&date=${bad}`)
+    await screen.findByRole('table')
+
+    expect(weekAvailability).toHaveBeenLastCalledWith(startOfWeek(todayInHall()), 'c1')
   })
 })

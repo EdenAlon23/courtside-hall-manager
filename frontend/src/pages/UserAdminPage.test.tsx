@@ -303,7 +303,7 @@ describe('UserAdminPage', () => {
     playerCandidates.mockResolvedValue([
       { playerId: 'p10', fullName: 'עדן לוי', phoneMasked: '+97250***1234', teamNames: [], phoneMatches: true },
     ])
-    connectPlayer.mockRejectedValue(new ApiError(409, 'הכרטיס כבר מחובר לחשבון אחר.'))
+    connectPlayer.mockRejectedValue(new ApiError(409, 'הכרטיס כבר מחובר לחשבון אחר.', undefined, {}, { title: 'הכרטיס כבר מחובר לחשבון אחר.' }))
     renderPage()
 
     await user.click(await screen.findByRole('button', { name: 'חיבור לכרטיס שחקן' }))

@@ -16,10 +16,14 @@ public static class ServerText
     public const string DuplicateMessage = "This message was just sent. Wait a few seconds before sending it again.";
     public const string HalvesInUse = "This court has upcoming half-court bookings. Cancel or move them before turning off half-court booking.";
 
+    public const string DateOutOfRange = "Date is out of range.";
+    public const string PlayerAlreadyOnTeam = "A player with this name and phone is already on the team.";
+
     public const string PrivacyNotAccepted = "Please confirm you have read the privacy notice.";
     public const string PlayerNoticeRequired = "Confirm the player (or a parent) was told what is stored and why.";
     public const string StillCoaching = "You still coach active teams. Ask the hall admin to assign another coach first.";
     public const string LastAdmin = "You are the only admin. Make someone else an admin before deleting your account.";
+    public const string LastActiveAdmin = "This is the only active hall admin. Make someone else an admin first.";
     public const string WrongPassword = "Password is incorrect.";
 
     public const string AccountMustBePlayer = "The account must be a Player to connect a card.";
@@ -79,10 +83,13 @@ public static class ServerText
         [PointsExceedScore] = "סכום הנקודות של השחקנים גבוה מהתוצאה של הקבוצה.",
         [DuplicateMessage] = "ההודעה הזו נשלחה הרגע. יש להמתין כמה שניות לפני שליחה חוזרת.",
         [HalvesInUse] = "למגרש יש הזמנות עתידיות של חצי מגרש. יש לבטל או להזיז אותן לפני ביטול האפשרות.",
+        [DateOutOfRange] = "התאריך מחוץ לטווח האפשרי.",
+        [PlayerAlreadyOnTeam] = "שחקן עם השם והטלפון האלה כבר נמצא בקבוצה.",
         [PrivacyNotAccepted] = "יש לאשר שקראת את הודעת הפרטיות.",
         [PlayerNoticeRequired] = "יש לאשר שהשחקן (או ההורה) יודע אילו פרטים נשמרים ולמה.",
         [StillCoaching] = "את/ה עדיין מאמן/ת קבוצות פעילות. יש לבקש ממנהל האולם להעביר אותן למאמן אחר קודם.",
         [LastAdmin] = "את/ה המנהל/ת היחיד/ה. יש למנות מנהל נוסף לפני מחיקת החשבון.",
+        [LastActiveAdmin] = "זה מנהל האולם הפעיל היחיד. יש למנות מנהל נוסף קודם.",
         [WrongPassword] = "הסיסמה שגויה.",
         [AccountMustBePlayer] = "החשבון חייב להיות מסוג שחקן כדי לחבר כרטיס.",
         [CardAlreadyConnected] = "הכרטיס הזה כבר מחובר לחשבון אחר.",
@@ -98,6 +105,28 @@ public static class ServerText
         [RosterImportJerseyNotANumber] = "מספר החולצה חייב להיות מספר שלם.",
         [RosterImportJerseyDuplicate] = "מספר החולצה הזה כבר תפוס על ידי הקבוצה או שורה קודמת בקובץ.",
         [RosterImportNameDuplicate] = "השם והטלפון האלה כבר קיימים בקבוצה או בשורה קודמת בקובץ.",
+        // Conflicts (409). The exception handler translates them, because the Data layer raises some of them too.
+        ["You cannot deactivate your own account."] = "אי אפשר להשבית את החשבון של עצמך.",
+        ["You cannot change your own role."] = "אי אפשר לשנות את התפקיד של עצמך.",
+        ["This event has already started or was cancelled."] = "האירוע כבר התחיל או בוטל.",
+        ["This jersey number is already taken in the team."] = "מספר החולצה הזה כבר תפוס בקבוצה.",
+        ["None of the dates in this series are available."] = "אף תאריך בסדרה הזו לא פנוי.",
+        ["This court is not active."] = "המגרש הזה לא פעיל.",
+        ["This booking is already cancelled or completed."] = "ההזמנה כבר בוטלה או הסתיימה.",
+        ["A booking that has started can only be cancelled by the hall manager."] = "הזמנה שכבר התחילה יכולה להתבטל רק על ידי מנהל האולם.",
+        ["Only pending bookings can be approved or rejected."] = "אפשר לאשר או לדחות רק הזמנות שממתינות לאישור.",
+        ["Cancelled or completed bookings cannot be changed."] = "אי אפשר לשנות הזמנה שבוטלה או הסתיימה.",
+        ["A booking that has started cannot be moved."] = "אי אפשר להזיז הזמנה שכבר התחילה.",
+        ["This booking was cancelled in time and has nothing to pay."] = "ההזמנה בוטלה בזמן, ואין עליה תשלום.",
+        ["Approve this booking before recording a payment."] = "יש לאשר את ההזמנה לפני רישום תשלום.",
+        ["An account with this e-mail already exists."] = "כבר קיים חשבון עם המייל הזה.",
+        ["A team with this name already exists."] = "כבר קיימת קבוצה עם השם הזה.",
+        ["This court has bookings. Deactivate it instead of deleting it."] = "למגרש יש הזמנות. אפשר להשבית אותו במקום למחוק.",
+        ["The player is already on this team."] = "השחקן כבר נמצא בקבוצה הזו.",
+        ["A court with this name already exists."] = "כבר קיים מגרש עם השם הזה.",
+        ["This item already exists."] = "הפריט הזה כבר קיים.",
+        ["The court is already booked at the selected time."] = "המגרש כבר תפוס בשעה שנבחרה.",
+        ["The booking was changed by someone else. Reload and try again."] = "מישהו אחר שינה את ההזמנה. יש לרענן ולנסות שוב.",
         ["court"] = "מגרש",
         ["date"] = "תאריך",
         ["start time"] = "שעת התחלה",

@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { App } from './App'
 import { I18nProvider } from './i18n/I18nProvider'
-import { isEndpointMissing } from './services/apiClient'
+import { shouldRetryQuery } from './services/apiClient'
 // Self-hosted fonts (Hebrew + Latin subsets load on demand via unicode-range): no render-blocking third-party CSS,
 // no visitor IP sent to Google, and the CSP can stay 'self'-only for fonts.
 import '@fontsource-variable/heebo'
@@ -18,8 +18,7 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,
-      // Waiting cannot make a missing endpoint appear, so say "coming soon" at once. Anything else keeps the default 3 retries.
-      retry: (failures, error) => !isEndpointMissing(error) && failures < 3,
+      retry: shouldRetryQuery,
     },
   },
 })

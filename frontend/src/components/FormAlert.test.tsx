@@ -13,6 +13,12 @@ describe('FormAlert', () => {
     },
   )
 
+  it('shows the server\'s own reason for a conflict', () => {
+    const title = 'זה מנהל האולם הפעיל היחיד. יש למנות מנהל נוסף קודם.'
+    render(<FormAlert error={new ApiError(409, title, undefined, {}, { title })} />)
+    expect(screen.getByRole('alert')).toHaveTextContent(title)
+  })
+
   it('still shows an error for a missing record', () => {
     render(<FormAlert error={new ApiError(404, "Team '1' was not found.")} />)
     expect(screen.getByRole('alert')).toHaveTextContent('משהו השתבש')

@@ -91,6 +91,12 @@ public static class RosterImportParser
             return RosterImportParseResult.Failed(ServerText.Localize(ServerText.RosterImportFileNotUtf8));
         }
 
+        if (text.Contains('\0', StringComparison.Ordinal))
+        {
+            // Not text: a binary file, or UTF-16 saved without a BOM. PostgreSQL could not store it either.
+            return RosterImportParseResult.Failed(ServerText.Localize(ServerText.RosterImportFileNotUtf8));
+        }
+
         if (text.Length > 0 && text[0] == '\uFEFF')
         {
             text = text[1..];

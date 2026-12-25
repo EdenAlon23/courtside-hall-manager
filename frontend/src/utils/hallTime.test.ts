@@ -6,6 +6,7 @@ import {
   formatDuration,
   formatShortDate,
   formatWeekRange,
+  isIsoDate,
   minutesBetween,
   startOfWeek,
   timeOf,
@@ -25,6 +26,18 @@ describe('hallTime', () => {
     expect(addDays('2027-03-25', 2)).toBe('2027-03-27')
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
     expect(addDays('2026-12-01', -1)).toBe('2026-11-30')
+  })
+
+  it.each([
+    ['2027-02-28', true],
+    ['2028-02-29', true],
+    ['2027-02-29', false],
+    ['1999-12-31', false],
+    ['2101-01-01', false],
+    ['', false],
+    [null, false],
+  ])('recognises usable dates (%s)', (value, usable) => {
+    expect(isIsoDate(value)).toBe(usable)
   })
 
   it('finds the weekday of an ISO date', () => {

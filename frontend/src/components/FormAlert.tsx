@@ -9,6 +9,14 @@ const STATUS_MESSAGES: Partial<Record<number, string>> = {
   429: t('יותר מדי ניסיונות. נסו שוב בעוד דקה.'),
 }
 
+function messageFor(error: unknown): string {
+  if (!(error instanceof ApiError)) return t('אין חיבור לשרת. נסו שוב בעוד רגע.')
+  // A 409 has many causes (a taken name, the last admin, a team without a coach). Only the server knows which, and it
+  // answers in the page's language.
+  if (error.status === 409 && error.problem.title) return error.problem.title
+  return STATUS_MESSAGES[error.status] ?? t('משהו השתבש. נסו שוב.')
+}
+
 /** Turns an API error into a short Hebrew message for the top of a form. */
 export function FormAlert({ error }: { error: unknown }) {
   if (!error) return null
@@ -19,8 +27,7 @@ export function FormAlert({ error }: { error: unknown }) {
       </p>
     )
   }
-  const message =
-    error instanceof ApiError ? (STATUS_MESSAGES[error.status] ?? t('משהו השתבש. נסו שוב.')) : t('אין חיבור לשרת. נסו שוב בעוד רגע.')
+  const message = messageFor(error)
   return (
     <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-red-200">
       {message}

@@ -37,6 +37,15 @@ export function isEndpointMissing(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 405 || (error.status === 404 && error.message === 'Not Found'))
 }
 
+/**
+ * Retry rule for loading data. The server's "no" (400, 403, 404, ...) is the same on every try, and retrying it only keeps
+ * the visitor on a loading screen for 7 seconds. Network errors, 5xx (a server that is waking up), 408 and 429 may pass.
+ */
+export function shouldRetryQuery(failures: number, error: unknown): boolean {
+  const isFinal = error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429
+  return !isFinal && failures < 3
+}
+
 export interface ProblemDetails {
   type?: string
   title?: string

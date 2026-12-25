@@ -6,6 +6,7 @@ using Courtside.Core.Enums;
 using Courtside.Core.Exceptions;
 using Courtside.Services.Bookings;
 using Courtside.Services.Teams;
+using Courtside.Services.Time;
 using Courtside.Services.Validation;
 
 using FluentValidation;
@@ -166,8 +167,11 @@ internal sealed class EventService(
     private async Task<IReadOnlyList<TeamEventDto>> ListAsync(
         IReadOnlyCollection<Guid> teamIds, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, Player? me, CancellationToken ct)
     {
-        var from = fromUtc ?? clock.UtcNow.AddHours(-12);
-        var to = toUtc ?? from.AddDays(DefaultDays);
+        // Npgsql only accepts UTC values, and callers may send times with any offset ("...+02:00").
+        var from = (fromUtc ?? clock.UtcNow.AddHours(-12)).ToUniversalTime();
+        SupportedDates.EnsureSupported("from", from);
+        var to = (toUtc ?? from.AddDays(DefaultDays)).ToUniversalTime();
+        SupportedDates.EnsureSupported("to", to);
         if (to <= from || (to - from).TotalDays > MaxDays)
         {
             throw new RequestValidationException(new Dictionary<string, string[]> { ["to"] = [$"Range must be positive and at most {MaxDays} days."] });
@@ -190,6 +194,7 @@ internal sealed class EventService(
 
     private (DateTimeOffset StartUtc, DateTimeOffset EndUtc) ToUtcRange(UpsertTeamEventRequest request, bool requireFuture)
     {
+        SupportedDates.EnsureSupported("startLocal", request.StartLocal.Year);
         var startUtc = BookingRules.TryToUtc(request.StartLocal, clock.HallTimeZone)
             ?? throw new RequestValidationException(new Dictionary<string, string[]> { ["startLocal"] = ["This local time does not exist."] });
         if (requireFuture && startUtc <= clock.UtcNow)

@@ -44,6 +44,16 @@ internal sealed class RosterService(
     public async Task<RosterEntryDto> AddPlayerAsync(CurrentUser user, Guid teamId, AddPlayerToTeamRequest request, CancellationToken ct)
     {
         await addValidator.EnsureValidAsync(request, ct);
+        await GetManagedTeamAsync(user, teamId, ct);
+        RosterEntryDto entry = null!;
+        await unitOfWork.ExecuteSeriallyAsync(async opCt => entry = await AddPlayerUnderLockAsync(user, teamId, request, opCt), ct);
+        return entry;
+    }
+
+    /// <summary>The checks and the insert under the team's lock: a double click's second request sees the first one's player.</summary>
+    private async Task<RosterEntryDto> AddPlayerUnderLockAsync(CurrentUser user, Guid teamId, AddPlayerToTeamRequest request, CancellationToken ct)
+    {
+        await teams.LockAsync(teamId, ct);
         var team = await GetManagedTeamAsync(user, teamId, ct);
         var now = clock.UtcNow;
 
@@ -63,6 +73,7 @@ internal sealed class RosterService(
         }
         else
         {
+            await EnsureNotOnTeamAsync(teamId, request.FullName!, PhoneNumbers.NormalizeIsraeli(request.Phone)!, ct);
             player = new Player
             {
                 Id = Guid.CreateVersion7(),
@@ -89,7 +100,6 @@ internal sealed class RosterService(
         };
         players.AddMembership(membership);
         audit.Record(AuditActions.PlayerAdded, nameof(Player), player.Id.ToString(), new { teamId, existing = request.PlayerId is not null });
-        await unitOfWork.SaveChangesAsync(ct);
         return ToDto(membership, player);
     }
 
@@ -163,6 +173,17 @@ internal sealed class RosterService(
         if (jersey is { } number && await players.JerseyTakenAsync(teamId, number, playerId, ct))
         {
             throw new ConflictException("This jersey number is already taken in the team.");
+        }
+    }
+
+    /// <summary>The same rule as the file import: siblings may share a phone, but name and phone together are one person.</summary>
+    private async Task EnsureNotOnTeamAsync(Guid teamId, string fullName, string phoneE164, CancellationToken ct)
+    {
+        var name = RosterImportParser.NormalizeName(fullName);
+        var roster = await players.GetRosterAsync(teamId, ct);
+        if (roster.Any(m => m.Player!.PhoneE164 == phoneE164 && RosterImportParser.NormalizeName(m.Player.FullName) == name))
+        {
+            throw new ConflictException(ServerText.Localize(ServerText.PlayerAlreadyOnTeam));
         }
     }
 

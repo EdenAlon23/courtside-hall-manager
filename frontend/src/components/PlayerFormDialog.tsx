@@ -21,7 +21,6 @@ interface PlayerFormDialogProps {
   onClose: () => void
 }
 
-const JERSEY_TAKEN_HINT = t('מספר החולצה או הטלפון כבר בשימוש בקבוצה.')
 
 /** Add a new player to a team, or edit an existing one. Phones are normalized to E.164 by the server. */
 export function PlayerFormDialog({ player, isSaving, error, onAdd, onUpdate, onClose }: PlayerFormDialogProps) {
@@ -67,14 +66,7 @@ export function PlayerFormDialog({ player, isSaving, error, onAdd, onUpdate, onC
   return (
     <Modal title={player ? t('עריכת {name}', { name: player.fullName }) : t('שחקן חדש')} onClose={onClose}>
       <form noValidate onSubmit={(e) => void handleSubmit(submit)(e)} className="space-y-4">
-        {error ? (
-          <div className="space-y-1">
-            <FormAlert error={error} />
-            {error instanceof Error && 'status' in error && error.status === 409 ? (
-              <p className="text-xs text-slate-600">{JERSEY_TAKEN_HINT}</p>
-            ) : null}
-          </div>
-        ) : null}
+        <FormAlert error={error} />
         <FormField label={t('שם מלא')} autoComplete="off" error={formState.errors.fullName?.message} {...register('fullName')} />
         <FormField
           label={t('טלפון נייד')}

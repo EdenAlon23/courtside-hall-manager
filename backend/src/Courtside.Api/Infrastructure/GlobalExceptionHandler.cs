@@ -1,4 +1,5 @@
 using Courtside.Core.Exceptions;
+using Courtside.Services.Validation;
 
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -21,7 +22,7 @@ internal sealed partial class GlobalExceptionHandler(
             AuthenticationFailedException => (StatusCodes.Status401Unauthorized, exception.Message),
             ForbiddenException => (StatusCodes.Status403Forbidden, exception.Message),
             NotFoundException => (StatusCodes.Status404NotFound, exception.Message),
-            ConflictException or BookingConflictException or ConcurrencyConflictException => (StatusCodes.Status409Conflict, exception.Message),
+            ConflictException or BookingConflictException or ConcurrencyConflictException => (StatusCodes.Status409Conflict, ServerText.Localize(exception.Message)),
             AccountLockedException => (StatusCodes.Status423Locked, exception.Message),
             AiQuotaExceededException => (StatusCodes.Status429TooManyRequests, exception.Message),
             AiUnavailableException => (StatusCodes.Status503ServiceUnavailable, exception.Message),

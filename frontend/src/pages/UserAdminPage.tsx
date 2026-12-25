@@ -364,8 +364,8 @@ function UserCard({ row, protectedRow, protectedReasonText, onRequestRoleChange,
   return (
     <li className="card space-y-3 rounded-2xl p-4 ring-1 ring-slate-200">
       <div>
-        <p className="font-semibold">{row.fullName}</p>
-        <p className="text-sm text-slate-500">
+        <p className="font-semibold [overflow-wrap:anywhere]">{row.fullName}</p>
+        <p className="text-sm text-slate-500 [overflow-wrap:anywhere]">
           <span dir="ltr">{row.email}</span>
         </p>
         {row.phone ? (

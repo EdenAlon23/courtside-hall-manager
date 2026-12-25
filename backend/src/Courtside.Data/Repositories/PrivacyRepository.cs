@@ -54,9 +54,6 @@ internal sealed class PrivacyRepository(CourtsideDbContext db) : IPrivacyReposit
     public Task<int> CountCoachedTeamsAsync(Guid userId, CancellationToken ct) =>
         db.Teams.CountAsync(t => t.CoachUserId == userId && t.IsActive, ct);
 
-    public Task<int> CountOtherActiveAdminsAsync(Guid userId, CancellationToken ct) =>
-        db.Users.CountAsync(u => u.Id != userId && u.IsActive && u.Role == UserRole.Admin, ct);
-
     public async Task DeleteUserTracesAsync(Guid userId, CancellationToken ct)
     {
         await db.RefreshTokens.Where(t => t.UserId == userId).ExecuteDeleteAsync(ct);

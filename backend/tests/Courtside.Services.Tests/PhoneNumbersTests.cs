@@ -20,6 +20,7 @@ public sealed class PhoneNumbersTests
     [InlineData("123")]
     [InlineData("050-123-45678-9")]
     [InlineData("abc")]
+    [InlineData("٥٠١٢٣٤٥٦٧")] // Arabic-Indic digits: used to be stored as they are, and no SMS could reach them
     public void NormalizeIsraeli_InvalidNumbers_ReturnNull(string input)
     {
         Assert.Null(PhoneNumbers.NormalizeIsraeli(input));
