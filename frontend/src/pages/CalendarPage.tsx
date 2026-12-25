@@ -25,7 +25,7 @@ import { useCourts, useHallSettings } from '../hooks/useCourts'
 import type { Booking, CourtArea, CourtAvailability, IsoDate } from '../models/booking'
 import { STATUS_LABELS, courtWithArea } from '../utils/bookingLabels'
 import { formatShekels } from '../utils/currency'
-import { buildDurations, buildStartTimes, dateOf, startOfWeek, timeOf, timeRangeOf, todayInHall, utcRangeAround } from '../utils/hallTime'
+import { buildDurations, buildStartTimes, dateOf, isIsoDate, startOfWeek, timeOf, timeRangeOf, todayInHall, utcRangeAround } from '../utils/hallTime'
 import { motionSafeScrollBehavior } from '../utils/motion'
 import { countFreeHours } from '../utils/weekAvailability'
 import { BallLoader } from '../components/BallLoader'
@@ -46,7 +46,9 @@ export function CalendarPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   // Day is the default view and is not itself written to the URL; the date and an explicit "week" view are (BR: reload/back must work).
   const view: CalendarView = searchParams.get('view') === 'week' ? 'week' : 'day'
-  const date: IsoDate = searchParams.get('date') || todayInHall()
+  const dateParam = searchParams.get('date')
+  // A mistyped or cut-off link opens today instead of breaking the page.
+  const date: IsoDate = isIsoDate(dateParam) ? dateParam : todayInHall()
   const weekStart = startOfWeek(date)
   const courtParam = searchParams.get('court')
   /** The court whose availability popup is open (from the court pictures). */
@@ -66,7 +68,7 @@ export function CalendarPage() {
       const params = new URLSearchParams(prev)
       if (next === 'week') {
         params.set('view', 'week')
-        params.set('date', startOfWeek(params.get('date') || todayInHall()))
+        params.set('date', startOfWeek(date))
       } else {
         params.delete('view')
       }

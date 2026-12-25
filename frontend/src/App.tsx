@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { BallLoader } from './components/BallLoader'
 import { AppShell } from './components/AppShell'
+import { PageErrorBoundary } from './components/PageErrorBoundary'
 import { RequireAuth } from './components/RequireAuth'
 import { AuthProvider } from './context/AuthContext'
 import { CalendarPage } from './pages/CalendarPage'
@@ -33,114 +34,116 @@ export function App() {
     <BrowserRouter>
       <AuthProvider>
         <AppShell>
-          <Suspense fallback={<BallLoader />}>
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
-              <Route path="/privacy" element={<PrivacyPage />} />
-              <Route path="/calendar" element={<CalendarPage />} />
-              <Route
-                path="/bookings"
-                element={
-                  <RequireAuth roles={['Admin', 'Coach']}>
-                    <BookingsPage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/admin/audit"
-                element={
-                  <RequireAuth roles={['Admin']}>
-                    <AuditLogPage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/admin/payments"
-                element={
-                  <RequireAuth roles={['Admin']}>
-                    <PaymentsPage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/admin/utilization"
-                element={
-                  <RequireAuth roles={['Admin']}>
-                    <UtilizationReportPage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/teams"
-                element={
-                  <RequireAuth roles={['Admin', 'Coach']}>
-                    <TeamsPage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/teams/:id"
-                element={
-                  <RequireAuth roles={['Admin', 'Coach']}>
-                    <TeamPage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/stats"
-                element={
-                  <RequireAuth>
-                    <StatsPage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/schedule"
-                element={
-                  <RequireAuth>
-                    <MySchedulePage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/inbox"
-                element={
-                  <RequireAuth>
-                    <InboxPage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/profile"
-                element={
-                  <RequireAuth>
-                    <ProfilePage />
-                  </RequireAuth>
-                }
-              />
-              <Route path="/hall" element={<HallPage />} />
-              <Route path="/courts" element={<CourtsPage />} />
-              <Route
-                path="/admin/settings"
-                element={
-                  <RequireAuth roles={['Admin']}>
-                    <HallSettingsPage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/admin/users"
-                element={
-                  <RequireAuth roles={['Admin']}>
-                    <UserAdminPage />
-                  </RequireAuth>
-                }
-              />
-              <Route path="*" element={<NotFoundPage />} />
-            </Routes>
-          </Suspense>
+          <PageErrorBoundary>
+            <Suspense fallback={<BallLoader />}>
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+                <Route path="/privacy" element={<PrivacyPage />} />
+                <Route path="/calendar" element={<CalendarPage />} />
+                <Route
+                  path="/bookings"
+                  element={
+                    <RequireAuth roles={['Admin', 'Coach']}>
+                      <BookingsPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/admin/audit"
+                  element={
+                    <RequireAuth roles={['Admin']}>
+                      <AuditLogPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/admin/payments"
+                  element={
+                    <RequireAuth roles={['Admin']}>
+                      <PaymentsPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/admin/utilization"
+                  element={
+                    <RequireAuth roles={['Admin']}>
+                      <UtilizationReportPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/teams"
+                  element={
+                    <RequireAuth roles={['Admin', 'Coach']}>
+                      <TeamsPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/teams/:id"
+                  element={
+                    <RequireAuth roles={['Admin', 'Coach']}>
+                      <TeamPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/stats"
+                  element={
+                    <RequireAuth>
+                      <StatsPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/schedule"
+                  element={
+                    <RequireAuth>
+                      <MySchedulePage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/inbox"
+                  element={
+                    <RequireAuth>
+                      <InboxPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/profile"
+                  element={
+                    <RequireAuth>
+                      <ProfilePage />
+                    </RequireAuth>
+                  }
+                />
+                <Route path="/hall" element={<HallPage />} />
+                <Route path="/courts" element={<CourtsPage />} />
+                <Route
+                  path="/admin/settings"
+                  element={
+                    <RequireAuth roles={['Admin']}>
+                      <HallSettingsPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/admin/users"
+                  element={
+                    <RequireAuth roles={['Admin']}>
+                      <UserAdminPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route path="*" element={<NotFoundPage />} />
+              </Routes>
+            </Suspense>
+          </PageErrorBoundary>
         </AppShell>
       </AuthProvider>
     </BrowserRouter>

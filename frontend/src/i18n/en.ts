@@ -2,6 +2,7 @@
 export const en: Record<string, string> = {
   "מי מגיע": "Who's coming",
   "טוען…": "Loading…",
+  "משהו השתבש בדף הזה": "Something went wrong on this page",
   "לא הצלחנו לטעון את התשובות.": "We couldn't load the answers.",
   "לא ענה": "No answer",
   "סגירה": "Close",
@@ -100,7 +101,6 @@ export const en: Record<string, string> = {
   "אפשר להוסיף תמונת קבוצה אחרי השמירה.": "You can add a team image after saving.",
   "מאמן/ת": "Coach",
   "קבוצה פעילה": "Active team",
-  "מספר החולצה או הטלפון כבר בשימוש בקבוצה.": "That jersey number or phone is already used in the team.",
   "שחקן חדש": "New player",
   "שם מלא": "Full name",
   "טלפון נייד": "Mobile phone",
