@@ -20,7 +20,8 @@ const check = (name, ok, detail) => {
 const info = (name, value) => { results.push({ section, name, info: value }); console.log(`INFO [${section}] ${name}: ${JSON.stringify(value)}`) }
 
 async function req(method, path, { token, body, headers = {} } = {}) {
-  const h = { ...headers }
+  // English messages: the checks below match on their text (without the header the API answers in Hebrew).
+  const h = { 'accept-language': 'en', ...headers }
   if (token) h.authorization = `Bearer ${token}`
   let payload
   if (body !== undefined) { h['content-type'] = 'application/json'; payload = JSON.stringify(body) }
@@ -232,7 +233,150 @@ await req('POST', '/bookings', { token: admin, body: { courtId: qc.id, startLoca
 check('court with bookings cannot be deleted (409)', (await req('DELETE', `/courts/${qc.id}`, { token: admin })).s === 409)
 check('halves cannot be turned off under upcoming half bookings (409)', (await req('PUT', `/courts/${qc.id}`, { token: admin, body: { name: `QA ${run}`, hourlyRate: 100, peakHourlyRate: 120, isActive: true, sortOrder: 9, allowsHalfBooking: false } })).s === 409)
 
-// ---------- generic HTTP ----------
+// ---------- features added 21-23.12.2026: user administration, roster import, reports, week view, audit log, privacy ----------
+section = 'new-endpoints-access'
+const plain = await register('plain')
+const plainToken = await login(plain.email, plain.password)
+const today = new Date().toISOString().slice(0, 10)
+const month = `from=${today}&to=${today}`
+const adminOnly = [
+  ['GET', '/users'], ['GET', '/audit'], ['GET', `/reports/utilization?${month}`], ['GET', '/reports/outstanding-payments'],
+  ['GET', `/users/${plain.id}/player-candidates`], ['PUT', `/users/${plain.id}/player`, { playerId: pid }], ['DELETE', `/users/${plain.id}/player`],
+]
+for (const [who, token] of [['coach', coach2], ['player', plainToken]])
+  for (const [m, path, body] of adminOnly) check(`${who}: ${m} ${path.replace(/[0-9a-f-]{36}/g, ':id').split('?')[0]} -> 403`, (r = await req(m, path, { token, body })).s === 403, r.s)
+for (const [m, path, body] of adminOnly.filter(([, path]) => /users|audit/.test(path)))
+  check(`demo admin: ${m} ${path.replace(/[0-9a-f-]{36}/g, ':id')} -> 403`, (r = await req(m, path, { token: demo.admin, body })).s === 403, r.s)
+for (const path of ['/users', '/audit', '/me/data', `/teams/${T2}/rsvp-report?${month}`, `/reports/utilization?${month}`])
+  check(`anonymous: GET ${path.replace(/[0-9a-f-]{36}/g, ':id').split('?')[0]} -> 401`, (r = await req('GET', path)).s === 401, r.s)
+check("IDOR: another coach's rsvp report -> 404", (r = await req('GET', `/teams/${T1}/rsvp-report?${month}`, { token: coach2 })).s === 404, r.s)
+check('player: rsvp report -> 403', (r = await req('GET', `/teams/${T1}/rsvp-report?${month}`, { token: plainToken })).s === 403, r.s)
+
+section = 'roster-import'
+const importCsv = async (csv, { token = coach2, team = T2, dryRun = true, notice = true } = {}) => {
+  const fd = new FormData()
+  if (csv !== undefined) fd.append('file', new Blob([csv], { type: 'text/csv' }), 'r.csv')
+  fd.append('privacyNoticeGiven', String(notice))
+  const x = await fetch(`${API}/teams/${team}/players/import?dryRun=${dryRun}`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'accept-language': 'en' }, body: fd })
+  return { s: x.status, j: await x.json().catch(() => null) }
+}
+const good = `full name,phone\nImp ${run},0501234567\n`
+check("IDOR: importing into another coach's team -> 404", (r = await importCsv(good, { team: T1 })).s === 404, r.s)
+check('import by a player -> 403', (r = await importCsv(good, { token: plainToken })).s === 403, r.s)
+for (const [name, csv] of [['no file', undefined], ['empty file', ''], ['header only', 'full name,phone\n'], ['101 rows', 'full name,phone\n' + 'A,0501234567\n'.repeat(101)], ['65 KB', good + ' '.repeat(65 * 1024)], ['not UTF-8', Buffer.from([0xff, 0xfe, 0x41, 0x00])], ['no phone column', 'full name\nA\n'], ['phone column twice', 'full name,phone,phone\nA,0501234567,0501234567\n']])
+  check(`import: ${name} -> 400`, (r = await importCsv(csv)).s === 400, r.s)
+check('import without the privacy notice -> 400', (r = await importCsv(good, { dryRun: false, notice: false })).s === 400, r.s)
+const badRows = [['jersey 100', 'jersey number', '100'], ['jersey 99999999', 'jersey number', '99999999'], ['birth date 31/02/2010', 'birth date', '31/02/2010'], ['future birth date', 'birth date', '01/01/2090'], ['bad e-mail', 'email', 'nope'], ['bad guardian phone', 'guardian phone', '12'], ['300-char guardian name', 'guardian name', 'x'.repeat(300)]]
+for (const [name, col, val] of badRows)
+  check(`import row error: ${name}`, (r = await importCsv(`full name,phone,${col}\nRow,0501234567,${val}\n`)).s === 200 && r.j.validRows === 0, [r.s, r.j?.rows])
+r = await importCsv(`full name,phone\nNul\u0000Name ${run},0501234567\n`, { dryRun: false })
+check('import: NUL character in a name -> no 500', r.s < 500, r.s)
+r = await importCsv(`\uFEFFשם מלא;טלפון\r\n"ד""ר; כהן ${run}";501234567\r\n`)
+check('import: BOM, semicolons, quotes, Excel phone', r.s === 200 && r.j.validRows === 1 && r.j.rows[0].phone === '+972501234567', r.j)
+const dup = await Promise.all([1, 2, 3].map(() => importCsv(`full name,phone\nTwice ${run},0507777777\n`, { dryRun: false })))
+let saved = (await req('GET', `/teams/${T2}/players`, { token: coach2 })).j.filter((x) => x.fullName === `Twice ${run}`).length
+check('3 parallel imports of one file save the players once', saved === 1 && !dup.some((x) => x.s >= 500), { saved, statuses: dup.map((x) => x.s) })
+const twin = { fullName: `Twin ${run}`, phone: '0506666666' }
+const twins = await Promise.all([1, 2, 3].map(() => ap(twin)))
+saved = (await req('GET', `/teams/${T2}/players`, { token: coach2 })).j.filter((x) => x.fullName === twin.fullName).length
+check('player added by a double click is saved once', saved === 1 && !twins.some((x) => x.s >= 500), { saved, statuses: twins.map((x) => x.s) })
+
+section = 'user-admin'
+const cards = (await req('GET', `/teams/${T2}/players`, { token: coach2 })).j.map((x) => x.playerId)
+const connect = (user, playerId, token = admin) => req('PUT', `/users/${user}/player`, { token, body: { playerId } })
+const other = await register('other')
+check('connect: unknown card -> 404', (r = await connect(plain.id, '00000000-0000-0000-0000-000000000001')).s === 404, r.s)
+check('connect: missing playerId -> 400', (r = await req('PUT', `/users/${plain.id}/player`, { token: admin, body: {} })).s === 400, r.s)
+check('connect: coach account -> 409', (r = await connect(coach2Creds.id, cards[0])).s === 409, r.s)
+let pair = await Promise.all([connect(plain.id, cards[0]), connect(other.id, cards[0])])
+check('two accounts race for one card: one 200, one 409', pair.map((x) => x.s).sort().join() === '200,409', pair.map((x) => x.s))
+await Promise.all([plain, other].map((u) => req('DELETE', `/users/${u.id}/player`, { token: admin })))
+pair = await Promise.all([connect(plain.id, cards[0]), connect(plain.id, cards[1])])
+check('one account races for two cards: one 200, one 409', pair.map((x) => x.s).sort().join() === '200,409', pair.map((x) => x.s))
+const candidates = (await req('GET', `/users/${other.id}/player-candidates?search=${encodeURIComponent(run)}`, { token: admin })).j
+check('candidates: phones are masked', candidates.length > 0 && candidates.every((c) => c.phoneMasked.includes('***') && !('phone' in c)), candidates[0])
+check('role "SuperAdmin" / 9 -> 400', (await req('PATCH', `/users/${other.id}/role`, { token: admin, body: { role: 'SuperAdmin' } })).s === 400 && (await req('PATCH', `/users/${other.id}/role`, { token: admin, body: { role: 9 } })).s === 400)
+check('admin cannot change their own role or deactivate themselves', (await req('PATCH', `/users/${realAdminCreds.id}/role`, { token: admin, body: { role: 'Player' } })).s === 409 && (await req('PATCH', `/users/${realAdminCreds.id}/status`, { token: admin, body: { isActive: false } })).s === 409)
+// Paging must neither repeat nor skip users who share a name.
+for (const n of [1, 2, 3, 4, 5, 6]) await req('POST', '/auth/register', { body: { fullName: `Same ${run}`, email: `same${n}_${run}@qa.test`, password: 'Qa!Passw0rd123', acceptedPrivacyPolicy: true } })
+const seen = []
+for (let page = 1; page <= 6; page++) seen.push(...(await req('GET', `/users?search=${encodeURIComponent(`Same ${run}`)}&page=${page}&pageSize=1`, { token: admin })).j.items.map((u) => u.id))
+check('paging lists every same-named user once', new Set(seen).size === 6, seen)
+// A coach who loses the role loses the team's data too, although the team row still names them.
+const exCoach = await register('excoach')
+await req('PATCH', `/users/${exCoach.id}/role`, { token: admin, body: { role: 'Coach' } })
+let exToken = await login(exCoach.email, exCoach.password)
+const exTeam = (await req('POST', '/teams', { token: exToken, body: { name: `Ex ${run}`, ageGroup: 'U18', color: '#112233', isActive: true } })).j.id
+const exBooking = (await req('POST', '/bookings', { token: exToken, body: { courtId: C2, teamId: exTeam, startLocal: `${futureDay()}T20:00:00`, durationMinutes: 60, area: 'Full' } })).j.id
+const demoted = await req('PATCH', `/users/${exCoach.id}/role`, { token: admin, body: { role: 'Player' } })
+info('demoting a coach of an active team', demoted.s)
+if (demoted.s === 200) {
+  exToken = await login(exCoach.email, exCoach.password)
+  check('demoted coach cannot read the team events', (r = await req('GET', `/teams/${exTeam}/events`, { token: exToken })).s === 404, r.s)
+  check('demoted coach cannot read the team games', (r = await req('GET', `/teams/${exTeam}/games`, { token: exToken })).s === 404, r.s)
+  check('demoted coach cannot read the team image', (r = await req('GET', `/teams/${exTeam}/image`, { token: exToken })).s === 404, r.s)
+  info('demoted coach reads own old booking', (await req('GET', `/bookings/${exBooking}`, { token: exToken })).s)
+}
+
+section = 'privacy'
+const leaver = await register('leaver')
+const leaverToken = await login(leaver.email, leaver.password)
+r = await req('GET', '/me/data', { token: leaverToken })
+check('data export holds no password hash or token', r.s === 200 && !/argon2|passwordHash|tokenHash/i.test(JSON.stringify(r.j)), r.s)
+check('delete account: wrong password -> 400', (r = await req('POST', '/me/delete', { token: leaverToken, body: { password: 'nope' } })).s === 400, r.s)
+check('delete account: demo -> 403', (r = await req('POST', '/me/delete', { token: demo.player, body: { password: 'Demo!Player2026' } })).s === 403, r.s)
+check('delete account: active coach -> 409', (r = await req('POST', '/me/delete', { token: coach2, body: { password: coach2Creds.password } })).s === 409, r.s)
+const gone = await Promise.all([1, 2].map(() => req('POST', '/me/delete', { token: leaverToken, body: { password: leaver.password } })))
+check('double-submitted deletion: no 500', gone.some((x) => x.s === 204) && !gone.some((x) => x.s >= 500), gone.map((x) => x.s))
+check('deleted account cannot sign in or use its token', (await req('POST', '/auth/login', { body: { email: leaver.email, password: leaver.password } })).s === 401 && (await req('GET', '/auth/me', { token: leaverToken })).s === 401)
+check('admin cannot reactivate a deleted account', ok4xx((r = await req('PATCH', `/users/${leaver.id}/status`, { token: admin, body: { isActive: true } })).s), r.s)
+check('admin cannot promote a deleted account', ok4xx((r = await req('PATCH', `/users/${leaver.id}/role`, { token: admin, body: { role: 'Admin' } })).s), r.s)
+check('admin cannot connect a card to a deleted account', ok4xx((r = await connect(leaver.id, cards[2] ?? cards[1])).s), r.s)
+
+section = 'extreme-input'
+const D = { min: '0001-01-01', max: '9999-12-31' }
+const never500 = [
+  ['users: page 2147483647', `/users?page=2147483647&pageSize=100`], ['users: negative page', '/users?page=-5&pageSize=-1'],
+  ['audit: page 2147483647', '/audit?page=2147483647&pageSize=100'], ['users: search with NUL', '/users?search=%00'], ['audit: action with NUL', '/audit?action=%00'],
+  ['users: search "%"', '/users?search=%25'], ['candidates: search with NUL', `/users/${other.id}/player-candidates?search=%00`],
+  ['utilization: last day of the calendar', `/reports/utilization?from=${D.max}&to=${D.max}`], ['utilization: first day', `/reports/utilization?from=${D.min}&to=${D.min}`],
+  ['rsvp report: last day of the calendar', `/teams/${T2}/rsvp-report?from=${D.max}&to=${D.max}`], ['rsvp report: first day', `/teams/${T2}/rsvp-report?from=${D.min}&to=${D.min}`],
+  ['week: last day', `/availability/week?start=${D.max}&courtId=${C1}`], ['week: first day', `/availability/week?start=${D.min}&courtId=${C1}`], ['week: no court', `/availability/week?start=${today}`],
+  ['bookings: last instant', '/bookings?from=9999-12-31T23:59:59Z'], ['bookings: first instant', '/bookings?from=0001-01-01T00:00:00Z&to=0001-01-02T00:00:00Z'],
+  ['events: last instant', `/teams/${T2}/events?from=9999-12-31T23:59:59Z`], ['my events: last instant', '/events/mine?from=9999-12-31T23:59:59Z'],
+  ['holidays: year 9999', '/holidays?from=9999-12-01&to=9999-12-31'],
+]
+for (const [name, path] of never500) check(`${name} -> no 500`, (r = await req('GET', path, { token: admin })).s < 500, r.s)
+// A caller may send times with their own UTC offset (what JavaScript's Temporal and most calendars produce).
+for (const [name, path] of [['audit', '/audit?'], ['bookings', '/bookings?'], ['team events', `/teams/${T2}/events?`], ['my events', '/events/mine?']])
+  check(`${name}: time with a +02:00 offset -> 200`, (r = await req('GET', `${path}from=2027-01-01T00:00:00%2B02:00&to=2027-01-08T00:00:00%2B02:00`, { token: admin })).s === 200, r.s)
+const NUL = 'a\u0000b'
+for (const [name, m, path, body, token] of [
+  ['register: name', 'POST', '/auth/register', { fullName: NUL, email: `nul_${run}@qa.test`, password: 'Qa!Passw0rd123', acceptedPrivacyPolicy: true }],
+  ['login: e-mail', 'POST', '/auth/login', { email: `${NUL}@qa.test`, password: 'x' }],
+  ['player: name', 'POST', `/teams/${T2}/players`, { fullName: NUL, phone: '0504444444', role: 'Player', privacyNoticeGiven: true }, coach2],
+  ['team: name', 'POST', '/teams', { name: NUL, ageGroup: 'x', color: '#000000', isActive: true }, coach2],
+  ['message: body', 'POST', '/messages', { teamId: T2, body: NUL, channels: ['Sms'] }, coach2],
+  ['booking: notes', 'POST', '/bookings', { courtId: C1, teamId: T2, startLocal: `${futureDay()}T09:00:00`, durationMinutes: 60, area: 'Full', notes: NUL }, coach2],
+]) check(`NUL character in ${name} -> 4xx`, ok4xx((r = await req(m, path, { token, body })).s), r.s)
+const surrogate = await fetch(`${API}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"email":"\\ud800@qa.test","password":"x"}' })
+check('broken Unicode escape in JSON -> 4xx', ok4xx(surrogate.status), surrogate.status)
+check('phone in Arabic digits is rejected or stored as 0-9', (r = await ap({ fullName: `Ar ${run}`, phone: '٥٠١٢٣٤٥٦٧' })).s === 400 || /^\+[0-9]+$/.test(r.j.phone), [r.s, r.j?.phone])
+for (const [name, startLocal] of [['year 9999', '9999-12-31T23:00:00'], ['year 1', '0001-01-01T00:00:00']]) {
+  check(`event in ${name} -> no 500`, (r = await req('POST', `/teams/${T2}/events`, { token: coach2, body: { type: 'Practice', title: 'x', startLocal, durationMinutes: 600 } })).s < 500, r.s)
+  check(`booking in ${name} -> no 500`, (r = await bk({ startLocal })).s < 500, r.s)
+}
+check('series in year 9999 -> no 500', (r = await sr({ fromDate: '9999-12-01', toDate: '9999-12-31' })).s < 500, r.s)
+
+section = 'reports'
+r = await req('GET', `/reports/utilization?from=2027-01-01&to=2027-04-02`, { token: demo.admin })
+check('utilization: 92 days are allowed, 93 are not', r.s === 200 && (await req('GET', '/reports/utilization?from=2027-01-01&to=2027-04-03', { token: demo.admin })).s === 400, r.s)
+check('utilization: never above 100%, courts add up to the total', r.j.cells.every((c) => c.utilization >= 0 && c.utilization <= 1) && Math.abs(r.j.courts.reduce((x, c) => x + c.bookedHours, 0) - r.j.total.bookedHours) < 0.05, r.j.total)
+check('utilization: week with the DST change (26.3.2027)', (r = await req('GET', '/reports/utilization?from=2027-03-21&to=2027-03-27', { token: demo.admin })).s === 200 && r.j.cells.length > 0, r.s)
+check('week view: week with the DST change', (r = await req('GET', `/availability/week?start=2027-03-21&courtId=${C1}`)).s === 200 && r.j.days.length === 7, r.s)
+check('week view has no names or ids of bookings', !/team|booked|user/i.test(JSON.stringify(r.j.days)))
+check('week view: unknown court -> 404', (r = await req('GET', `/availability/week?start=${today}&courtId=00000000-0000-0000-0000-000000000001`)).s === 404, r.s)
+
 section = 'http'
 const raw = (init) => fetch(`${API}/auth/login`, { method: 'POST', ...init })
 check('malformed JSON -> 400', (await raw({ headers: { 'content-type': 'application/json' }, body: '{"email":' })).status === 400)
@@ -245,6 +389,26 @@ check('CORS refuses a foreign origin', !cors.headers.get('access-control-allow-o
 const sec = await fetch(`${API}/courts`)
 check('security headers present', sec.headers.get('x-content-type-options') === 'nosniff' && sec.headers.get('x-frame-options') === 'DENY', Object.fromEntries(sec.headers))
 check('demo profile is read-only', (await req('PUT', '/auth/me', { token: demo.player, body: { fullName: 'hacked', phone: '0500000003' } })).s === 403)
+
+// ---------- the hall always keeps a real admin (last: it takes the role away from every other QA admin) ----------
+section = 'last-admin'
+const second = await register('admin2')
+psql(`UPDATE "Users" SET "Role" = 3 WHERE "Role" = 1 AND "Email" NOT LIKE '%@courtside.demo' AND "Email" <> '${realAdminCreds.email}'`)
+r = await req('POST', '/me/delete', { token: admin, body: { password: 'wrong' } })
+check('last real admin: wrong password -> 400', r.s === 400, r.s)
+await req('PATCH', `/users/${second.id}/role`, { token: admin, body: { role: 'Admin' } })
+const admin2 = await login(second.email, second.password)
+const mutual = await Promise.all([
+  req('PATCH', `/users/${second.id}/role`, { token: admin, body: { role: 'Player' } }),
+  req('PATCH', `/users/${realAdminCreds.id}/role`, { token: admin2, body: { role: 'Player' } }),
+])
+const adminsLeft = Number(psql(`SELECT count(*) FROM "Users" WHERE "Role" = 1 AND "IsActive" AND "Email" NOT LIKE '%@courtside.demo'`))
+check('two admins demoting each other at once: one admin stays', adminsLeft === 1, { adminsLeft, statuses: mutual.map((x) => x.s) })
+psql(`UPDATE "Users" SET "Role" = 1 WHERE "Email" = '${realAdminCreds.email}'`)
+psql(`UPDATE "Users" SET "Role" = 3 WHERE "Email" = '${second.email}'`)
+const lastAdmin = await login(realAdminCreds.email, realAdminCreds.password)
+r = await req('POST', '/me/delete', { token: lastAdmin, body: { password: realAdminCreds.password } })
+check('last real admin cannot delete the account (the demo admin does not count)', r.s === 409, r.s)
 
 // ---------- summary ----------
 const checks = results.filter((x) => 'ok' in x)
