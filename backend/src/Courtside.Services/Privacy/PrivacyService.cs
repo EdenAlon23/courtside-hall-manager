@@ -64,12 +64,24 @@ internal sealed class PrivacyService(
             });
         }
 
+        await unitOfWork.ExecuteSeriallyAsync(opCt => EraseAccountAsync(userId, now, opCt), ct);
+    }
+
+    /// <summary>The checks and the deletion in one transaction, so nothing can change between them.</summary>
+    private async Task EraseAccountAsync(Guid userId, DateTimeOffset now, CancellationToken ct)
+    {
+        await users.LockAdminChangesAsync(ct);
+        if (await users.GetByIdForUpdateAsync(userId, ct) is not { DeletedAt: null } user)
+        {
+            throw new NotFoundException(nameof(User), userId); // a second click: the first one already deleted it
+        }
+
         // The hall must keep working: teams need a coach and the hall needs an admin.
         if (await privacy.CountCoachedTeamsAsync(user.Id, ct) > 0)
         {
             throw new ConflictException(ServerText.Localize(ServerText.StillCoaching));
         }
-        if (user.Role == UserRole.Admin && await privacy.CountOtherActiveAdminsAsync(user.Id, ct) == 0)
+        if (user.Role == UserRole.Admin && !await users.AnyOtherHallAdminAsync(user.Id, ct))
         {
             throw new ConflictException(ServerText.Localize(ServerText.LastAdmin));
         }
@@ -92,7 +104,6 @@ internal sealed class PrivacyService(
         // Bookings and payments stay (7-year accounting records) but now point to an anonymous row.
         audit.Record(AuditActions.AccountDeleted, nameof(User), user.Id.ToString(), userId: user.Id);
         user.Anonymize(passwordHasher.Hash(Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N")), now);
-        await unitOfWork.SaveChangesAsync(ct);
         await privacy.DeleteUserTracesAsync(user.Id, ct);
     }
 }

@@ -53,7 +53,7 @@ internal sealed class RosterImportService(
     {
         // Team existence/authorization (404) always comes first, so a caller who cannot manage the team never
         // learns anything about it - not even that its privacy notice is unconfirmed - from a 400 instead.
-        var team = await GetManagedTeamAsync(user, teamId, ct);
+        await GetManagedTeamAsync(user, teamId, ct);
 
         if (!dryRun && !privacyNoticeGiven)
         {
@@ -69,6 +69,28 @@ internal sealed class RosterImportService(
             throw new RequestValidationException(parsed.FileErrors);
         }
 
+        if (dryRun)
+        {
+            return await CheckAndSaveAsync(user, teamId, parsed.Rows, dryRun, ct);
+        }
+
+        // Under the team's lock, a double click's second request sees the first one's players and reports them as
+        // duplicates (rule 1) instead of saving everyone twice.
+        RosterImportResultDto result = null!;
+        await unitOfWork.ExecuteSeriallyAsync(async opCt =>
+        {
+            await teams.LockAsync(teamId, opCt);
+            result = await CheckAndSaveAsync(user, teamId, parsed.Rows, dryRun, opCt);
+        }, ct);
+        return result;
+    }
+
+    /// <summary>Validates every row against the current roster and, when saving, queues the players on the unit of work.</summary>
+    private async Task<RosterImportResultDto> CheckAndSaveAsync(
+        CurrentUser user, Guid teamId, IReadOnlyList<RosterImportRawRow> rawRows, bool dryRun, CancellationToken ct)
+    {
+        var team = await GetManagedTeamAsync(user, teamId, ct);
+
         // Rule 6: only this team's roster is consulted, so a clash never reveals a phone used on another team.
         var existingRoster = await players.GetRosterAsync(teamId, ct);
         var seenJerseys = new HashSet<short>(existingRoster.Where(m => m.JerseyNumber.HasValue).Select(m => m.JerseyNumber!.Value));
@@ -79,7 +101,7 @@ internal sealed class RosterImportService(
         var rows = new List<RosterImportRowDto>();
         var newPlayers = new List<(Player Player, TeamMember Membership)>();
 
-        foreach (var raw in parsed.Rows)
+        foreach (var raw in rawRows)
         {
             var (dto, player, membership) = await BuildRowAsync(raw, team, user, now, seenJerseys, seenNamePhones, ct);
             rows.Add(dto);
@@ -103,7 +125,6 @@ internal sealed class RosterImportService(
             }
             // Rule 7: the count only, never names or phones.
             audit.Record(AuditActions.RosterImported, nameof(Team), teamId.ToString(), new { teamId, count = newPlayers.Count });
-            await unitOfWork.SaveChangesAsync(ct);
             saved = true;
             importedCount = newPlayers.Count;
         }

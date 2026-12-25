@@ -4,6 +4,7 @@ using Courtside.Core.Dtos;
 using Courtside.Core.Entities;
 using Courtside.Core.Enums;
 using Courtside.Core.Exceptions;
+using Courtside.Services.Time;
 using Courtside.Services.Validation;
 
 using FluentValidation;
@@ -54,8 +55,11 @@ internal sealed class BookingService(
         }
 
         var now = clock.UtcNow;
-        var from = fromUtc ?? now.AddDays(-1);
-        var to = toUtc ?? from.AddDays(DefaultRangeDays);
+        // Npgsql only accepts UTC values, and callers may send times with any offset ("...+02:00").
+        var from = (fromUtc ?? now.AddDays(-1)).ToUniversalTime();
+        SupportedDates.EnsureSupported("from", from);
+        var to = (toUtc ?? from.AddDays(DefaultRangeDays)).ToUniversalTime();
+        SupportedDates.EnsureSupported("to", to);
         if (to <= from || (to - from).TotalDays > MaxRangeDays)
         {
             throw new RequestValidationException(new Dictionary<string, string[]>

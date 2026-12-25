@@ -6,6 +6,7 @@ using Courtside.Core.Enums;
 using Courtside.Core.Exceptions;
 using Courtside.Services.Bookings;
 using Courtside.Services.Teams;
+using Courtside.Services.Time;
 
 namespace Courtside.Services.Reports;
 
@@ -30,6 +31,8 @@ internal sealed class RsvpReportService(
     public async Task<RsvpReportDto> GetAsync(CurrentUser user, Guid teamId, DateOnly fromDate, DateOnly toDate, CancellationToken ct)
     {
         var (from, to) = (fromDate, toDate);
+        SupportedDates.EnsureSupported("from", from);
+        SupportedDates.EnsureSupported("to", to);
         if (to.DayNumber < from.DayNumber || to.DayNumber - from.DayNumber + 1 > MaxRangeDays)
         {
             throw new RequestValidationException(new Dictionary<string, string[]>

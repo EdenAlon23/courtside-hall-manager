@@ -72,6 +72,26 @@ public sealed partial class ServerTextTests
         Assert.DoesNotContain(messages, m => !ServerText.Hebrew.ContainsKey(m));
     }
 
+    private static readonly string[] SourceProjects = ["Courtside.Core", "Courtside.Data", "Courtside.Services"];
+
+    /// <summary>The client shows a conflict's text as it is, so every one needs Hebrew, wherever it is thrown.</summary>
+    [Fact]
+    public void EveryConflictMessageInTheSource_HasHebrew()
+    {
+        var src = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src"));
+        var messages = SourceProjects
+            .SelectMany(project => Directory.EnumerateFiles(Path.Combine(src, project), "*.cs", SearchOption.AllDirectories))
+            .SelectMany(f => ConflictMessage().Matches(File.ReadAllText(f)).Select(m => m.Groups[1].Value))
+            .Distinct()
+            .ToList();
+
+        Assert.NotEmpty(messages);
+        Assert.DoesNotContain(messages, m => !ServerText.Hebrew.ContainsKey(m));
+    }
+
+    [GeneratedRegex("""new ConflictException\("([^"]+)"\)""")]
+    private static partial Regex ConflictMessage();
+
     [GeneratedRegex("""ServerText\.Localize\("((?:[^"\\]|\\.)+)"[,)]""")]
     private static partial Regex LocalizeCall();
 }

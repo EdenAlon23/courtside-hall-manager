@@ -24,6 +24,15 @@ internal sealed class UserRepository(CourtsideDbContext db) : IUserRepository
         return await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
     }
 
+    // Any constant that no other advisory lock uses; the booking locks have two keys, so they never collide with it.
+    private const long AdminChangesLockKey = 0x0C0B_0002;
+
+    public Task LockAdminChangesAsync(CancellationToken ct) =>
+        db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({AdminChangesLockKey})", ct);
+
+    public Task<bool> AnyOtherHallAdminAsync(Guid userId, CancellationToken ct) =>
+        db.Users.AnyAsync(u => u.Id != userId && u.IsActive && u.Role == UserRole.Admin && !u.Email.EndsWith(User.SharedDemoDomain), ct);
+
     public async Task<(bool IsActive, Core.Enums.UserRole Role)?> GetAuthStateAsync(Guid id, CancellationToken ct)
     {
         var state = await db.Users.AsNoTracking()
@@ -41,7 +50,8 @@ internal sealed class UserRepository(CourtsideDbContext db) : IUserRepository
 
     public async Task<(IReadOnlyList<User> Items, int Total)> SearchAsync(string? search, int page, int pageSize, CancellationToken ct)
     {
-        var query = db.Users.AsNoTracking();
+        // A deleted account is an anonymous row that only keeps old bookings linked; there is nothing to administer.
+        var query = db.Users.AsNoTracking().Where(u => u.DeletedAt == null);
         if (!string.IsNullOrEmpty(search))
         {
             // ILike is translated to a parameterized ILIKE; the pattern is escaped so % and _ in input are literals.
@@ -50,7 +60,7 @@ internal sealed class UserRepository(CourtsideDbContext db) : IUserRepository
         }
 
         var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(u => u.FullName).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var items = await query.OrderBy(u => u.FullName).ThenBy(u => u.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         return (items, total);
     }
 
@@ -118,6 +128,9 @@ internal sealed class TeamRepository(CourtsideDbContext db) : ITeamRepository
 {
     public Task<Team?> GetByIdAsync(Guid id, CancellationToken ct) =>
         db.Teams.Include(t => t.Coach).FirstOrDefaultAsync(t => t.Id == id, ct);
+
+    public Task LockAsync(Guid id, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""SELECT 1 FROM "Teams" WHERE "Id" = {id} FOR UPDATE""", ct);
 
     public async Task<IReadOnlyList<Team>> ListActiveAsync(Guid? coachUserId, CancellationToken ct) =>
         await db.Teams.AsNoTracking().Include(t => t.Coach)

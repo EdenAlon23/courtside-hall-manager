@@ -36,6 +36,7 @@ internal static class ApiPipelineExtensions
         }
 
         app.UseMiddleware<SecurityHeadersMiddleware>();
+        app.UseMiddleware<RejectNullCharactersMiddleware>();
 
         // Swagger is public in the demo on purpose, so graders can try the API. Toggle with Swagger:Enabled.
         if (app.Configuration.GetValue("Swagger:Enabled", app.Environment.IsDevelopment()))

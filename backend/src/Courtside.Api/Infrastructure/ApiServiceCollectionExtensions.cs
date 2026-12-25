@@ -16,7 +16,11 @@ internal static class ApiServiceCollectionExtensions
     public static IServiceCollection AddCourtsideApi(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddControllers()
-            .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+            .AddJsonOptions(o =>
+            {
+                o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+                o.JsonSerializerOptions.Converters.Add(new NoNullCharacterStringConverter());
+            });
         // Problem Details bodies (e.g. booking alternatives with their court area) are written with the HTTP JSON options,
         // not the MVC ones, so enums need the same string converter there.
         services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));

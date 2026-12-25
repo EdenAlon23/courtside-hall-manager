@@ -1,11 +1,16 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 
 using Courtside.Api.Infrastructure;
+using Courtside.Core.Enums;
+using Courtside.Data.Persistence;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -14,7 +19,7 @@ using static Courtside.Api.IntegrationTests.TestHelpers;
 namespace Courtside.Api.IntegrationTests;
 
 /// <summary>
-/// One gate per finding of the QA edge-case audit (docs/qa/2026-12-19-edge-case-audit.md), so none can come back.
+/// One gate per finding of the weekly QA edge-case audits (docs/qa), so none can come back.
 /// </summary>
 [Collection(nameof(ApiTestGroup))]
 public sealed class QaAuditRegressionTests(CourtsideApiFactory factory)
@@ -285,5 +290,231 @@ public sealed class QaAuditRegressionTests(CourtsideApiFactory factory)
 
         Assert.Single(results, r => r.StatusCode == HttpStatusCode.Accepted);
         Assert.Single(results, r => r.StatusCode == HttpStatusCode.Conflict);
+    }
+
+    // ==== Audit of 25.12.2026 ====
+
+    private sealed record PlayerBody(Guid PlayerId, string FullName);
+
+    private sealed record ImportBody(bool Saved, int ImportedCount);
+
+    private sealed record UserPage(List<IdBody> Items);
+
+    private static async Task<(HttpClient Client, Guid Id, string Password)> RegisterAsync(CourtsideApiFactory app, string name = "QA User")
+    {
+        const string password = "Original-Pass-2026";
+        var client = app.CreateClient();
+        var response = await client.PostAsJsonAsync("/api/v1/auth/register",
+            new { fullName = name, email = $"qa-{Guid.NewGuid():N}@courtside.test", password, acceptedPrivacyPolicy = true });
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadFromJsonAsync<AuthBody>();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body!.AccessToken);
+        return (client, body.User.Id, password);
+    }
+
+    private static async Task<Guid> NewTeamAsync(HttpClient coach) =>
+        (await (await coach.PostAsJsonAsync("/api/v1/teams",
+            new { name = $"QW {Guid.NewGuid():N}"[..14], ageGroup = "U14", color = "#22C55E", isActive = true })).Content.ReadFromJsonAsync<TeamBody>())!.Id;
+
+    private static async Task<int> CountPlayersAsync(HttpClient coach, Guid teamId) =>
+        (await coach.GetFromJsonAsync<List<PlayerBody>>($"/api/v1/teams/{teamId}/players"))!.Count;
+
+    // ---- Finding 1: the hall could be left without an admin ----
+
+    [Fact]
+    public async Task HallAlwaysKeepsARealAdmin()
+    {
+        // Its own app and database: the test needs to know every admin in the hall.
+        await using var hall = new CourtsideApiFactory();
+        try
+        {
+            var first = await hall.LoginAsAsync("Admin");
+            var firstId = await UserIdAsync(first);
+
+            // The demo admin is read-only, so it must not count as "another admin".
+            var delete = await first.PostAsJsonAsync("/api/v1/me/delete", new { password = CourtsideApiFactory.HallAdminPassword });
+            Assert.Equal(HttpStatusCode.Conflict, delete.StatusCode);
+
+            var (secondClient, secondId, secondPassword) = await RegisterAsync(hall);
+            var secondEmail = (await secondClient.GetFromJsonAsync<UserBody>("/api/v1/auth/me"))!.Email;
+            (await first.PatchAsJsonAsync($"/api/v1/users/{secondId}/role", new { role = "Admin" })).EnsureSuccessStatusCode();
+            var second = await StaffHelpers.LoginAsync(hall.CreateClient(), secondEmail, secondPassword);
+
+            await Task.WhenAll(
+                first.PatchAsJsonAsync($"/api/v1/users/{secondId}/role", new { role = "Player" }),
+                second.PatchAsJsonAsync($"/api/v1/users/{firstId}/status", new { isActive = false }));
+
+            await using var scope = hall.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<CourtsideDbContext>();
+            Assert.Equal(1, await db.Users.CountAsync(u => u.IsActive && u.Role == UserRole.Admin && !u.Email.EndsWith("@courtside.demo")));
+        }
+        finally
+        {
+            await ((IAsyncLifetime)hall).DisposeAsync();
+        }
+    }
+
+    // ---- Finding 2: a double click saved the same player, or a whole imported file, more than once ----
+
+    [Fact]
+    public async Task SamePlayerTwice_InParallel_IsSavedOnce_ButSiblingsMayShareAPhone()
+    {
+        var coach = await factory.NewCoachAsync();
+        var teamId = await NewTeamAsync(coach);
+        static object Player(string fullName) => new { fullName, phone = "0507654321", role = "Player", privacyNoticeGiven = true };
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => coach.PostAsJsonAsync($"/api/v1/teams/{teamId}/players", Player("Double Click"))));
+
+        Assert.Single(results, r => r.StatusCode == HttpStatusCode.Created);
+        Assert.Equal(2, results.Count(r => r.StatusCode == HttpStatusCode.Conflict));
+        Assert.Equal(HttpStatusCode.Created, (await coach.PostAsJsonAsync($"/api/v1/teams/{teamId}/players", Player("A Sibling"))).StatusCode);
+        Assert.Equal(2, await CountPlayersAsync(coach, teamId));
+    }
+
+    [Fact]
+    public async Task SameRosterFileTwice_InParallel_IsImportedOnce()
+    {
+        var coach = await factory.NewCoachAsync();
+        var teamId = await NewTeamAsync(coach);
+
+        async Task<ImportBody> ImportAsync()
+        {
+            using var form = new MultipartFormDataContent
+            {
+                { new ByteArrayContent(Encoding.UTF8.GetBytes("full name,phone\nOne,0501234567\nTwo,0507654321\n")), "file", "roster.csv" },
+                { new StringContent("true"), "privacyNoticeGiven" },
+            };
+            var response = await coach.PostAsync(new Uri($"/api/v1/teams/{teamId}/players/import?dryRun=false", UriKind.Relative), form);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<ImportBody>())!;
+        }
+
+        var results = await Task.WhenAll(ImportAsync(), ImportAsync(), ImportAsync());
+
+        Assert.Single(results, r => r is { Saved: true, ImportedCount: 2 });
+        Assert.Equal(2, await CountPlayersAsync(coach, teamId));
+    }
+
+    // ---- Finding 3: a coach who lost the role still read the team's events ----
+
+    [Fact]
+    public async Task DemotedCoach_LosesAccessToTheTeam()
+    {
+        var (email, password) = await factory.NewCoachCredentialsAsync();
+        var coach = await StaffHelpers.LoginAsync(factory.CreateClient(), email, password);
+        var teamId = await NewTeamAsync(coach);
+        Assert.Equal(HttpStatusCode.OK, (await coach.GetAsync($"/api/v1/teams/{teamId}/events")).StatusCode);
+
+        var admin = await factory.LoginAsAsync("Admin");
+        (await admin.PatchAsJsonAsync($"/api/v1/users/{await UserIdAsync(coach)}/role", new { role = "Player" })).EnsureSuccessStatusCode();
+        var demoted = await StaffHelpers.LoginAsync(factory.CreateClient(), email, password);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await demoted.GetAsync($"/api/v1/teams/{teamId}/events")).StatusCode);
+    }
+
+    // ---- Finding 4: a deleted account could be reactivated and promoted ----
+
+    [Fact]
+    public async Task DeletedAccount_IsGoneForTheAdminToo()
+    {
+        var name = $"Leaver {Guid.NewGuid():N}";
+        var (client, id, password) = await RegisterAsync(factory, name);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/v1/me/delete", new { password })).StatusCode);
+        var admin = await factory.LoginAsAsync("Admin");
+
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PatchAsJsonAsync($"/api/v1/users/{id}/status", new { isActive = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PatchAsJsonAsync($"/api/v1/users/{id}/role", new { role = "Admin" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/v1/users/{id}/player-candidates")).StatusCode);
+        Assert.Empty((await admin.GetFromJsonAsync<UserPage>($"/api/v1/users?search=deleted-{id:N}"))!.Items);
+    }
+
+    // ---- Findings 5-8: valid or odd input that ended in a 500 ----
+
+    [Theory]
+    [InlineData("/api/v1/audit")]
+    [InlineData("/api/v1/bookings")]
+    [InlineData("/api/v1/teams/{team}/events")]
+    public async Task TimesWithAUtcOffset_AreAccepted(string path)
+    {
+        var admin = await factory.LoginAsAsync("Admin");
+        var url = path.Replace("{team}", (await NewTeamAsync(admin)).ToString(), StringComparison.Ordinal);
+        var response = await admin.GetAsync($"{url}?from=2027-01-01T00:00:00%2B02:00&to=2027-01-08T00:00:00%2B02:00");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/reports/utilization?from=9999-12-31&to=9999-12-31")]
+    [InlineData("/api/v1/teams/{team}/rsvp-report?from=9999-12-31&to=9999-12-31")]
+    [InlineData("/api/v1/teams/{team}/rsvp-report?from=0001-01-01&to=0001-01-01")]
+    [InlineData("/api/v1/bookings?from=9999-12-31T23:59:59Z")]
+    [InlineData("/api/v1/teams/{team}/events?from=9999-12-31T23:59:59Z")]
+    [InlineData("/api/v1/holidays?from=9999-12-01&to=9999-12-31")]
+    [InlineData("/api/v1/users?search=%00")]
+    [InlineData("/api/v1/audit?action=a%00b")]
+    public async Task ImpossibleQueryValues_Are400_Not500(string path)
+    {
+        var admin = await factory.LoginAsAsync("Admin");
+        var url = path.Contains("{team}", StringComparison.Ordinal)
+            ? path.Replace("{team}", (await NewTeamAsync(admin)).ToString(), StringComparison.Ordinal)
+            : path;
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(url)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("bookings")]
+    [InlineData("series")]
+    [InlineData("event")]
+    public async Task DatesAtTheEndOfTheCalendar_InABody_Are400(string kind)
+    {
+        var coach = await factory.NewCoachAsync();
+        var teamId = await NewTeamAsync(coach);
+        var courtId = (await coach.GetFromJsonAsync<List<IdBody>>("/api/v1/courts"))![0].Id;
+        var response = kind switch
+        {
+            "bookings" => await coach.PostAsJsonAsync("/api/v1/bookings",
+                new { courtId, startLocal = "9999-12-31T23:00:00", durationMinutes = 120, area = "Full" }),
+            "series" => await coach.PostAsJsonAsync("/api/v1/bookings/series",
+                new { courtId, dayOfWeek = "Friday", startTime = "10:00:00", durationMinutes = 60, fromDate = "9999-12-01", toDate = "9999-12-31", area = "Full" }),
+            _ => await coach.PostAsJsonAsync($"/api/v1/teams/{teamId}/events",
+                new { type = "Practice", title = "x", startLocal = "9999-12-31T23:00:00", durationMinutes = 120 }),
+        };
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task NulCharacterInText_Is400()
+    {
+        var coach = await factory.NewCoachAsync();
+        var response = await coach.PostAsJsonAsync("/api/v1/teams", new { name = "a\0b", ageGroup = "U14", color = "#22C55E", isActive = true });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/users")]
+    [InlineData("/api/v1/audit")]
+    public async Task HugePageNumber_IsAnEmptyPage(string path)
+    {
+        var admin = await factory.LoginAsAsync("Admin");
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"{path}?page=2147483647&pageSize=100")).StatusCode);
+    }
+
+    // ---- Finding 9: paging repeated some users and skipped others who share a name ----
+
+    [Fact]
+    public async Task PagingThroughUsersWithTheSameName_ListsEachOnce()
+    {
+        var name = $"Same {Guid.NewGuid():N}";
+        for (var i = 0; i < 6; i++)
+        {
+            await RegisterAsync(factory, name);
+        }
+        var admin = await factory.LoginAsAsync("Admin");
+
+        var ids = new List<Guid>();
+        for (var page = 1; page <= 6; page++)
+        {
+            ids.AddRange((await admin.GetFromJsonAsync<UserPage>($"/api/v1/users?search={Uri.EscapeDataString(name)}&page={page}&pageSize=1"))!.Items.Select(u => u.Id));
+        }
+        Assert.Equal(6, ids.Distinct().Count());
     }
 }

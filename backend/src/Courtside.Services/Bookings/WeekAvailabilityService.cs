@@ -3,6 +3,7 @@ using Courtside.Core.Abstractions.Repositories;
 using Courtside.Core.Dtos;
 using Courtside.Core.Entities;
 using Courtside.Core.Exceptions;
+using Courtside.Services.Validation;
 
 namespace Courtside.Services.Bookings;
 
@@ -41,7 +42,7 @@ internal sealed class WeekAvailabilityService(
         var endDayNumber = start.DayNumber + (DaysInWeek - 1);
         if (OutOfRange(start.DayNumber, today) || endDayNumber > DateOnly.MaxValue.DayNumber || OutOfRange(endDayNumber, today))
         {
-            throw new RequestValidationException(new Dictionary<string, string[]> { ["start"] = ["Date is out of range."] });
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["start"] = [ServerText.Localize(ServerText.DateOutOfRange)] });
         }
 
         var end = DateOnly.FromDayNumber(endDayNumber);

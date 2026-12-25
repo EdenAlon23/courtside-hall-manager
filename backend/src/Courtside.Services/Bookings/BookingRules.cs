@@ -1,6 +1,7 @@
 using Courtside.Core.Dtos;
 using Courtside.Core.Entities;
 using Courtside.Core.Enums;
+using Courtside.Services.Time;
 using Courtside.Services.Validation;
 
 namespace Courtside.Services.Bookings;
@@ -43,6 +44,12 @@ public static class BookingRules
         bool checkPast = true)
     {
         var errors = new Dictionary<string, string[]>();
+        if (!SupportedDates.IsSupported(startLocal.Year))
+        {
+            // Checked first: the arithmetic below overflows at the ends of the .NET calendar.
+            errors["startLocal"] = [ServerText.Localize(ServerText.DateOutOfRange)];
+            return errors;
+        }
 
         if (durationMinutes < settings.MinBookingMinutes)
         {

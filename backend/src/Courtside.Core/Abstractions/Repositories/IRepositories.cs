@@ -15,6 +15,16 @@ public interface IUserRepository
     /// </summary>
     Task<User?> GetByIdForUpdateAsync(Guid id, CancellationToken ct);
 
+    /// <summary>
+    /// Queues every change that can remove a hall admin (role, status, account deletion) behind one lock until the
+    /// ambient transaction ends, so two of them at once can't leave the hall without an admin. Call it first, inside
+    /// <see cref="IUnitOfWork.ExecuteSeriallyAsync"/>.
+    /// </summary>
+    Task LockAdminChangesAsync(CancellationToken ct);
+
+    /// <summary>Is there another active admin who can really run the hall? The shared demo admin is read-only, so it doesn't count.</summary>
+    Task<bool> AnyOtherHallAdminAsync(Guid userId, CancellationToken ct);
+
     Task<User?> GetByEmailAsync(string normalizedEmail, CancellationToken ct);
     Task<bool> EmailExistsAsync(string normalizedEmail, CancellationToken ct);
     Task<(IReadOnlyList<User> Items, int Total)> SearchAsync(string? search, int page, int pageSize, CancellationToken ct);
@@ -106,6 +116,13 @@ public interface IBookingRepository
 public interface ITeamRepository
 {
     Task<Team?> GetByIdAsync(Guid id, CancellationToken ct);
+
+    /// <summary>
+    /// Locks the team row until the ambient transaction ends, so roster additions to one team queue up and each sees
+    /// the players the previous one saved. Only inside <see cref="IUnitOfWork.ExecuteSeriallyAsync"/>.
+    /// </summary>
+    Task LockAsync(Guid id, CancellationToken ct);
+
     Task<IReadOnlyList<Team>> ListActiveAsync(Guid? coachUserId, CancellationToken ct);
 
     /// <summary>Teams with their coach. Filters combine: coach's teams, or teams where the user is a rostered player.</summary>
@@ -169,8 +186,6 @@ public interface IPrivacyRepository
     Task<MyDataExportDto> BuildExportAsync(User user, DateTimeOffset generatedAt, CancellationToken ct);
 
     Task<int> CountCoachedTeamsAsync(Guid userId, CancellationToken ct);
-
-    Task<int> CountOtherActiveAdminsAsync(Guid userId, CancellationToken ct);
 
     /// <summary>Deletes the user's refresh tokens (with their IP addresses) and AI usage rows. Runs immediately.</summary>
     Task DeleteUserTracesAsync(Guid userId, CancellationToken ct);

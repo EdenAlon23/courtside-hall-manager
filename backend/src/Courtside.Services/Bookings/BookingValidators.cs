@@ -1,4 +1,5 @@
 using Courtside.Core.Dtos;
+using Courtside.Services.Time;
 using Courtside.Services.Validation;
 
 using FluentValidation;
@@ -45,6 +46,8 @@ internal sealed class CreateSeriesRequestValidator : AbstractValidator<CreateSer
         RuleFor(r => r.DayOfWeek).IsInEnum();
         RuleFor(r => r.Area).IsInEnum();
         RuleFor(r => r.DurationMinutes).InclusiveBetween(15, BookingRules.MaxBookingMinutes);
+        RuleFor(r => r.FromDate).Must(d => SupportedDates.IsSupported(d.Year)).WithMessage(_ => ServerText.Localize(ServerText.DateOutOfRange));
+        RuleFor(r => r.ToDate).Must(d => SupportedDates.IsSupported(d.Year)).WithMessage(_ => ServerText.Localize(ServerText.DateOutOfRange));
         RuleFor(r => r.ToDate).GreaterThanOrEqualTo(r => r.FromDate).WithMessage(_ => ServerText.Localize("End date must be on or after the start date."));
         RuleFor(r => r.ToDate)
             .Must((r, to) => to.DayNumber - r.FromDate.DayNumber <= MaxSeriesDays)

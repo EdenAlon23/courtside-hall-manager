@@ -1,5 +1,6 @@
 using Courtside.Core.Dtos;
 using Courtside.Core.Entities;
+using Courtside.Services.Teams;
 
 namespace Courtside.Services.Bookings;
 
@@ -34,5 +35,5 @@ internal static class BookingMappings
 
     /// <summary>BR-05: admin, the person who booked, or the coach of the booking's team.</summary>
     public static bool CanManage(Booking b, CurrentUser user) =>
-        user.IsAdmin || b.BookedByUserId == user.UserId || (b.Team is not null && b.Team.CoachUserId == user.UserId);
+        user.IsAdmin || b.BookedByUserId == user.UserId || (b.Team is not null && user.CanManage(b.Team));
 }

@@ -1,6 +1,7 @@
 using Courtside.Core.Abstractions;
 using Courtside.Core.Abstractions.Repositories;
 using Courtside.Core.Dtos;
+using Courtside.Services.Validation;
 
 namespace Courtside.Services.Audit;
 
@@ -17,9 +18,8 @@ internal sealed class AuditService(IAuditRepository audit, IAuditTrail trail) : 
     public async Task<PagedResult<AuditEntryDto>> SearchAsync(
         string? action, Guid? userId, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, int page, int pageSize, CancellationToken ct)
     {
-        page = Math.Max(1, page);
-        pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
-        var (items, total) = await audit.SearchAsync(new AuditQuery(action?.Trim(), userId, fromUtc, toUtc, page, pageSize), ct);
+        (page, pageSize) = Paging.Clamp(page, pageSize, MaxPageSize);
+        var (items, total) = await audit.SearchAsync(new AuditQuery(action?.Trim(), userId, fromUtc?.ToUniversalTime(), toUtc?.ToUniversalTime(), page, pageSize), ct);
         await trail.RecordNowAsync(AuditActions.AuditViewed, "AuditLog", null, ct, new { action, userId, page });
         return new PagedResult<AuditEntryDto>(items, page, pageSize, total);
     }

@@ -5,6 +5,7 @@ using Courtside.Core.Entities;
 using Courtside.Core.Enums;
 using Courtside.Core.Exceptions;
 using Courtside.Services.Bookings;
+using Courtside.Services.Time;
 
 namespace Courtside.Services.Reports;
 
@@ -28,6 +29,8 @@ internal sealed class UtilizationReportService(
     public async Task<UtilizationReportDto> GetAsync(DateOnly fromDate, DateOnly toDate, Guid? courtId, CancellationToken ct)
     {
         var (from, to) = (fromDate, toDate);
+        SupportedDates.EnsureSupported("from", from);
+        SupportedDates.EnsureSupported("to", to);
         if (to.DayNumber < from.DayNumber || to.DayNumber - from.DayNumber + 1 > MaxRangeDays)
         {
             throw new RequestValidationException(new Dictionary<string, string[]>

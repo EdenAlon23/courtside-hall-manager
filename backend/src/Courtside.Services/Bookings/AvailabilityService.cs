@@ -3,6 +3,7 @@ using Courtside.Core.Abstractions.Repositories;
 using Courtside.Core.Dtos;
 using Courtside.Core.Enums;
 using Courtside.Core.Exceptions;
+using Courtside.Services.Validation;
 
 namespace Courtside.Services.Bookings;
 
@@ -29,7 +30,7 @@ internal sealed class AvailabilityService(
         var today = DateOnly.FromDateTime(BookingRules.ToLocal(now, clock.HallTimeZone));
         if (day.DayNumber - today.DayNumber > MaxDaysAhead || today.DayNumber - day.DayNumber > MaxDaysAhead)
         {
-            throw new RequestValidationException(new Dictionary<string, string[]> { ["day"] = ["Date is out of range."] });
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["day"] = [ServerText.Localize(ServerText.DateOutOfRange)] });
         }
 
         var settings = await hallSettings.GetAsync(ct);

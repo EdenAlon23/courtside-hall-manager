@@ -41,8 +41,7 @@ internal sealed class UserService(
 
     public async Task<PagedResult<AdminUserDto>> SearchAsync(string? search, int page, int pageSize, CancellationToken ct)
     {
-        page = Math.Max(1, page);
-        pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
+        (page, pageSize) = Paging.Clamp(page, pageSize, MaxPageSize);
         var (items, total) = await users.SearchAsync(search?.Trim(), page, pageSize, ct);
         var connected = await players.GetByUserIdsAsync([.. items.Select(u => u.Id)], ct);
         return new PagedResult<AdminUserDto>([.. items.Select(u => u.ToAdminDto(connected.GetValueOrDefault(u.Id)))], page, pageSize, total);
@@ -65,9 +64,10 @@ internal sealed class UserService(
         Player? connectedPlayer = null;
         await unitOfWork.ExecuteSeriallyAsync(async opCt =>
         {
+            await users.LockAdminChangesAsync(opCt);
             // Locks the row before deciding anything: a connect request racing this one either finishes first (and
             // this then sees its committed role/connection) or waits here until this transaction commits.
-            user = await users.GetByIdForUpdateAsync(userId, opCt) ?? throw new NotFoundException(nameof(User), userId);
+            user = await LoadForUpdateAsync(userId, opCt);
             EnsureNotSharedDemo(user);
 
             if (user.Role == role)
@@ -76,6 +76,8 @@ internal sealed class UserService(
                 connectedPlayer = await players.GetByUserIdAsync(userId, opCt);
                 return;
             }
+
+            await EnsureHallKeepsAnAdminAsync(user, opCt);
 
             // Rule: changing the role away from Player also disconnects the card.
             var mustDisconnect = user.Role == UserRole.Player && role != UserRole.Player;
@@ -107,13 +109,19 @@ internal sealed class UserService(
         User user = null!;
         await unitOfWork.ExecuteSeriallyAsync(async opCt =>
         {
-            user = await users.GetByIdForUpdateAsync(userId, opCt) ?? throw new NotFoundException(nameof(User), userId);
+            await users.LockAdminChangesAsync(opCt);
+            user = await LoadForUpdateAsync(userId, opCt);
             EnsureNotSharedDemo(user);
 
             if (user.IsActive == isActive)
             {
                 // No-op: same status again, no sign-out, no audit entry.
                 return;
+            }
+
+            if (!isActive)
+            {
+                await EnsureHallKeepsAnAdminAsync(user, opCt);
             }
 
             user.IsActive = isActive;
@@ -131,7 +139,11 @@ internal sealed class UserService(
 
     public async Task<IReadOnlyList<PlayerCandidateDto>> GetPlayerCandidatesAsync(Guid userId, string? search, CancellationToken ct)
     {
-        var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException(nameof(User), userId);
+        var user = await users.GetByIdAsync(userId, ct);
+        if (user is not { DeletedAt: null })
+        {
+            throw new NotFoundException(nameof(User), userId);
+        }
         EnsureNotSharedDemo(user);
         EnsureIsPlayerAccount(user);
 
@@ -155,7 +167,7 @@ internal sealed class UserService(
         {
             // Locks the row before re-checking the role: a role change racing this one either committed first (and
             // this then sees the new, non-Player role and answers 409) or waits here until this transaction commits.
-            user = await users.GetByIdForUpdateAsync(userId, opCt) ?? throw new NotFoundException(nameof(User), userId);
+            user = await LoadForUpdateAsync(userId, opCt);
             EnsureNotSharedDemo(user);
             EnsureIsPlayerAccount(user);
 
@@ -199,7 +211,7 @@ internal sealed class UserService(
     public async Task DisconnectPlayerAsync(Guid actorId, Guid userId, CancellationToken ct) =>
         await unitOfWork.ExecuteSeriallyAsync(async opCt =>
         {
-            var user = await users.GetByIdForUpdateAsync(userId, opCt) ?? throw new NotFoundException(nameof(User), userId);
+            var user = await LoadForUpdateAsync(userId, opCt);
             EnsureNotSharedDemo(user);
 
             var player = await players.GetByUserIdAsync(userId, opCt);
@@ -211,6 +223,22 @@ internal sealed class UserService(
             await players.DisconnectByUserIdAsync(userId, opCt);
             audit.Record(AuditActions.PlayerDisconnected, nameof(User), userId.ToString(), new { playerId = player.Id }, actorId);
         }, ct);
+
+    /// <summary>Locks and loads the account. A deleted one is gone for the admin too: its row only keeps old bookings linked.</summary>
+    private async Task<User> LoadForUpdateAsync(Guid userId, CancellationToken ct) =>
+        await users.GetByIdForUpdateAsync(userId, ct) is { DeletedAt: null } user ? user : throw new NotFoundException(nameof(User), userId);
+
+    /// <summary>
+    /// An admin can't change themselves, but two admins can demote each other at the same moment. Runs under
+    /// <see cref="IUserRepository.LockAdminChangesAsync"/>, so the second request sees that the first one is done.
+    /// </summary>
+    private async Task EnsureHallKeepsAnAdminAsync(User user, CancellationToken ct)
+    {
+        if (user is { Role: UserRole.Admin, IsActive: true } && !await users.AnyOtherHallAdminAsync(user.Id, ct))
+        {
+            throw new ConflictException(ServerText.Localize(ServerText.LastActiveAdmin));
+        }
+    }
 
     /// <summary>The demo logins must keep working for every visitor, so nobody can demote or deactivate them.</summary>
     private static void EnsureNotSharedDemo(User user)
