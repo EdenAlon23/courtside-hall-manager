@@ -123,6 +123,9 @@ public interface ITeamRepository
     /// </summary>
     Task LockAsync(Guid id, CancellationToken ct);
 
+    /// <summary>Whether an active team would be left without a coach if this account stopped coaching.</summary>
+    Task<bool> AnyActiveForCoachAsync(Guid coachUserId, CancellationToken ct);
+
     Task<IReadOnlyList<Team>> ListActiveAsync(Guid? coachUserId, CancellationToken ct);
 
     /// <summary>Teams with their coach. Filters combine: coach's teams, or teams where the user is a rostered player.</summary>
@@ -184,8 +187,6 @@ public interface IPlayerRepository
 public interface IPrivacyRepository
 {
     Task<MyDataExportDto> BuildExportAsync(User user, DateTimeOffset generatedAt, CancellationToken ct);
-
-    Task<int> CountCoachedTeamsAsync(Guid userId, CancellationToken ct);
 
     /// <summary>Deletes the user's refresh tokens (with their IP addresses) and AI usage rows. Runs immediately.</summary>
     Task DeleteUserTracesAsync(Guid userId, CancellationToken ct);

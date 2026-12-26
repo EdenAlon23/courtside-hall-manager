@@ -22,6 +22,8 @@ public static class ServerText
     public const string PrivacyNotAccepted = "Please confirm you have read the privacy notice.";
     public const string PlayerNoticeRequired = "Confirm the player (or a parent) was told what is stored and why.";
     public const string StillCoaching = "You still coach active teams. Ask the hall admin to assign another coach first.";
+    public const string UserStillCoaching = "This user still coaches active teams. Assign another coach to those teams first.";
+    public const string TeamNeedsCoach = "This team's coach can no longer coach. Choose another coach before activating the team.";
     public const string LastAdmin = "You are the only admin. Make someone else an admin before deleting your account.";
     public const string LastActiveAdmin = "This is the only active hall admin. Make someone else an admin first.";
     public const string WrongPassword = "Password is incorrect.";
@@ -88,6 +90,8 @@ public static class ServerText
         [PrivacyNotAccepted] = "יש לאשר שקראת את הודעת הפרטיות.",
         [PlayerNoticeRequired] = "יש לאשר שהשחקן (או ההורה) יודע אילו פרטים נשמרים ולמה.",
         [StillCoaching] = "את/ה עדיין מאמן/ת קבוצות פעילות. יש לבקש ממנהל האולם להעביר אותן למאמן אחר קודם.",
+        [UserStillCoaching] = "המשתמש/ת עדיין מאמן/ת קבוצות פעילות. יש להעביר אותן למאמן אחר קודם.",
+        [TeamNeedsCoach] = "מאמן הקבוצה כבר לא יכול לאמן. יש לבחור מאמן אחר לפני הפעלת הקבוצה.",
         [LastAdmin] = "את/ה המנהל/ת היחיד/ה. יש למנות מנהל נוסף לפני מחיקת החשבון.",
         [LastActiveAdmin] = "זה מנהל האולם הפעיל היחיד. יש למנות מנהל נוסף קודם.",
         [WrongPassword] = "הסיסמה שגויה.",

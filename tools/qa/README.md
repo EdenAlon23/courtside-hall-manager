@@ -5,7 +5,7 @@ Two scripts that re-run the edge-case audit from [docs/qa](../../docs/qa). They 
 
 | Script | What it checks |
 | --- | --- |
-| `edge-case-audit.mjs` | ~235 API probes: auth (lockout, JWT tampering, refresh rotation, deactivation), the read-only demo admin, IDOR across 19 endpoints, booking rules and races, half courts, payments, players/games/images, messages, AI, settings, user administration, roster import, reports, week view, audit log, privacy rights, extreme input (NUL characters, year 9999, huge page numbers, UTC offsets), the last hall admin, generic HTTP. |
+| `edge-case-audit.mjs` | ~240 API probes: auth (lockout, JWT tampering, refresh rotation, deactivation), the read-only demo admin, IDOR across 19 endpoints, booking rules and races, half courts, payments, players/games/images, messages, AI, settings, user administration, roster import, reports, week view, audit log, privacy rights, extreme input (NUL characters, year 9999, huge page numbers, UTC offsets), the last hall admin, generic HTTP. |
 | `ui-sweep.cjs` | Every page × 3 demo roles × Hebrew/English × 4 screen sizes, phone to desktop, plus the admin-only screens as a real admin when `QA_DB_URL` is set (~550 page loads, all languages and roles in parallel, ~3 minutes): blank or stuck pages, horizontal overflow, console errors, `dir`/`lang`, Hebrew text in English mode. |
 
 Every finding that gets fixed also gets an xUnit gate in

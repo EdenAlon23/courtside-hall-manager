@@ -308,15 +308,18 @@ await req('PATCH', `/users/${exCoach.id}/role`, { token: admin, body: { role: 'C
 let exToken = await login(exCoach.email, exCoach.password)
 const exTeam = (await req('POST', '/teams', { token: exToken, body: { name: `Ex ${run}`, ageGroup: 'U18', color: '#112233', isActive: true } })).j.id
 const exBooking = (await req('POST', '/bookings', { token: exToken, body: { courtId: C2, teamId: exTeam, startLocal: `${futureDay()}T20:00:00`, durationMinutes: 60, area: 'Full' } })).j.id
-const demoted = await req('PATCH', `/users/${exCoach.id}/role`, { token: admin, body: { role: 'Player' } })
-info('demoting a coach of an active team', demoted.s)
-if (demoted.s === 200) {
-  exToken = await login(exCoach.email, exCoach.password)
-  check('demoted coach cannot read the team events', (r = await req('GET', `/teams/${exTeam}/events`, { token: exToken })).s === 404, r.s)
-  check('demoted coach cannot read the team games', (r = await req('GET', `/teams/${exTeam}/games`, { token: exToken })).s === 404, r.s)
-  check('demoted coach cannot read the team image', (r = await req('GET', `/teams/${exTeam}/image`, { token: exToken })).s === 404, r.s)
-  info('demoted coach reads own old booking', (await req('GET', `/bookings/${exBooking}`, { token: exToken })).s)
-}
+const exTeamBody = { name: `Ex ${run}`, ageGroup: 'U18', color: '#112233', isActive: true }
+const demote = () => req('PATCH', `/users/${exCoach.id}/role`, { token: admin, body: { role: 'Player' } })
+check('coach of an active team cannot become a player', (r = await demote()).s === 409, r.s)
+r = await req('PUT', `/teams/${exTeam}`, { token: admin, body: { ...exTeamBody, isActive: false } })
+check('coach of an inactive team can become a player', r.s === 200 && (r = await demote()).s === 200, r.s)
+exToken = await login(exCoach.email, exCoach.password)
+check('demoted coach cannot read the team events', (r = await req('GET', `/teams/${exTeam}/events`, { token: exToken })).s === 404, r.s)
+check('demoted coach cannot read the team games', (r = await req('GET', `/teams/${exTeam}/games`, { token: exToken })).s === 404, r.s)
+check('demoted coach cannot read the team image', (r = await req('GET', `/teams/${exTeam}/image`, { token: exToken })).s === 404, r.s)
+info('demoted coach reads own old booking', (await req('GET', `/bookings/${exBooking}`, { token: exToken })).s)
+check('team cannot be reactivated with a demoted coach', (r = await req('PUT', `/teams/${exTeam}`, { token: admin, body: exTeamBody })).s === 409, r.s)
+check('team can be reactivated with another coach', (r = await req('PUT', `/teams/${exTeam}`, { token: admin, body: { ...exTeamBody, coachUserId: realAdminCreds.id } })).s === 200, r.s)
 
 section = 'privacy'
 const leaver = await register('leaver')

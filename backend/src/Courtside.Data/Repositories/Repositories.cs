@@ -132,6 +132,9 @@ internal sealed class TeamRepository(CourtsideDbContext db) : ITeamRepository
     public Task LockAsync(Guid id, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync($"""SELECT 1 FROM "Teams" WHERE "Id" = {id} FOR UPDATE""", ct);
 
+    public Task<bool> AnyActiveForCoachAsync(Guid coachUserId, CancellationToken ct) =>
+        db.Teams.AnyAsync(t => t.CoachUserId == coachUserId && t.IsActive, ct);
+
     public async Task<IReadOnlyList<Team>> ListActiveAsync(Guid? coachUserId, CancellationToken ct) =>
         await db.Teams.AsNoTracking().Include(t => t.Coach)
             .Where(t => t.IsActive && (coachUserId == null || t.CoachUserId == coachUserId))

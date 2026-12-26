@@ -48,6 +48,7 @@ JSON of sign-in and of the profile does not change.
 |---|---|
 | The user or the card does not exist, or the card is on no team | `404` |
 | The account's role is not `Player` | `409` |
+| Changing the role to `Player` while the account coaches an active team | `409`, until the admin assigns another coach |
 | The account is a shared demo account | `403` |
 | The card is already connected to another account, or the account to another card | `409`, also when two requests arrive together |
 | The same connection again | `200` |

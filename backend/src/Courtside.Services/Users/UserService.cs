@@ -28,6 +28,7 @@ public interface IUserService
 internal sealed class UserService(
     IUserRepository users,
     IPlayerRepository players,
+    ITeamRepository teams,
     IRefreshTokenRepository refreshTokens,
     IUnitOfWork unitOfWork,
     IAuditTrail audit,
@@ -78,6 +79,13 @@ internal sealed class UserService(
             }
 
             await EnsureHallKeepsAnAdminAsync(user, opCt);
+
+            // Coaches and admins can both coach; a player can't. TeamService locks the same row when it assigns a coach,
+            // so a team can't be handed to this account between the check and the commit.
+            if (role == UserRole.Player && await teams.AnyActiveForCoachAsync(userId, opCt))
+            {
+                throw new ConflictException(ServerText.Localize(ServerText.UserStillCoaching));
+            }
 
             // Rule: changing the role away from Player also disconnects the card.
             var mustDisconnect = user.Role == UserRole.Player && role != UserRole.Player;
