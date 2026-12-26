@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 
 using Courtside.Core.Abstractions;
@@ -70,26 +71,42 @@ internal sealed class TeamService(
             throw new ConflictException("A team with this name already exists.");
         }
 
-        var coach = await ResolveCoachAsync(user, request.CoachUserId, ct);
-        var team = new Team
+        Team team = null!;
+        await unitOfWork.ExecuteSeriallyAsync(async opCt =>
         {
-            Id = Guid.CreateVersion7(),
-            Name = request.Name.Trim(),
-            AgeGroup = Clean(request.AgeGroup),
-            Color = request.Color.ToUpperInvariant(),
-            IsActive = true,
-            CoachUserId = coach.Id,
-            Coach = coach,
-            CreatedAt = clock.UtcNow,
-        };
-        teams.Add(team);
-        await unitOfWork.SaveChangesAsync(ct);
+            var coach = await ResolveCoachAsync(user, request.CoachUserId, opCt);
+            team = new Team
+            {
+                Id = Guid.CreateVersion7(),
+                Name = request.Name.Trim(),
+                AgeGroup = Clean(request.AgeGroup),
+                Color = request.Color.ToUpperInvariant(),
+                IsActive = true,
+                CoachUserId = coach.Id,
+                Coach = coach,
+                CreatedAt = clock.UtcNow,
+            };
+            teams.Add(team);
+        }, ct);
         return ToDto(team, 0, user);
     }
 
     public async Task<TeamDetailsDto> UpdateAsync(CurrentUser user, Guid id, UpsertTeamRequest request, CancellationToken ct)
     {
         await validator.EnsureValidAsync(request, ct);
+        Team team = null!;
+        await unitOfWork.ExecuteSeriallyAsync(async opCt =>
+        {
+            await teams.LockAsync(id, opCt);
+            team = await ApplyUpdateAsync(user, id, request, opCt);
+        }, ct);
+
+        var counts = await teams.CountMembersAsync([team.Id], ct);
+        return ToDto(team, counts.GetValueOrDefault(team.Id), user);
+    }
+
+    private async Task<Team> ApplyUpdateAsync(CurrentUser user, Guid id, UpsertTeamRequest request, CancellationToken ct)
+    {
         var team = await teams.GetByIdAsync(id, ct);
         if (team is null || !user.CanManage(team))
         {
@@ -110,15 +127,17 @@ internal sealed class TeamService(
             team.Coach = await ResolveCoachAsync(user, coachId, ct);
             team.CoachUserId = coachId;
         }
+        else if (request.IsActive && !team.IsActive && !CanCoach(await LoadCoachForUpdateAsync(team.CoachUserId, ct)))
+        {
+            // While a team is inactive its coach may move to another role, so check again before it comes back.
+            throw new ConflictException(ServerText.Localize(ServerText.TeamNeedsCoach));
+        }
 
         team.Name = request.Name.Trim();
         team.AgeGroup = Clean(request.AgeGroup);
         team.Color = request.Color.ToUpperInvariant();
         team.IsActive = request.IsActive;
-        await unitOfWork.SaveChangesAsync(ct);
-
-        var counts = await teams.CountMembersAsync([team.Id], ct);
-        return ToDto(team, counts.GetValueOrDefault(team.Id), user);
+        return team;
     }
 
     public async Task<IReadOnlyList<CoachOptionDto>> ListCoachesAsync(CancellationToken ct) =>
@@ -127,13 +146,22 @@ internal sealed class TeamService(
     private async Task<User> ResolveCoachAsync(CurrentUser user, Guid? requestedCoachId, CancellationToken ct)
     {
         var coachId = user.IsAdmin ? requestedCoachId ?? user.UserId : user.UserId;
-        var coach = await users.GetByIdAsync(coachId, ct);
-        if (coach is null || !coach.IsActive || coach.Role is not (UserRole.Coach or UserRole.Admin))
+        var coach = await LoadCoachForUpdateAsync(coachId, ct);
+        if (!CanCoach(coach))
         {
             throw new RequestValidationException(new Dictionary<string, string[]> { ["coachUserId"] = ["The coach must be an active coach or admin."] });
         }
         return coach;
     }
+
+    /// <summary>
+    /// Locks the account until the team is saved. A role change to Player locks the same row and then looks for active
+    /// teams, so whichever comes second sees what the first one committed.
+    /// </summary>
+    private Task<User?> LoadCoachForUpdateAsync(Guid coachId, CancellationToken ct) => users.GetByIdForUpdateAsync(coachId, ct);
+
+    private static bool CanCoach([NotNullWhen(true)] User? user) =>
+        user is { IsActive: true, Role: UserRole.Coach or UserRole.Admin };
 
     private static TeamDetailsDto ToDto(Team t, int playerCount, CurrentUser user) =>
         new(t.Id, t.Name, t.AgeGroup, t.Color, t.IsActive, t.CoachUserId, t.Coach?.FullName ?? string.Empty, playerCount, user.CanManage(t), t.ImageUpdatedAt);

@@ -51,9 +51,6 @@ internal sealed class PrivacyRepository(CourtsideDbContext db) : IPrivacyReposit
         return new MyDataExportDto(generatedAt, profile, cards, bookings, sent, received, rsvps, aiRequests);
     }
 
-    public Task<int> CountCoachedTeamsAsync(Guid userId, CancellationToken ct) =>
-        db.Teams.CountAsync(t => t.CoachUserId == userId && t.IsActive, ct);
-
     public async Task DeleteUserTracesAsync(Guid userId, CancellationToken ct)
     {
         await db.RefreshTokens.Where(t => t.UserId == userId).ExecuteDeleteAsync(ct);

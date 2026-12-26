@@ -24,6 +24,7 @@ internal sealed class PrivacyService(
     IUserRepository users,
     IPlayerRepository players,
     IPrivacyRepository privacy,
+    ITeamRepository teams,
     IUnitOfWork unitOfWork,
     IPasswordHasher passwordHasher,
     IValidator<DeleteAccountRequest> deleteValidator,
@@ -77,7 +78,7 @@ internal sealed class PrivacyService(
         }
 
         // The hall must keep working: teams need a coach and the hall needs an admin.
-        if (await privacy.CountCoachedTeamsAsync(user.Id, ct) > 0)
+        if (await teams.AnyActiveForCoachAsync(user.Id, ct))
         {
             throw new ConflictException(ServerText.Localize(ServerText.StillCoaching));
         }

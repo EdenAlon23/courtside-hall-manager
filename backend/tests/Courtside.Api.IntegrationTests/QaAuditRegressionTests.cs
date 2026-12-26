@@ -398,19 +398,68 @@ public sealed class QaAuditRegressionTests(CourtsideApiFactory factory)
     // ---- Finding 3: a coach who lost the role still read the team's events ----
 
     [Fact]
-    public async Task DemotedCoach_LosesAccessToTheTeam()
+    public async Task CoachOfAnActiveTeam_CannotBecomeAPlayer_UntilTheTeamHasAnotherCoach()
+    {
+        var (email, password) = await factory.NewCoachCredentialsAsync();
+        var coach = await StaffHelpers.LoginAsync(factory.CreateClient(), email, password);
+        var coachId = await UserIdAsync(coach);
+        var teamId = await NewTeamAsync(coach);
+        var admin = await factory.LoginAsAsync("Admin");
+        Task<HttpResponseMessage> SetRole(string role) => admin.PatchAsJsonAsync($"/api/v1/users/{coachId}/role", new { role });
+
+        var blocked = await SetRole("Player");
+        Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
+        Assert.Contains("מאמן אחר", (await blocked.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("title").GetString(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, (await coach.GetAsync($"/api/v1/teams/{teamId}/events")).StatusCode); // still signed in, still the coach
+
+        // An admin can coach too, so moving between the two staff roles leaves no team without a coach.
+        (await SetRole("Admin")).EnsureSuccessStatusCode();
+        (await SetRole("Coach")).EnsureSuccessStatusCode();
+
+        (await PutTeamAsync(admin, teamId, isActive: true, await UserIdAsync(admin))).EnsureSuccessStatusCode();
+        (await SetRole("Player")).EnsureSuccessStatusCode();
+        var demoted = await StaffHelpers.LoginAsync(factory.CreateClient(), email, password);
+        Assert.Equal(HttpStatusCode.NotFound, (await demoted.GetAsync($"/api/v1/teams/{teamId}/events")).StatusCode);
+    }
+
+    [Fact]
+    public async Task InactiveTeam_LosesItsCoach_AndNeedsAnotherOneToComeBack()
     {
         var (email, password) = await factory.NewCoachCredentialsAsync();
         var coach = await StaffHelpers.LoginAsync(factory.CreateClient(), email, password);
         var teamId = await NewTeamAsync(coach);
-        Assert.Equal(HttpStatusCode.OK, (await coach.GetAsync($"/api/v1/teams/{teamId}/events")).StatusCode);
-
         var admin = await factory.LoginAsAsync("Admin");
+        (await PutTeamAsync(admin, teamId, isActive: false, null)).EnsureSuccessStatusCode();
         (await admin.PatchAsJsonAsync($"/api/v1/users/{await UserIdAsync(coach)}/role", new { role = "Player" })).EnsureSuccessStatusCode();
-        var demoted = await StaffHelpers.LoginAsync(factory.CreateClient(), email, password);
 
+        // The team row still names the demoted coach, which must not give them access.
+        var demoted = await StaffHelpers.LoginAsync(factory.CreateClient(), email, password);
         Assert.Equal(HttpStatusCode.NotFound, (await demoted.GetAsync($"/api/v1/teams/{teamId}/events")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Conflict, (await PutTeamAsync(admin, teamId, isActive: true, null)).StatusCode);
+        (await PutTeamAsync(admin, teamId, isActive: true, await UserIdAsync(admin))).EnsureSuccessStatusCode();
     }
+
+    [Fact]
+    public async Task AssigningATeamWhileItsCoachIsDemoted_NeverLeavesATeamWithoutACoach()
+    {
+        var admin = await factory.LoginAsAsync("Admin");
+        for (var round = 0; round < 8; round++)
+        {
+            var (email, password) = await factory.NewCoachCredentialsAsync();
+            var coachId = await UserIdAsync(await StaffHelpers.LoginAsync(factory.CreateClient(), email, password));
+
+            var results = await Task.WhenAll(
+                admin.PostAsJsonAsync("/api/v1/teams", new { name = $"Race {Guid.NewGuid():N}"[..30], color = "#112233", isActive = true, coachUserId = coachId }),
+                admin.PatchAsJsonAsync($"/api/v1/users/{coachId}/role", new { role = "Player" }));
+
+            // Exactly one wins: the team is saved and the demotion refused, or the other way round.
+            Assert.Single(results, r => r.IsSuccessStatusCode);
+        }
+    }
+
+    private static Task<HttpResponseMessage> PutTeamAsync(HttpClient client, Guid teamId, bool isActive, Guid? coachUserId) =>
+        client.PutAsJsonAsync($"/api/v1/teams/{teamId}", new { name = $"T {teamId:N}"[..30], color = "#112233", isActive, coachUserId });
 
     // ---- Finding 4: a deleted account could be reactivated and promoted ----
 
