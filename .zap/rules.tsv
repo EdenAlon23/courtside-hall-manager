@@ -7,3 +7,4 @@
 10111	IGNORE	(Authentication request identified: informational, marks /api/v1/auth/login so a scan can be configured to log in)
 10112	IGNORE	(Session management response identified: informational, the access token is returned in the body by design)
 120000	IGNORE	(Information in localStorage: only the cs_session_hint flag and the UI language are stored, never a token; the refresh token is an HttpOnly cookie)
+10027	IGNORE	(Suspicious comments: the minified bundle has no comments; the scanner matches words such as "admin" and "user" inside code)
