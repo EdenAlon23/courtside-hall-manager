@@ -1,4 +1,5 @@
 import { ApiError, isEndpointMissing } from '../services/apiClient'
+import { conflictMessage } from '../utils/apiErrors'
 import { t } from '../i18n'
 
 const STATUS_MESSAGES: Partial<Record<number, string>> = {
@@ -11,10 +12,7 @@ const STATUS_MESSAGES: Partial<Record<number, string>> = {
 
 function messageFor(error: unknown): string {
   if (!(error instanceof ApiError)) return t('אין חיבור לשרת. נסו שוב בעוד רגע.')
-  // A 409 has many causes (a taken name, the last admin, a team without a coach). Only the server knows which, and it
-  // answers in the page's language.
-  if (error.status === 409 && error.problem.title) return error.problem.title
-  return STATUS_MESSAGES[error.status] ?? t('משהו השתבש. נסו שוב.')
+  return conflictMessage(error) ?? STATUS_MESSAGES[error.status] ?? t('משהו השתבש. נסו שוב.')
 }
 
 /** Turns an API error into a short Hebrew message for the top of a form. */

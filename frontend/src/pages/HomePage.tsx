@@ -1,6 +1,8 @@
+import { lazy, Suspense } from 'react'
 import { Link } from 'react-router'
 import { Basketball } from '../components/Basketball'
 import { ApiStatusBadge } from '../components/ApiStatusBadge'
+import { BallLoader } from '../components/BallLoader'
 import { useAuth } from '../hooks/useAuth'
 import { DirectionsLinks } from '../components/ExternalLinks'
 import { t } from '../i18n'
@@ -19,10 +21,25 @@ const STATS = [
 ] as const
 
 const primaryLink =
-  'inline-flex min-h-12 items-center rounded-xl bg-brand-600 bg-[linear-gradient(180deg,rgb(255_255_255/0.14),transparent)] px-6 font-semibold text-snow shadow-glow transition hover:bg-brand-500 active:scale-[0.97]'
+  'inline-flex min-h-12 items-center rounded-xl bg-brand-600 bg-[linear-gradient(180deg,rgb(255_255_255/0.14),transparent)] px-6 font-semibold text-snow shadow-glow transition hover:bg-brand-800 active:scale-[0.97]'
 
+// Visitors never download the personal page.
+const HomeDashboard = lazy(() => import('../components/home/HomeDashboard').then((m) => ({ default: m.HomeDashboard })))
+
+/** `/`: the personal page for a signed-in user, the marketing page for a visitor. */
 export function HomePage() {
-  const { user } = useAuth()
+  const { user, status } = useAuth()
+  // The session is being restored (only when this browser had one): wait, instead of flashing the marketing page.
+  if (status === 'loading') return <BallLoader />
+  if (!user) return <MarketingPage />
+  return (
+    <Suspense fallback={<BallLoader />}>
+      <HomeDashboard key={user.id} user={user} />
+    </Suspense>
+  )
+}
+
+function MarketingPage() {
   return (
     <div className="space-y-12">
       <section className="relative grid items-center gap-8 pt-4 sm:grid-cols-[1.3fr_1fr] sm:pt-10">
@@ -41,28 +58,17 @@ export function HomePage() {
           <p className="max-w-xl text-lg text-slate-600">{t('מגרשים, קבוצות, שחקנים, יומן והודעות במקום אחד, עם עוזר AI שמבין עברית.')}</p>
           <ApiStatusBadge />
           <DirectionsLinks />
-          {user ? (
-            <div className="flex flex-wrap items-center gap-4">
-              <Link to="/calendar" className={primaryLink}>
-                {t('ליומן האולם')}
-              </Link>
-              <p>
-                {t('שלום,')} <span className="font-bold">{user.fullName}</span>
-              </p>
-            </div>
-          ) : (
-            <div className="flex flex-wrap gap-3">
-              <Link to="/login" className={primaryLink}>
-                {t('כניסה לדמו')}
-              </Link>
-              <Link
-                to="/calendar"
-                className="inline-flex min-h-12 items-center rounded-xl bg-white px-6 font-semibold ring-1 ring-slate-300 transition hover:ring-brand-500/60"
-              >
-                {t('צפייה ביומן הפנוי')}
-              </Link>
-            </div>
-          )}
+          <div className="flex flex-wrap gap-3">
+            <Link to="/login" className={primaryLink}>
+              {t('כניסה לדמו')}
+            </Link>
+            <Link
+              to="/calendar"
+              className="inline-flex min-h-12 items-center rounded-xl bg-white px-6 font-semibold ring-1 ring-slate-300 transition hover:ring-brand-500/60"
+            >
+              {t('צפייה ביומן הפנוי')}
+            </Link>
+          </div>
         </div>
         <HeroCourt />
       </section>

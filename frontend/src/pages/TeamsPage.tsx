@@ -6,6 +6,7 @@ import { TeamFormDialog } from '../components/TeamFormDialog'
 import { useAuth } from '../hooks/useAuth'
 import { useCoaches, useSaveTeam, useTeamList } from '../hooks/useTeams'
 import { BallLoader } from '../components/BallLoader'
+import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n'
 
 /** Admin: every team. Coach: the teams they coach. Each card leads to the team's roster, events and messages. */
@@ -24,12 +25,14 @@ export function TeamsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">{isAdmin ? t('כל הקבוצות') : t('הקבוצות שלי')}</h1>
-        <Button onClick={openCreate} disabled={isAdmin && !coaches.data}>
-          {t('+ קבוצה חדשה')}
-        </Button>
-      </div>
+      <PageHeader
+        title={isAdmin ? t('כל הקבוצות') : t('הקבוצות שלי')}
+        actions={
+          <Button onClick={openCreate} disabled={isAdmin && !coaches.data}>
+            {t('+ קבוצה חדשה')}
+          </Button>
+        }
+      />
 
       {teams.isPending ? <BallLoader label={t('טוען קבוצות…')} /> : null}
       {teams.isError ? <p className="text-red-700">{t('לא הצלחנו לטעון את הקבוצות.')}</p> : null}

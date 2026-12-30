@@ -8,6 +8,7 @@ import { useAuth } from '../hooks/useAuth'
 import { isSharedDemoAccount } from '../models/auth'
 import { AUDIT_ACTION_LABELS, AUDIT_FILTERS } from '../utils/auditLabels'
 import { formatHallDateTime } from '../utils/dateFormat'
+import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n'
 
 /**
@@ -24,12 +25,10 @@ export function AuditLogPage() {
 
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-black sm:text-3xl">{t('יומן ביקורת')}</h1>
-        <p className="text-sm text-slate-600">
-          {t('כל פעולה על מידע אישי: מי, מה, מתי ומאיזו כתובת. אי אפשר לערוך או למחוק רשומות, והן נמחקות אוטומטית אחרי 12 חודשים.')}
-        </p>
-      </header>
+      <PageHeader
+        title={t('יומן ביקורת')}
+        subtitle={t('כל פעולה על מידע אישי: מי, מה, מתי ומאיזו כתובת. אי אפשר לערוך או למחוק רשומות, והן נמחקות אוטומטית אחרי 12 חודשים.')}
+      />
 
       {isDemo ? (
         <p role="note" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-200">

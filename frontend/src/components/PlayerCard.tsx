@@ -2,6 +2,7 @@ import type { RosterEntry } from '../models/team'
 import { formatPhone, telHref, whatsAppHref } from '../utils/phone'
 import { MEMBER_ROLE_LABELS } from '../utils/teamLabels'
 import { Button } from './Button'
+import { Icon } from './Icon'
 import { t } from '../i18n'
 
 interface PlayerCardProps {
@@ -11,12 +12,12 @@ interface PlayerCardProps {
   onRemove: (player: RosterEntry) => void
 }
 
-const linkClass = 'inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-semibold ring-1 ring-slate-300 hover:bg-slate-50'
+const linkClass = 'inline-flex min-h-9 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold ring-1 ring-slate-300 hover:bg-slate-50'
 
 /** One roster row: tap-to-call and WhatsApp links are plain URLs, so they work on any phone without integration. */
 export function PlayerCard({ player, canManage, onEdit, onRemove }: PlayerCardProps) {
   return (
-    <li className="flex flex-col gap-3 card rounded-2xl p-4 shadow-sm ring-1 ring-slate-200 sm:flex-row sm:items-center">
+    <li className="card flex flex-wrap items-center gap-3 rounded-2xl p-3 shadow-sm ring-1 ring-slate-200 sm:flex-nowrap">
       <span
         className="grid size-11 shrink-0 place-items-center rounded-full bg-slate-100 font-bold tabular-nums text-slate-700"
         aria-hidden="true"
@@ -47,9 +48,10 @@ export function PlayerCard({ player, canManage, onEdit, onRemove }: PlayerCardPr
           ) : null}
         </p>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <a className={linkClass} href={telHref(player.phoneE164)} aria-label={t('התקשרות ל{name}', { name: player.fullName })}>
-          {t('📞 חיוג')}
+      <div className="flex w-full flex-wrap gap-1.5 sm:w-auto">
+        <a className={linkClass} href={telHref(player.phoneE164)} aria-label={t('חיוג ל{name}', { name: player.fullName })}>
+          <Icon name="phone" className="size-4" />
+          {t('חיוג')}
         </a>
         <a
           className={linkClass}
@@ -58,14 +60,15 @@ export function PlayerCard({ player, canManage, onEdit, onRemove }: PlayerCardPr
           rel="noopener noreferrer"
           aria-label={t('WhatsApp ל{name}', { name: player.fullName })}
         >
-          💬 WhatsApp
+          <Icon name="chat" className="size-4" />
+          WhatsApp
         </a>
         {canManage ? (
           <>
-            <Button variant="secondary" onClick={() => onEdit(player)}>
+            <Button variant="secondary" size="sm" onClick={() => onEdit(player)}>
               {t('עריכה')}
             </Button>
-            <Button variant="ghost" onClick={() => onRemove(player)}>
+            <Button variant="quietDanger" size="sm" className="ms-auto sm:ms-0" onClick={() => onRemove(player)}>
               {t('הסרה')}
             </Button>
           </>

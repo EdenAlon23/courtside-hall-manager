@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react'
 
 interface ModalProps {
   title: string
+  /** `sheet` sits at the bottom edge of the screen, near the thumb. */
+  variant?: 'dialog' | 'sheet'
   onClose: () => void
   children: ReactNode
 }
@@ -32,11 +34,16 @@ function focusPageHeading(): void {
   fallback.focus()
 }
 
+const VARIANTS = {
+  dialog: 'm-auto max-h-[calc(100dvh-2rem)] w-[min(34rem,calc(100%-2rem))] rounded-2xl',
+  sheet: 'mx-auto mt-auto mb-0 max-h-[calc(100dvh-4rem)] w-full max-w-lg rounded-t-3xl pb-[env(safe-area-inset-bottom)]',
+} as const
+
 /**
  * Shared native <dialog> wrapper: focus trap, Esc-to-close and backdrop come from the browser.
  * Esc fires onClose; a "Cancel" button calls onClose directly and the parent unmounts the dialog.
  */
-export function Modal({ title, onClose, children }: ModalProps) {
+export function Modal({ title, variant = 'dialog', onClose, children }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)
   const titleId = `modal-${title.replace(/\s+/g, '-')}`
@@ -54,7 +61,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
       ref={dialogRef}
       onClose={onClose}
       aria-labelledby={titleId}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(34rem,calc(100%-2rem))] overflow-y-auto rounded-2xl bg-white p-0 text-ink shadow-xl ring-1 ring-slate-200 backdrop:bg-night/70 backdrop:backdrop-blur-sm animate-pop"
+      className={`overflow-y-auto bg-white p-0 text-ink shadow-xl ring-1 ring-slate-200 backdrop:bg-night/70 backdrop:backdrop-blur-sm animate-pop ${VARIANTS[variant]}`}
     >
       <div className="space-y-4 p-5">
         <h2 id={titleId} className="text-lg font-bold">

@@ -221,10 +221,10 @@ public sealed class EventsController(IEventService eventService) : ControllerBas
     [Authorize(Policy = Policies.CoachOrAdmin)]
     public Task<TeamEventDto> Cancel(Guid id, CancellationToken ct) => eventService.CancelAsync(User.ToCurrentUser(), id, ct);
 
-    /// <summary>Going / NotGoing / Maybe. Only rostered players with an app account, until the event starts.</summary>
+    /// <summary>Going / NotGoing / Maybe. Only rostered players with an app account, until the event starts. 409 when it moved since the player saw it.</summary>
     [HttpPut("{id:guid}/rsvp")]
     public Task<TeamEventDto> Rsvp(Guid id, RsvpRequest request, CancellationToken ct) =>
-        eventService.RsvpAsync(User.ToCurrentUser(), id, request.Status, ct);
+        eventService.RsvpAsync(User.ToCurrentUser(), id, request, ct);
 
     /// <summary>Every roster player with their answer (null = no answer yet).</summary>
     [HttpGet("{id:guid}/rsvps")]

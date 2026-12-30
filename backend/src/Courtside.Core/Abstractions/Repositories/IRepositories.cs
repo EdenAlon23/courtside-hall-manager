@@ -92,6 +92,15 @@ public interface IBookingRepository
 
     Task<IReadOnlyList<Booking>> ListAsync(BookingQuery query, CancellationToken ct);
 
+    /// <summary>
+    /// How many active (Pending/Confirmed) bookings start after <c>FromUtc</c> and before <c>ToUtc</c>, with the same
+    /// filters and visibility as <see cref="ListAsync"/>.
+    /// </summary>
+    Task<int> CountActiveStartingAsync(BookingQuery query, CancellationToken ct);
+
+    /// <summary>Requests still waiting for the hall manager: Pending bookings that have not started.</summary>
+    Task<int> CountPendingAsync(DateTimeOffset nowUtc, CancellationToken ct);
+
     /// <summary>Active (non-cancelled) bookings that overlap [fromUtc, toUtc) on the given courts. Optionally ignores one booking (when moving it).</summary>
     Task<IReadOnlyList<BusyRangeDto>> GetBusyRangesAsync(IReadOnlyCollection<Guid> courtIds, DateTimeOffset fromUtc, DateTimeOffset toUtc, Guid? excludeBookingId, CancellationToken ct);
 
@@ -107,6 +116,13 @@ public interface IBookingRepository
 
     /// <summary>Active half-court bookings on the court that have not ended yet.</summary>
     Task<bool> AnyUpcomingHalfBookingsAsync(Guid courtId, DateTimeOffset nowUtc, CancellationToken ct);
+
+    /// <summary>
+    /// Queues this transaction behind every other booking write on these courts (the lock a normal save takes too), so
+    /// what it reads next stays true until it commits. Only inside <see cref="IUnitOfWork.ExecuteSeriallyAsync"/>, and
+    /// always before any <see cref="ITeamEventRepository"/> lock: courts first, then events, so nothing can deadlock.
+    /// </summary>
+    Task LockCourtsAsync(IReadOnlyCollection<Guid> courtIds, CancellationToken ct);
 
     void Add(Booking booking);
     void AddSeries(RecurringSeries series);
@@ -127,6 +143,7 @@ public interface ITeamRepository
     Task<bool> AnyActiveForCoachAsync(Guid coachUserId, CancellationToken ct);
 
     Task<IReadOnlyList<Team>> ListActiveAsync(Guid? coachUserId, CancellationToken ct);
+    Task<int> CountActiveForCoachAsync(Guid coachUserId, CancellationToken ct);
 
     /// <summary>Teams with their coach. Filters combine: coach's teams, or teams where the user is a rostered player.</summary>
     Task<IReadOnlyList<Team>> ListAsync(bool includeInactive, Guid? coachUserId, Guid? memberUserId, CancellationToken ct);
@@ -212,6 +229,22 @@ public interface ITeamEventRepository
     Task<IReadOnlyList<TeamEvent>> ListByBookingAsync(Guid bookingId, CancellationToken ct);
 
     /// <summary>
+    /// Locks the event row until the ambient transaction ends, then reads it with its team and answers. Answering and
+    /// moving both go through this lock, so an answer can't slip in while the time changes. Only inside
+    /// <see cref="IUnitOfWork.ExecuteSeriallyAsync"/>, and after any court lock.
+    /// </summary>
+    Task<TeamEvent?> GetByIdForUpdateAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Same lock and read for the events linked to a booking, for moving them with it.</summary>
+    Task<IReadOnlyList<TeamEvent>> ListByBookingForUpdateAsync(Guid bookingId, CancellationToken ct);
+
+    /// <summary>
+    /// Roster places without an answer, over the non-cancelled events of the coach's active teams that start after
+    /// <paramref name="fromUtc"/> and before <paramref name="toUtc"/>. Answers of players who left the team don't count.
+    /// </summary>
+    Task<int> CountMissingAnswersAsync(Guid coachUserId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct);
+
+    /// <summary>
     /// Non-cancelled events of one team whose start falls in [fromUtc, toUtc), with their RSVPs. For the RSVP
     /// report (rule 1): the caller passes a toUtc already capped at "now", so an event that hasn't started yet
     /// never counts.
@@ -234,6 +267,9 @@ public interface IMessageRepository
     Task<bool> RecentDuplicateExistsAsync(Guid senderUserId, Guid? teamId, string body, DateTimeOffset sinceUtc, CancellationToken ct);
 
     Task<IReadOnlyList<MessageRecipient>> GetInboxAsync(Guid playerId, int take, CancellationToken ct);
+
+    /// <summary>Unread rows among the ones <see cref="GetInboxAsync"/> returns for the same <paramref name="take"/>.</summary>
+    Task<int> CountUnreadInboxAsync(Guid playerId, int take, CancellationToken ct);
 
     Task<MessageRecipient?> GetRecipientAsync(Guid recipientId, CancellationToken ct);
 

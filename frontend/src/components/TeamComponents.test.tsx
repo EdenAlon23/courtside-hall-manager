@@ -59,7 +59,7 @@ describe('PlayerCard', () => {
         <PlayerCard player={player} canManage={false} onEdit={vi.fn()} onRemove={vi.fn()} />
       </ul>,
     )
-    expect(screen.getByRole('link', { name: /התקשרות/ })).toHaveAttribute('href', 'tel:+972501234567')
+    expect(screen.getByRole('link', { name: /חיוג ל/ })).toHaveAttribute('href', 'tel:+972501234567')
     expect(screen.getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', 'https://wa.me/972501234567')
     expect(screen.getByText('050-123-4567')).toBeInTheDocument()
     expect(screen.getByText('ללא הסכמה ל-SMS')).toBeInTheDocument()
@@ -91,7 +91,9 @@ describe('EventCard', () => {
         </ul>,
       ),
     )
-    expect(screen.getByText('4 לא ענו')).toBeInTheDocument()
+    // The counts are part of the button's name, not hidden by it. A zero for "maybe" would only be noise.
+    expect(screen.getByRole('button', { name: /מי מגיע:.*3 מגיעים.*1 לא.*4 לא ענו/ })).toBeInTheDocument()
+    expect(screen.queryByText('0 אולי')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'תזכורת למי שלא ענה' })).toBeInTheDocument()
   })
 
@@ -105,10 +107,11 @@ describe('EventCard', () => {
     )
     expect(screen.queryByRole('button', { name: 'מגיע/ה' })).not.toBeInTheDocument()
     expect(screen.getByText('אולי')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'שיתוף ויומן' })).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'הוספה ליומן ושיתוף' })).not.toBeInTheDocument()
   })
 
-  it('offers Google Calendar and WhatsApp links with the hall address for an upcoming event', () => {
+  it('offers Google Calendar and WhatsApp links with the hall address for an upcoming event, behind one button', async () => {
     render(
       withHall(
         <ul>
@@ -116,6 +119,14 @@ describe('EventCard', () => {
         </ul>,
       ),
     )
+    const share = screen.getByRole('button', { name: 'שיתוף ויומן' })
+    expect(share).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('link', { name: /ליומן Google/ })).not.toBeInTheDocument()
+
+    share.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(share).toHaveAttribute('aria-expanded', 'true')
+
     const calendar = new URL(screen.getByRole('link', { name: /ליומן Google/ }).getAttribute('href')!)
     expect(calendar.searchParams.get('location')).toContain('ראשון לציון')
     const whatsApp = screen.getByRole('link', { name: /שיתוף בוואטסאפ/ })

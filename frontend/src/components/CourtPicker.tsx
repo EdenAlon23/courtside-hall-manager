@@ -36,7 +36,7 @@ export function CourtPicker({ courts, activeCourtId, onOpen }: CourtPickerProps)
     <div
       role="list"
       aria-label={t('מגרשים')}
-      className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] sm:overflow-visible sm:px-0"
+      className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 py-1 sm:mx-0 sm:grid sm:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] sm:overflow-visible sm:px-0"
     >
       {courts.map((court, index) => (
         <CourtCard
@@ -58,7 +58,7 @@ function CourtCard({ court, index, isActive, onOpen }: { court: CourtAvailabilit
   const freeCount = summary.fullFree + summary.halfFree
 
   return (
-    <div role="listitem" className="w-[15rem] shrink-0 snap-start sm:w-auto">
+    <div role="listitem" className="w-[9.5rem] shrink-0 snap-start sm:w-auto">
       <button
         type="button"
         onClick={onOpen}
@@ -68,7 +68,7 @@ function CourtCard({ court, index, isActive, onOpen }: { court: CourtAvailabilit
           status: look.label,
           count: freeCount,
         })}
-        className={`card group block w-full rounded-2xl p-2.5 text-start ring-1 transition duration-200 hover:-translate-y-1 hover:ring-brand-500/60 ${look.glow} ${isActive ? 'ring-2 ring-brand-500' : 'ring-slate-200'}`}
+        className={`card group block w-full rounded-2xl p-2 text-start sm:p-2.5 ring-1 transition duration-200 hover:-translate-y-1 hover:ring-brand-500/60 ${look.glow} ${isActive ? 'ring-2 ring-brand-500' : 'ring-slate-200'}`}
         style={{ animationDelay: `${index * 90}ms` }}
       >
         <CourtDiagram
@@ -92,17 +92,17 @@ function CourtCard({ court, index, isActive, onOpen }: { court: CourtAvailabilit
           )}
         </CourtDiagram>
 
-        <div className="mt-2.5 flex items-center justify-between gap-2">
+        <div className="mt-1.5 flex items-center justify-between gap-2 sm:mt-2.5">
           <span className="truncate font-bold">{court.courtName}</span>
           <span className={`flex shrink-0 items-center gap-1.5 text-xs font-semibold ${look.text}`}>
             <span className={`size-2 rounded-full ${look.bar} ${isOpen ? 'animate-pulse' : ''}`} aria-hidden="true" />
             {look.label}
           </span>
         </div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
           <div className={`court-meter h-full rounded-full ${look.bar}`} style={{ width: `${Math.round(summary.openShare * 100)}%` }} />
         </div>
-        <p className="mt-1.5 text-xs text-slate-500">
+        <p className="mt-1.5 hidden text-xs text-slate-500 sm:block">
           {isOpen ? t('{count} משבצות פנויות · לחצו לפרטים', { count: freeCount }) : t('לחצו לפרטים')}
         </p>
       </button>
@@ -114,13 +114,15 @@ interface CourtAvailabilityDialogProps {
   court: CourtAvailability
   date: IsoDate
   canBook: boolean
+  /** A signed-in player cannot book, so "log in to book" would lead nowhere. */
+  isSignedIn: boolean
   onBook: (startTime: string, area: CourtArea) => void
   onShowInCalendar: () => void
   onClose: () => void
 }
 
 /** One court's day in a popup: the free windows, every bookable start time, and a way to book it. */
-export function CourtAvailabilityDialog({ court, date, canBook, onBook, onShowInCalendar, onClose }: CourtAvailabilityDialogProps) {
+export function CourtAvailabilityDialog({ court, date, canBook, isSignedIn, onBook, onShowInCalendar, onClose }: CourtAvailabilityDialogProps) {
   const summary = useMemo(() => summarizeCourtDay(court), [court])
   const look = tone(summary)
   const first = summary.starts[0]
@@ -205,10 +207,10 @@ export function CourtAvailabilityDialog({ court, date, canBook, onBook, onShowIn
           first ? (
             <Button onClick={() => onBook(first.time, first.area)}>{t('להזמנת המגרש')}</Button>
           ) : null
-        ) : (
+        ) : isSignedIn ? null : (
           <Link
             to="/login"
-            className="inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-4 font-semibold text-snow shadow-glow hover:bg-brand-700"
+            className="inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-4 font-semibold text-snow shadow-glow hover:bg-brand-800"
           >
             {t('התחברו כדי להזמין')}
           </Link>

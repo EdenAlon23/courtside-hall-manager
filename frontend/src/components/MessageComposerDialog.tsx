@@ -138,7 +138,7 @@ export function MessageComposerDialog({ teamId, teamName, roster, draft, isSendi
               maxLength={500}
               onChange={(e) => setIntent(e.target.value)}
               placeholder={t('למשל: האימון ביום חמישי עובר ל-21:00')}
-              className="block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base shadow-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+              className="block min-h-11 w-full rounded-xl border border-slate-400 bg-white px-3 py-2 text-base shadow-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
             />
             <div className="flex flex-wrap items-center gap-3">
               <fieldset className="flex gap-3 text-sm">
@@ -184,7 +184,7 @@ export function MessageComposerDialog({ teamId, teamName, roster, draft, isSendi
             rows={4}
             maxLength={1000}
             aria-invalid={formState.errors.body ? true : undefined}
-            className="block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base shadow-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 aria-invalid:border-red-500"
+            className="block w-full rounded-xl border border-slate-400 bg-white px-3 py-2.5 text-base shadow-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 aria-invalid:border-red-500"
             {...register('body')}
           />
           <p className="flex justify-between text-xs text-slate-500">

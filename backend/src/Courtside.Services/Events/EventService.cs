@@ -23,7 +23,7 @@ public interface IEventService
     Task<TeamEventDto> CreateAsync(CurrentUser user, Guid teamId, UpsertTeamEventRequest request, CancellationToken ct);
     Task<TeamEventDto> UpdateAsync(CurrentUser user, Guid eventId, UpsertTeamEventRequest request, CancellationToken ct);
     Task<TeamEventDto> CancelAsync(CurrentUser user, Guid eventId, CancellationToken ct);
-    Task<TeamEventDto> RsvpAsync(CurrentUser user, Guid eventId, RsvpStatus status, CancellationToken ct);
+    Task<TeamEventDto> RsvpAsync(CurrentUser user, Guid eventId, RsvpRequest request, CancellationToken ct);
     Task<IReadOnlyList<EventRsvpRowDto>> GetRsvpsAsync(CurrentUser user, Guid eventId, CancellationToken ct);
 }
 
@@ -111,14 +111,22 @@ internal sealed class EventService(
         return await ToDtoAsync(teamEvent, null, ct);
     }
 
-    public async Task<TeamEventDto> RsvpAsync(CurrentUser user, Guid eventId, RsvpStatus status, CancellationToken ct)
+    public async Task<TeamEventDto> RsvpAsync(CurrentUser user, Guid eventId, RsvpRequest request, CancellationToken ct)
     {
-        if (!Enum.IsDefined(status))
+        if (!Enum.IsDefined(request.Status))
         {
             throw new RequestValidationException(new Dictionary<string, string[]> { ["status"] = ["Unknown RSVP status."] });
         }
 
-        var teamEvent = await events.GetByIdAsync(eventId, ct) ?? throw new NotFoundException(nameof(TeamEvent), eventId);
+        (TeamEvent Event, Guid PlayerId)? answered = null;
+        await unitOfWork.ExecuteSeriallyAsync(async opCt => answered = await AnswerUnderLockAsync(user, eventId, request, opCt), ct);
+        return await ToDtoAsync(answered!.Value.Event, answered.Value.PlayerId, ct);
+    }
+
+    /// <summary>The event row stays locked from the check to the commit, so the time can't change under the answer.</summary>
+    private async Task<(TeamEvent Event, Guid PlayerId)> AnswerUnderLockAsync(CurrentUser user, Guid eventId, RsvpRequest request, CancellationToken ct)
+    {
+        var teamEvent = await events.GetByIdForUpdateAsync(eventId, ct) ?? throw new NotFoundException(nameof(TeamEvent), eventId);
         var me = await players.GetByUserIdAsync(user.UserId, ct);
         if (me is null || !me.Memberships.Any(m => m.TeamId == teamEvent.TeamId))
         {
@@ -129,12 +137,16 @@ internal sealed class EventService(
             // D3: answers can change until the event starts.
             throw new ConflictException("This event has already started or was cancelled.");
         }
+        if (request.StartUtc is { } seen && seen != teamEvent.StartUtc)
+        {
+            throw new ConflictException(ServerText.EventTimeChanged);
+        }
 
         var now = clock.UtcNow;
         var existing = teamEvent.Rsvps.FirstOrDefault(r => r.PlayerId == me.Id);
         if (existing is null)
         {
-            var rsvp = new EventRsvp { EventId = teamEvent.Id, PlayerId = me.Id, Status = status, RespondedAt = now };
+            var rsvp = new EventRsvp { EventId = teamEvent.Id, PlayerId = me.Id, Status = request.Status, RespondedAt = now };
             events.AddRsvp(rsvp);
             // EF relationship fix-up normally adds the row to the tracked event's collection already; never count it twice.
             if (!teamEvent.Rsvps.Contains(rsvp))
@@ -144,11 +156,10 @@ internal sealed class EventService(
         }
         else
         {
-            existing.Status = status;
+            existing.Status = request.Status;
             existing.RespondedAt = now;
         }
-        await unitOfWork.SaveChangesAsync(ct);
-        return await ToDtoAsync(teamEvent, me.Id, ct);
+        return (teamEvent, me.Id);
     }
 
     public async Task<IReadOnlyList<EventRsvpRowDto>> GetRsvpsAsync(CurrentUser user, Guid eventId, CancellationToken ct)

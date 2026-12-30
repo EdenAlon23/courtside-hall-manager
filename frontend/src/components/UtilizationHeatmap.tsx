@@ -10,7 +10,13 @@ export function UtilizationHeatmap({ heatmap }: { heatmap: HeatmapGrid }) {
   if (heatmap.days.length === 0 || heatmap.hours.length === 0) return null
 
   return (
-    <div className="card overflow-x-auto rounded-2xl p-2 ring-1 ring-slate-200">
+    <div
+      className="card overflow-x-auto rounded-2xl p-2 ring-1 ring-slate-200"
+      // On a phone the table is wider than the screen: focusable, so the arrow keys can scroll it.
+      tabIndex={0}
+      role="region"
+      aria-label={t('ניצולת לפי יום בשבוע ושעה')}
+    >
       <table className="w-full border-separate border-spacing-1 text-center text-xs">
         <caption className="sr-only">{t('ניצולת לפי יום בשבוע ושעה')}</caption>
         <thead>

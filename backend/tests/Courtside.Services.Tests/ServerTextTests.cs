@@ -89,6 +89,16 @@ public sealed partial class ServerTextTests
         Assert.DoesNotContain(messages, m => !ServerText.Hebrew.ContainsKey(m));
     }
 
+    /// <summary>The scans above only see literals, and most newer messages are constants.</summary>
+    [Fact]
+    public void EveryMessageConstant_HasHebrew()
+    {
+        var constants = typeof(ServerText).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).ToList();
+
+        Assert.NotEmpty(constants);
+        Assert.DoesNotContain(constants, m => !ServerText.Hebrew.ContainsKey(m));
+    }
+
     [GeneratedRegex("""new ConflictException\("([^"]+)"\)""")]
     private static partial Regex ConflictMessage();
 

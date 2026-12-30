@@ -1,5 +1,7 @@
-import type { BookingStatus, CourtArea, PaymentMethod, SeriesOccurrenceState } from '../models/booking'
+import type { Booking, BookingStatus, CourtArea, PaymentMethod, SeriesOccurrenceState } from '../models/booking'
 import { t } from '../i18n'
+import { formatShekels } from './currency'
+import { dateOf, formatDayHeading, timeRangeOf } from './hallTime'
 
 export const STATUS_LABELS: Record<BookingStatus, string> = {
   Pending: t('ממתין לאישור'),
@@ -39,3 +41,15 @@ export const courtAreaLabel = (area: CourtArea): string => COURT_AREA_LABELS[are
 /** "מגרש 1" for a full court, "מגרש 1 · חצי א' (ימין)" for a half. */
 export const courtWithArea = (courtName: string, area: CourtArea | undefined): string =>
   !area || area === 'Full' ? courtName : `${courtName} · ${COURT_AREA_LABELS[area]}`
+
+/** "מגרש 1, יום שלישי, 8 בדצמבר, 20:00–22:00": which booking an action was about. */
+export const describeBooking = (booking: Booking): string =>
+  [courtWithArea(booking.courtName, booking.area), formatDayHeading(dateOf(booking.startLocal)), timeRangeOf(booking.startLocal, booking.endLocal)].join(', ')
+
+/** Confirms a move with everything that may have changed: date, time, court, price and whether it waits for approval again. */
+export function describeMoved(booking: Booking): string {
+  const details = { booking: describeBooking(booking), price: formatShekels(booking.price) }
+  return booking.status === 'Pending'
+    ? t('ההזמנה הועברה: {booking}, {price}. היא מחכה לאישור מנהל האולם.', details)
+    : t('ההזמנה הועברה: {booking}, {price}.', details)
+}

@@ -7,6 +7,7 @@ import type { CourtAvailability } from '../models/booking'
 import { COURT_AREA_LABELS } from '../utils/bookingLabels'
 import { nowTimeInHall, occupancyAt, type CourtOccupancy, type HalfOccupant } from '../utils/hallLive'
 import { formatDayHeading, timeOf, todayInHall, utcRangeAround } from '../utils/hallTime'
+import { PageHeader } from '../components/PageHeader'
 import { dirOf, getLang, t } from '../i18n'
 
 const LIVE_TICK_MS = 30_000
@@ -40,28 +41,30 @@ export function HallPage() {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-black sm:text-3xl">{pickedTime ? t('האולם ב-{time}', { time: pickedTime }) : t('האולם עכשיו')}</h1>
-          <p className="text-sm text-slate-600">
+      <PageHeader
+        title={pickedTime ? t('האולם ב-{time}', { time: pickedTime }) : t('האולם עכשיו')}
+        subtitle={
+          <>
             {formatDayHeading(date)} · {courts.length > 0 ? t('{inUse} מתוך {total} מגרשים בשימוש', { inUse, total: courts.length }) : ''}
-          </p>
-        </div>
-        {pickedTime ? (
-          <button
-            type="button"
-            onClick={() => setPickedTime(null)}
-            className="rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-snow"
-          >
-            {t('חזרה לזמן אמת')}
-          </button>
-        ) : (
-          <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-700 ring-1 ring-emerald-200">
-            <span className="size-2 animate-pulse rounded-full bg-emerald-500 motion-reduce:animate-none" aria-hidden="true" />
-            {t('בזמן אמת ·')} <span dir="ltr">{time}</span>
-          </span>
-        )}
-      </header>
+          </>
+        }
+        actions={
+          pickedTime ? (
+            <button
+              type="button"
+              onClick={() => setPickedTime(null)}
+              className="rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-snow"
+            >
+              {t('חזרה לזמן אמת')}
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-700 ring-1 ring-emerald-200">
+              <span className="size-2 animate-pulse rounded-full bg-emerald-500 motion-reduce:animate-none" aria-hidden="true" />
+              {t('בזמן אמת ·')} <span dir="ltr">{time}</span>
+            </span>
+          )
+        }
+      />
 
       {slotTimes.length > 0 ? (
         <label className="block space-y-1">

@@ -119,3 +119,19 @@ describe('MessageComposerDialog AI draft', () => {
     expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ subject: 'עדכון אימון', isAiAssisted: true }))
   })
 })
+
+describe('AiBookingBox on a phone', () => {
+  it('opens and closes with one button and keeps what was typed', async () => {
+    fakeApi(() => json(proposal))
+    renderWithQuery(<AiBookingBox onUseProposal={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'הרחבה: הזמנה בשפה חופשית' }))
+    await userEvent.type(screen.getByLabelText('תארו את ההזמנה במילים'), 'מחר ב-20:00')
+
+    const close = screen.getByRole('button', { name: 'צמצום: הזמנה בשפה חופשית' })
+    expect(close).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(close)
+
+    expect(close).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByLabelText('תארו את ההזמנה במילים')).toHaveValue('מחר ב-20:00')
+  })
+})

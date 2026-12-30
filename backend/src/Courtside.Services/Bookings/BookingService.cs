@@ -14,6 +14,12 @@ namespace Courtside.Services.Bookings;
 public interface IBookingService
 {
     Task<IReadOnlyList<BookingDto>> ListAsync(CurrentUser user, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, Guid? courtId, Guid? teamId, CancellationToken ct);
+
+    /// <summary>Active bookings the caller may see that start between now and <paramref name="untilUtc"/>.</summary>
+    Task<int> CountUpcomingAsync(CurrentUser user, DateTimeOffset untilUtc, CancellationToken ct);
+
+    /// <summary>Requests waiting for the hall manager (admin only).</summary>
+    Task<int> CountPendingApprovalsAsync(CurrentUser user, CancellationToken ct);
     Task<BookingDetailsDto> GetAsync(CurrentUser user, Guid id, CancellationToken ct);
     Task<BookingDto> CreateAsync(CurrentUser user, CreateBookingRequest request, CancellationToken ct);
 
@@ -22,7 +28,9 @@ public interface IBookingService
     Task<SeriesResultDto> CreateSeriesAsync(CurrentUser user, CreateSeriesRequest request, bool dryRun, CancellationToken ct);
     Task<BookingDto> UpdateAsync(CurrentUser user, Guid id, UpdateBookingRequest request, CancellationToken ct);
     Task<BookingDto> CancelAsync(CurrentUser user, Guid id, CancelBookingRequest request, CancellationToken ct);
-    Task<BookingDto> ApproveAsync(CurrentUser user, Guid id, CancellationToken ct);
+
+    /// <summary>With <paramref name="version"/>, only the booking exactly as the admin saw it is approved (409 when it changed since).</summary>
+    Task<BookingDto> ApproveAsync(CurrentUser user, Guid id, uint? version, CancellationToken ct);
     Task<BookingDto> RejectAsync(CurrentUser user, Guid id, CancelBookingRequest request, CancellationToken ct);
 }
 
@@ -68,9 +76,20 @@ internal sealed class BookingService(
             });
         }
 
-        var query = new BookingQuery(from, to, courtId, teamId, user.IsAdmin ? null : user.UserId);
+        var query = new BookingQuery(from, to, courtId, teamId, VisibleTo(user));
         return [.. (await bookings.ListAsync(query, ct)).Select(b => b.ToDto(user, now, Tz))];
     }
+
+    public async Task<int> CountUpcomingAsync(CurrentUser user, DateTimeOffset untilUtc, CancellationToken ct) =>
+        user.Role == UserRole.Player
+            ? 0
+            : await bookings.CountActiveStartingAsync(new BookingQuery(clock.UtcNow, untilUtc, null, null, VisibleTo(user)), ct);
+
+    public Task<int> CountPendingApprovalsAsync(CurrentUser user, CancellationToken ct) =>
+        user.IsAdmin ? bookings.CountPendingAsync(clock.UtcNow, ct) : throw new ForbiddenException();
+
+    /// <summary>Null means "every booking" (admin); otherwise only what this coach may see (BR-05).</summary>
+    private static Guid? VisibleTo(CurrentUser user) => user.IsAdmin ? null : user.UserId;
 
     public async Task<BookingDetailsDto> GetAsync(CurrentUser user, Guid id, CancellationToken ct)
     {
@@ -277,11 +296,37 @@ internal sealed class BookingService(
     public async Task<BookingDto> UpdateAsync(CurrentUser user, Guid id, UpdateBookingRequest request, CancellationToken ct)
     {
         await updateValidator.EnsureValidAsync(request, ct);
-        var booking = await LoadManageableAsync(user, id, ct);
         var now = clock.UtcNow;
+        Booking? updated = null;
+        await unitOfWork.ExecuteSeriallyAsync(async opCt => updated = await UpdateUnderLockAsync(user, id, request, now, opCt), ct);
+        return updated!.ToDto(user, now, Tz);
+    }
+
+    /// <summary>
+    /// One transaction: court locks, then the practice's row lock, then the writes. Whoever waited for the court sees the
+    /// slot as taken here and gets alternatives; a change to this booking itself is caught by its version on save.
+    /// </summary>
+    private async Task<Booking> UpdateUnderLockAsync(CurrentUser user, Guid id, UpdateBookingRequest request, DateTimeOffset now, CancellationToken ct)
+    {
+        var booking = await LoadManageableAsync(user, id, ct);
+        await bookings.LockCourtsAsync([booking.CourtId, request.CourtId], ct);
         EnsureChangeable(booking, now);
 
+        if (!BookingRules.IsMove(booking, request, Tz))
+        {
+            // Only the notes: the price snapshot, the status and the practice stay as they are.
+            booking.Notes = Clean(request.Notes);
+            booking.UpdatedAt = now;
+            return booking;
+        }
+
         var settings = await hallSettings.GetAsync(ct);
+        if (!user.IsAdmin && booking.Status == BookingStatus.Confirmed
+            && BookingRules.IsLateCancellation(booking.StartUtc, now, settings.CancellationHours))
+        {
+            // Otherwise a coach could move a booking away instead of paying for a late cancellation (BR-07).
+            throw new ConflictException(ServerText.MoveTooLate);
+        }
         ThrowIfInvalid(BookingRules.ValidateWindow(request.StartLocal, request.DurationMinutes, settings, now, Tz));
         var court = booking.CourtId == request.CourtId ? booking.Court! : await GetActiveCourtAsync(request.CourtId, ct);
         if (!court.IsActive)
@@ -293,6 +338,7 @@ internal sealed class BookingService(
         var (startUtc, endUtc) = ToUtcRange(request.StartLocal, request.DurationMinutes);
         await EnsureFreeAsync(court.Id, request.Area, startUtc, endUtc, booking.Id, settings, request.StartLocal, request.DurationMinutes, ct);
 
+        var (oldTimes, courtChanged) = ((booking.StartUtc, booking.EndUtc), booking.CourtId != court.Id);
         booking.CourtId = court.Id;
         booking.Court = court;
         booking.Area = request.Area;
@@ -301,8 +347,34 @@ internal sealed class BookingService(
         booking.Price = BookingRules.CalculatePrice(court, settings, request.StartLocal, request.DurationMinutes, request.Area);
         booking.Notes = Clean(request.Notes);
         booking.UpdatedAt = now;
-        await unitOfWork.SaveChangesAsync(ct);
-        return booking.ToDto(user, now, Tz);
+        if (booking.Status == BookingStatus.Confirmed)
+        {
+            // The approval was for the old slot, so the new one goes through the same rule as a new booking.
+            booking.Status = InitialStatus(user, settings);
+        }
+        await MoveLinkedEventsAsync(booking, oldTimes, courtChanged ? court.Name : null, ct);
+        return booking;
+    }
+
+    /// <summary>
+    /// The practice follows its booking (see <see cref="BookingRules.MovePractice"/>). When the practice's own start
+    /// changes, its answers are deleted, because "going on Monday" says nothing about Thursday. A cancelled event is left
+    /// alone, and so is the location while the court stays the same.
+    /// </summary>
+    private async Task MoveLinkedEventsAsync(
+        Booking booking, (DateTimeOffset StartUtc, DateTimeOffset EndUtc) oldTimes, string? newCourtName, CancellationToken ct)
+    {
+        foreach (var linked in (await teamEvents.ListByBookingForUpdateAsync(booking.Id, ct)).Where(e => !e.IsCancelled))
+        {
+            var (startUtc, endUtc) = BookingRules.MovePractice((linked.StartUtc, linked.EndUtc), oldTimes, (booking.StartUtc, booking.EndUtc));
+            if (linked.StartUtc != startUtc)
+            {
+                linked.Rsvps.Clear();
+            }
+            linked.StartUtc = startUtc;
+            linked.EndUtc = endUtc;
+            linked.Location = newCourtName ?? linked.Location;
+        }
     }
 
     public async Task<BookingDto> CancelAsync(CurrentUser user, Guid id, CancelBookingRequest request, CancellationToken ct)
@@ -341,9 +413,9 @@ internal sealed class BookingService(
         }
     }
 
-    public async Task<BookingDto> ApproveAsync(CurrentUser user, Guid id, CancellationToken ct)
+    public async Task<BookingDto> ApproveAsync(CurrentUser user, Guid id, uint? version, CancellationToken ct)
     {
-        var booking = await LoadPendingForAdminAsync(user, id, ct);
+        var booking = await LoadPendingForAdminAsync(user, id, version, ct);
         var now = clock.UtcNow;
         booking.Status = BookingStatus.Confirmed;
         booking.UpdatedAt = now;
@@ -354,7 +426,12 @@ internal sealed class BookingService(
     public async Task<BookingDto> RejectAsync(CurrentUser user, Guid id, CancelBookingRequest request, CancellationToken ct)
     {
         await cancelValidator.EnsureValidAsync(request, ct);
-        var booking = await LoadPendingForAdminAsync(user, id, ct);
+        var booking = await LoadPendingForAdminAsync(user, id, null, ct);
+        if (booking.Payments.Count > 0)
+        {
+            // A rejected booking is in no payment screen, so the money would disappear. It got here by moving a paid booking.
+            throw new ConflictException(ServerText.RejectHasPayments);
+        }
         var now = clock.UtcNow;
         booking.Status = BookingStatus.Cancelled;
         booking.CancellationReason = Clean(request.Reason);
@@ -365,13 +442,17 @@ internal sealed class BookingService(
         return booking.ToDto(user, now, Tz);
     }
 
-    private async Task<Booking> LoadPendingForAdminAsync(CurrentUser user, Guid id, CancellationToken ct)
+    private async Task<Booking> LoadPendingForAdminAsync(CurrentUser user, Guid id, uint? version, CancellationToken ct)
     {
         if (!user.IsAdmin)
         {
             throw new ForbiddenException();
         }
         var booking = await bookings.GetByIdAsync(id, ct) ?? throw new NotFoundException(nameof(Booking), id);
+        if (version is { } seen && seen != booking.Version)
+        {
+            throw new ConflictException(ServerText.BookingChanged);
+        }
         if (booking.Status != BookingStatus.Pending)
         {
             throw new ConflictException("Only pending bookings can be approved or rejected.");

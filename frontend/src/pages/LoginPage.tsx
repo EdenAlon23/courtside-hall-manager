@@ -7,6 +7,7 @@ import { FormAlert } from '../components/FormAlert'
 import { FormField } from '../components/FormField'
 import { useAuth } from '../hooks/useAuth'
 import { loginSchema, type LoginForm } from '../schemas/authSchemas'
+import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n'
 
 /** Public demo accounts (also listed in the README). They hold fictional seed data only. */
@@ -39,7 +40,7 @@ export function LoginPage() {
 
   return (
     <div className="mx-auto max-w-sm space-y-6">
-      <h1 className="text-2xl font-extrabold">{t('כניסה')}</h1>
+      <PageHeader title={t('כניסה')} />
 
       {user ? (
         <section aria-label={t('החשבון המחובר')} className="space-y-3 rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200">

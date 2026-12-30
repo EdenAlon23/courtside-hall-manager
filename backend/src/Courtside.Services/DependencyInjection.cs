@@ -8,6 +8,7 @@ using Courtside.Services.Bookings;
 using Courtside.Services.Courts;
 using Courtside.Services.Events;
 using Courtside.Services.Holidays;
+using Courtside.Services.Home;
 using Courtside.Services.Messaging;
 using Courtside.Services.Nba;
 using Courtside.Services.Privacy;
@@ -34,6 +35,7 @@ public static class DependencyInjection
     {
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IClock, SystemClock>();
+        services.AddSingleton<IBookingCalculator, BookingCalculator>();
         services.AddSingleton<IPasswordHasher, Argon2PasswordHasher>();
         services.AddSingleton<IRefreshTokenFactory, RefreshTokenFactory>();
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, includeInternalTypes: true);
@@ -50,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IUtilizationReportService, UtilizationReportService>();
         services.AddScoped<IRsvpReportService, RsvpReportService>();
+        services.AddScoped<IHomeService, HomeService>();
         services.AddScoped<IRosterService, RosterService>();
         services.AddScoped<IRosterImportService, RosterImportService>();
         services.AddScoped<IEventService, EventService>();

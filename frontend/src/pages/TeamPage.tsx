@@ -39,6 +39,7 @@ import { formatHallDateTime } from '../utils/dateFormat'
 import { dateOf, formatDayHeading, timeOf, todayInHall, utcRangeAround } from '../utils/hallTime'
 import { BallLoader } from '../components/BallLoader'
 import { moveWithArrows } from '../utils/arrowKeys'
+import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n'
 
 type Tab = 'roster' | 'games' | 'events' | 'messages' | 'attendance'
@@ -135,23 +136,29 @@ export function TeamPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex items-start gap-3">
         <TeamAvatar team={current} className="size-14" />
         <div className="min-w-0 flex-1">
           <Link to="/teams" className="text-sm text-slate-500 hover:underline">
             {t('קבוצות ›')}
           </Link>
-          <h1 className="text-2xl font-extrabold break-words">{current.name}</h1>
-          <p className="text-sm text-slate-600">
-            {current.ageGroup ? `${current.ageGroup} · ` : ''}
-            {t('מאמן: {coach} · {count} שחקנים', { coach: current.coachName, count: current.playerCount })}
-          </p>
+          <PageHeader
+            title={current.name}
+            subtitle={
+              <>
+                {current.ageGroup ? `${current.ageGroup} · ` : ''}
+                {t('מאמן: {coach} · {count} שחקנים', { coach: current.coachName, count: current.playerCount })}
+              </>
+            }
+            actions={
+              canManage ? (
+                <Button variant="secondary" size="sm" onClick={() => open({ kind: 'editTeam' })}>
+                  {t('עריכת קבוצה')}
+                </Button>
+              ) : null
+            }
+          />
         </div>
-        {canManage ? (
-          <Button variant="secondary" onClick={() => open({ kind: 'editTeam' })}>
-            {t('עריכת קבוצה')}
-          </Button>
-        ) : null}
       </div>
 
       <div

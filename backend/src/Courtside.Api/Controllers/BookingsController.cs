@@ -51,9 +51,11 @@ public sealed class BookingsController(IBookingService bookingService, IPaymentS
     public Task<BookingDto> Cancel(Guid id, CancelBookingRequest request, CancellationToken ct) =>
         bookingService.CancelAsync(User.ToCurrentUser(), id, request, ct);
 
+    /// <summary>Approves a pending booking. With <paramref name="version"/> (from the booking), 409 when it changed since.</summary>
     [HttpPost("{id:guid}/approve")]
     [Authorize(Policy = Policies.Admin)]
-    public Task<BookingDto> Approve(Guid id, CancellationToken ct) => bookingService.ApproveAsync(User.ToCurrentUser(), id, ct);
+    public Task<BookingDto> Approve(Guid id, [FromQuery] uint? version, CancellationToken ct) =>
+        bookingService.ApproveAsync(User.ToCurrentUser(), id, version, ct);
 
     [HttpPost("{id:guid}/reject")]
     [Authorize(Policy = Policies.Admin)]

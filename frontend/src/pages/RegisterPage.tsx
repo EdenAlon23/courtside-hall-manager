@@ -8,6 +8,7 @@ import { FormField } from '../components/FormField'
 import { useAuth } from '../hooks/useAuth'
 import { registerSchema, type RegisterForm } from '../schemas/authSchemas'
 import { ApiError } from '../services/apiClient'
+import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n'
 
 export function RegisterPage() {
@@ -38,7 +39,7 @@ export function RegisterPage() {
 
   return (
     <div className="mx-auto max-w-sm space-y-6">
-      <h1 className="text-2xl font-extrabold">{t('הרשמה')}</h1>
+      <PageHeader title={t('הרשמה')} />
       <form noValidate onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="space-y-4">
         <FormAlert error={error} />
         <FormField label={t('שם מלא')} autoComplete="name" error={formState.errors.fullName?.message} {...register('fullName')} />

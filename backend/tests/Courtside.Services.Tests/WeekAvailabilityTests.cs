@@ -143,6 +143,9 @@ public sealed class WeekAvailabilityTests
 
         public Task<Booking?> GetByIdAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<Booking>> ListAsync(BookingQuery query, CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> CountActiveStartingAsync(BookingQuery query, CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> CountPendingAsync(DateTimeOffset nowUtc, CancellationToken ct) => throw new NotSupportedException();
+        public Task LockCourtsAsync(IReadOnlyCollection<Guid> courtIds, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<Booking>> ListWithOutstandingBalanceAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<BusyRangeDto>> ListForUtilizationAsync(IReadOnlyCollection<Guid> courtIds, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct) =>
             throw new NotSupportedException();
@@ -167,6 +170,9 @@ public sealed class WeekAvailabilityTests
 
         public Task<Booking?> GetByIdAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<Booking>> ListAsync(BookingQuery query, CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> CountActiveStartingAsync(BookingQuery query, CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> CountPendingAsync(DateTimeOffset nowUtc, CancellationToken ct) => throw new NotSupportedException();
+        public Task LockCourtsAsync(IReadOnlyCollection<Guid> courtIds, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<Booking>> ListWithOutstandingBalanceAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<BusyRangeDto>> ListForUtilizationAsync(IReadOnlyCollection<Guid> courtIds, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct) =>
             throw new NotSupportedException();

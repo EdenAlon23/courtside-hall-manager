@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
+import { PageHeader } from './PageHeader'
 import { t } from '../i18n'
 
 interface BoundaryProps {
@@ -29,7 +30,7 @@ class Boundary extends Component<BoundaryProps, BoundaryState> {
     if (!this.state.hasError) return this.props.children
     return (
       <div role="alert" className="space-y-4 text-center">
-        <h1 className="text-2xl font-bold">{t('משהו השתבש בדף הזה')}</h1>
+        <PageHeader className="justify-center" title={t('משהו השתבש בדף הזה')} />
         {/* A full page load on purpose: it also clears whatever state led to the error. */}
         <a href="/" className="text-brand-600 underline">
           {t('חזרה לדף הבית')}

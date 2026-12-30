@@ -19,6 +19,10 @@ public interface IMessagingService
     Task<IReadOnlyList<MessageDto>> ListAsync(CurrentUser user, Guid? teamId, CancellationToken ct);
     Task<IReadOnlyList<MessageRecipientDto>> GetRecipientsAsync(CurrentUser user, Guid messageId, CancellationToken ct);
     Task<IReadOnlyList<InboxItemDto>> GetInboxAsync(CurrentUser user, CancellationToken ct);
+
+    /// <summary>How many of the messages <see cref="GetInboxAsync"/> lists are unread. 0 without a player card.</summary>
+    Task<int> CountUnreadAsync(CurrentUser user, CancellationToken ct);
+
     Task MarkReadAsync(CurrentUser user, Guid inboxItemId, CancellationToken ct);
 }
 
@@ -141,6 +145,9 @@ internal sealed class MessagingService(
             r.Id, r.MessageId, r.Message!.Team?.Name, r.Message.Sender?.FullName ?? string.Empty,
             r.Message.Subject, r.Message.Body, r.Message.CreatedAt, r.ReadAt.HasValue))];
     }
+
+    public async Task<int> CountUnreadAsync(CurrentUser user, CancellationToken ct) =>
+        await players.GetByUserIdAsync(user.UserId, ct) is { } me ? await messages.CountUnreadInboxAsync(me.Id, HistorySize, ct) : 0;
 
     public async Task MarkReadAsync(CurrentUser user, Guid inboxItemId, CancellationToken ct)
     {

@@ -141,6 +141,9 @@ internal sealed class TeamRepository(CourtsideDbContext db) : ITeamRepository
             .OrderBy(t => t.Name)
             .ToListAsync(ct);
 
+    public Task<int> CountActiveForCoachAsync(Guid coachUserId, CancellationToken ct) =>
+        db.Teams.CountAsync(t => t.IsActive && t.CoachUserId == coachUserId, ct);
+
     public async Task<IReadOnlyList<Team>> ListAsync(bool includeInactive, Guid? coachUserId, Guid? memberUserId, CancellationToken ct) =>
         await db.Teams.AsNoTracking().Include(t => t.Coach)
             .Where(t => includeInactive || t.IsActive)
@@ -178,8 +181,21 @@ internal sealed class BookingRepository(CourtsideDbContext db) : IBookingReposit
 
     public async Task<IReadOnlyList<Booking>> ListAsync(BookingQuery query, CancellationToken ct)
     {
-        var bookings = WithDetails(db.Bookings.AsNoTracking())
-            .Where(b => b.StartUtc < query.ToUtc && b.EndUtc > query.FromUtc);
+        return await Filter(WithDetails(db.Bookings.AsNoTracking()), query)
+            .OrderBy(b => b.StartUtc).ThenBy(b => b.Court!.SortOrder)
+            .ToListAsync(ct);
+    }
+
+    public Task<int> CountActiveStartingAsync(BookingQuery query, CancellationToken ct) =>
+        Filter(db.Bookings, query)
+            .CountAsync(b => b.StartUtc > query.FromUtc && (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed), ct);
+
+    public Task<int> CountPendingAsync(DateTimeOffset nowUtc, CancellationToken ct) =>
+        db.Bookings.CountAsync(b => b.Status == BookingStatus.Pending && b.StartUtc > nowUtc, ct);
+
+    private static IQueryable<Booking> Filter(IQueryable<Booking> source, BookingQuery query)
+    {
+        var bookings = source.Where(b => b.StartUtc < query.ToUtc && b.EndUtc > query.FromUtc);
 
         if (query.CourtId is { } courtId)
         {
@@ -191,11 +207,11 @@ internal sealed class BookingRepository(CourtsideDbContext db) : IBookingReposit
         }
         if (query.VisibleToCoachId is { } coachId)
         {
-            // BR-05: a coach sees bookings they made plus bookings of the teams they coach.
-            bookings = bookings.Where(b => b.BookedByUserId == coachId || (b.Team != null && b.Team.CoachUserId == coachId));
+            // BR-05, the same rule as BookingMappings.CanManage: a team's booking belongs to its current coach, whoever made it.
+            bookings = bookings.Where(b => b.TeamId == null ? b.BookedByUserId == coachId : b.Team!.CoachUserId == coachId);
         }
 
-        return await bookings.OrderBy(b => b.StartUtc).ThenBy(b => b.Court!.SortOrder).ToListAsync(ct);
+        return bookings;
     }
 
     public async Task<IReadOnlyList<BusyRangeDto>> GetBusyRangesAsync(
@@ -234,6 +250,8 @@ internal sealed class BookingRepository(CourtsideDbContext db) : IBookingReposit
         db.Bookings.AnyAsync(b => b.CourtId == courtId && b.Area != Core.Enums.CourtArea.Full
             && b.Status != Core.Enums.BookingStatus.Cancelled && b.EndUtc > nowUtc, ct);
 
+    public Task LockCourtsAsync(IReadOnlyCollection<Guid> courtIds, CancellationToken ct) => CourtLocks.AcquireAsync(db, courtIds, ct);
+
     public void Add(Booking booking) => db.Bookings.Add(booking);
 
     public void AddSeries(RecurringSeries series) => db.RecurringSeries.Add(series);
@@ -246,9 +264,6 @@ internal sealed class BookingRepository(CourtsideDbContext db) : IBookingReposit
 
 internal sealed class UnitOfWork(CourtsideDbContext db) : IUnitOfWork
 {
-    // Namespace for the transaction-level advisory locks that serialize booking writes per court.
-    private const int BookingCourtLockNamespace = 0x0C0B_0001;
-
     public Task SaveChangesAsync(CancellationToken ct) => RunWithTranslatedExceptionsAsync(async () =>
     {
         var courtIds = CourtsWithBookingWrites();
@@ -284,7 +299,7 @@ internal sealed class UnitOfWork(CourtsideDbContext db) : IUnitOfWork
         db.ChangeTracker.AcceptAllChanges();
     });
 
-    private static async Task RunWithTranslatedExceptionsAsync(Func<Task> work)
+    private async Task RunWithTranslatedExceptionsAsync(Func<Task> work)
     {
         try
         {
@@ -319,8 +334,7 @@ internal sealed class UnitOfWork(CourtsideDbContext db) : IUnitOfWork
     /// Postgres resolves that by aborting one of them as a deadlock (40P01), not as an exclusion violation. Under a burst
     /// of requests for the same slot the retry strategy then retries into new deadlocks until it gives up with a 500.
     /// Taking a per-court advisory lock first makes writers for the same court queue up instead: the first commits, the
-    /// next one sees a committed row and gets a clean exclusion violation, which maps to 409. Courts are locked in a
-    /// fixed order so two writes that touch the same courts cannot deadlock on the locks themselves.
+    /// next one sees a committed row and gets a clean exclusion violation, which maps to 409.
     /// </summary>
     private async Task SaveBookingWritesSeriallyAsync(IReadOnlyList<Guid> courtIds, CancellationToken ct)
     {
@@ -328,12 +342,7 @@ internal sealed class UnitOfWork(CourtsideDbContext db) : IUnitOfWork
         await strategy.ExecuteAsync(async () =>
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
-            foreach (var courtId in courtIds)
-            {
-                var key = CourtLockKey(courtId);
-                await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({BookingCourtLockNamespace}, {key})", ct);
-            }
-
+            await CourtLocks.AcquireAsync(db, courtIds, ct);
             await db.SaveChangesAsync(acceptAllChangesOnSuccess: false, ct);
             await transaction.CommitAsync(ct);
         });
@@ -347,22 +356,20 @@ internal sealed class UnitOfWork(CourtsideDbContext db) : IUnitOfWork
                 ? new[] { e.Entity.CourtId, e.OriginalValues.GetValue<Guid>(nameof(Booking.CourtId)) }
                 : new[] { e.Entity.CourtId })
             .Distinct()
-            .OrderBy(id => id)
             .ToList();
 
-    // A stable 32-bit key per court; a collision only makes two courts share a queue, never breaks correctness.
-    private static int CourtLockKey(Guid courtId)
-    {
-        Span<byte> bytes = stackalloc byte[16];
-        courtId.TryWriteBytes(bytes);
-        return BitConverter.ToInt32(bytes[..4]) ^ BitConverter.ToInt32(bytes[4..8])
-            ^ BitConverter.ToInt32(bytes[8..12]) ^ BitConverter.ToInt32(bytes[12..]);
-    }
-
-    private static void DetachFailedEntries(DbUpdateException ex)
+    private void DetachFailedEntries(DbUpdateException ex)
     {
         foreach (var entry in ex.Entries)
         {
+            if (entry.Entity is Booking booking)
+            {
+                // A payment can't be tracked without its booking, so one added in the same save (the demo schedule) goes first.
+                foreach (var payment in db.ChangeTracker.Entries<Payment>().Where(p => p.Entity.BookingId == booking.Id).ToList())
+                {
+                    payment.State = EntityState.Detached;
+                }
+            }
             entry.State = EntityState.Detached;
         }
     }

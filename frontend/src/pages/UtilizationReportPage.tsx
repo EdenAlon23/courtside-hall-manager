@@ -15,6 +15,7 @@ import {
   utilizationRanges,
   type UtilizationRangeKey,
 } from '../utils/utilizationReport'
+import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n'
 
 const ALL_COURTS = ''
@@ -39,20 +40,20 @@ export function UtilizationReportPage() {
 
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-black sm:text-3xl">{t('דוח ניצולת')}</h1>
-        <p className="text-sm text-slate-600">{t('כמה מהזמן הפתוח של האולם מנוצל, לפי מגרש, יום ושעה - כדי לאתר את השעות המתות.')}</p>
-      </header>
+      <PageHeader
+        title={t('דוח ניצולת')}
+        subtitle={t('כמה מהזמן הפתוח של האולם מנוצל, לפי מגרש, יום ושעה - כדי לאתר את השעות המתות.')}
+      />
 
       <div className="flex flex-wrap items-end gap-4">
-        <div role="group" aria-label={t('טווח תאריכים')} className="flex flex-wrap gap-1 rounded-2xl bg-slate-100 p-1">
+        <div role="group" aria-label={t('טווח תאריכים')} className="grid w-full grid-cols-[repeat(3,auto)] gap-1 rounded-2xl bg-slate-100 p-1 sm:w-auto">
           {ranges.map((r) => (
             <button
               key={r.key}
               type="button"
               aria-pressed={rangeKey === r.key}
               onClick={() => setRangeKey(r.key)}
-              className="min-h-9 rounded-xl px-3 text-sm font-semibold text-slate-600 transition aria-pressed:bg-white aria-pressed:text-brand-700 aria-pressed:shadow-sm"
+              className="min-h-9 rounded-xl px-1 text-xs font-semibold whitespace-nowrap sm:px-3 sm:text-sm text-slate-600 transition aria-pressed:bg-white aria-pressed:text-brand-700 aria-pressed:shadow-sm"
             >
               {r.label}
             </button>

@@ -1,12 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { CreateBookingRequest, CreateSeriesRequest, IsoDate, RecordPaymentRequest } from '../models/booking'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import type { Booking, CreateBookingRequest, CreateSeriesRequest, IsoDate, MoveBookingRequest, RecordPaymentRequest } from '../models/booking'
 import { bookingService } from '../services/bookingService'
+import { isConflict } from '../utils/apiErrors'
+import { BOOKINGS_ROOT, EVENTS_ROOT, HOME_ROOT, RSVP_REPORT_ROOT } from './queryKeys'
 
-// One prefix for everything that changes when a booking changes, so a single invalidation refreshes calendar, lists and reports.
-export const BOOKINGS_ROOT = ['bookings'] as const
+/** A booking can carry a team practice, so a change also refreshes the events, their answers and the home page. */
+const refreshAfterBookingChange = (client: QueryClient) =>
+  Promise.all([BOOKINGS_ROOT, EVENTS_ROOT, HOME_ROOT, RSVP_REPORT_ROOT].map((queryKey) => client.invalidateQueries({ queryKey })))
 
-export function useAvailability(date: IsoDate) {
-  return useQuery({ queryKey: [...BOOKINGS_ROOT, 'availability', date], queryFn: () => bookingService.availability(date) })
+export function useAvailability(date: IsoDate, enabled = true) {
+  return useQuery({ queryKey: [...BOOKINGS_ROOT, 'availability', date], queryFn: () => bookingService.availability(date), enabled })
 }
 
 /** The week view (story B2/D1): one court, the 7 days starting `start`. `courtId` is required by the endpoint. */
@@ -38,11 +41,18 @@ function useInvalidatingMutation<TVariables, TResult>(mutationFn: (variables: TV
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: BOOKINGS_ROOT }),
+    onSuccess: () => refreshAfterBookingChange(queryClient),
+    // A conflict means the screen is out of date: load it again, without holding back the message.
+    onError: (error) => {
+      if (isConflict(error)) void refreshAfterBookingChange(queryClient)
+    },
   })
 }
 
 export const useCreateBooking = () => useInvalidatingMutation((request: CreateBookingRequest) => bookingService.create(request))
+
+export const useMoveBooking = () =>
+  useInvalidatingMutation(({ id, request }: { id: string; request: MoveBookingRequest }) => bookingService.move(id, request))
 
 /** A dry run only previews the series (nothing is written), so it must not invalidate/refetch any cached data. */
 export function useCreateSeries() {
@@ -51,7 +61,7 @@ export function useCreateSeries() {
     mutationFn: ({ request, dryRun }: { request: CreateSeriesRequest; dryRun: boolean }) => bookingService.createSeries(request, dryRun),
     onSuccess: (_result, { dryRun }) => {
       if (dryRun) return undefined
-      return queryClient.invalidateQueries({ queryKey: BOOKINGS_ROOT })
+      return refreshAfterBookingChange(queryClient)
     },
   })
 }
@@ -59,7 +69,8 @@ export function useCreateSeries() {
 export const useCancelBooking = () =>
   useInvalidatingMutation(({ id, reason }: { id: string; reason: string | null }) => bookingService.cancel(id, reason))
 
-export const useApproveBooking = () => useInvalidatingMutation((id: string) => bookingService.approve(id))
+export const useApproveBooking = () => 
+  useInvalidatingMutation(({ id, version }: Pick<Booking, 'id' | 'version'>) => bookingService.approve(id, version))
 
 export const useRejectBooking = () =>
   useInvalidatingMutation(({ id, reason }: { id: string; reason: string | null }) => bookingService.reject(id, reason))

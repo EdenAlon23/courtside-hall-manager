@@ -1,6 +1,9 @@
 import type { IsoDate } from '../models/booking'
 import { addDays, formatDayHeading, todayInHall } from '../utils/hallTime'
 import { Button } from './Button'
+import { DatePickerButton } from './DatePickerButton'
+import { DayStrip } from './DayStrip'
+import { Icon } from './Icon'
 import { t } from '../i18n'
 
 interface DayNavigatorProps {
@@ -8,39 +11,24 @@ interface DayNavigatorProps {
   onChange: (date: IsoDate) => void
 }
 
-/** Prev / today / next plus a native date picker. In RTL the "previous" arrow points right. */
+/** Previous day, the date, next day and a date picker on one line, with a strip of 14 days below. */
 export function DayNavigator({ date, onChange }: DayNavigatorProps) {
-  const today = todayInHall()
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button variant="secondary" aria-label={t('היום הקודם')} className="px-3" onClick={() => onChange(addDays(date, -1))}>
-        {/* Chevrons point "back" and "forward" in reading direction: mirrored in RTL. */}
-        <span aria-hidden="true" className="inline-block rtl:rotate-180">
-          ‹
-        </span>
-      </Button>
-      <h2 className="min-w-40 text-center text-lg font-bold" aria-live="polite">
-        {formatDayHeading(date)}
-      </h2>
-      <Button variant="secondary" aria-label={t('היום הבא')} className="px-3" onClick={() => onChange(addDays(date, 1))}>
-        <span aria-hidden="true" className="inline-block rtl:rotate-180">
-          ›
-        </span>
-      </Button>
-      {date !== today ? (
-        <Button variant="ghost" onClick={() => onChange(today)}>
-          {t('היום')}
+    <div className="space-y-2">
+      <div className="flex items-center gap-1.5">
+        <Button variant="secondary" aria-label={t('היום הקודם')} className="w-10 shrink-0 px-0" onClick={() => onChange(addDays(date, -1))}>
+          {/* The chevrons point "back" and "forward" in reading direction: mirrored in RTL. */}
+          <Icon name="chevronStart" className="size-4 rtl:rotate-180" />
         </Button>
-      ) : null}
-      <label className="ms-auto text-sm">
-        <span className="sr-only">{t('בחירת תאריך')}</span>
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => e.target.value && onChange(e.target.value)}
-          className="rounded-xl border border-slate-300 bg-white px-3 py-2"
-        />
-      </label>
+        <h2 className="min-w-0 flex-1 text-center text-sm font-bold whitespace-nowrap min-[380px]:text-base sm:flex-none sm:px-3 sm:text-lg" aria-live="polite">
+          {formatDayHeading(date)}
+        </h2>
+        <Button variant="secondary" aria-label={t('היום הבא')} className="w-10 shrink-0 px-0" onClick={() => onChange(addDays(date, 1))}>
+          <Icon name="chevronEnd" className="size-4 rtl:rotate-180" />
+        </Button>
+        <DatePickerButton date={date} onChange={onChange} />
+      </div>
+      <DayStrip date={date} today={todayInHall()} onChange={onChange} />
     </div>
   )
 }

@@ -82,7 +82,8 @@ public sealed record TeamEventDto(
 
 public sealed record UpsertTeamEventRequest(TeamEventType Type, string Title, DateTime StartLocal, int DurationMinutes, string? Location);
 
-public sealed record RsvpRequest(RsvpStatus Status);
+/// <param name="StartUtc">The start the player saw. When it is not the event's start any more, the answer is refused (409).</param>
+public sealed record RsvpRequest(RsvpStatus Status, DateTimeOffset? StartUtc = null);
 
 public sealed record EventRsvpRowDto(Guid PlayerId, string FullName, RsvpStatus? Status, DateTimeOffset? RespondedAt);
 

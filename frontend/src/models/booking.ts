@@ -42,6 +42,8 @@ export interface Booking {
   cancellationReason: string | null
   notes: string | null
   canEdit: boolean
+  /** Changes whenever the booking changes; approving sends the one on the screen. Missing only while an older server is still live. */
+  version?: number
   createdAt: string
 }
 
@@ -68,6 +70,15 @@ export interface CreateBookingRequest {
   /** Also create a "practice" team event players can RSVP to (cancelled together with the booking). */
   createTeamEvent?: boolean
   area?: CourtArea
+}
+
+/** Body of PATCH /bookings/{id}. `notes` replaces the stored notes, so the current ones are always sent. */
+export interface MoveBookingRequest {
+  courtId: string
+  startLocal: LocalDateTime
+  durationMinutes: number
+  notes: string | null
+  area: CourtArea
 }
 
 export type DayOfWeek = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'

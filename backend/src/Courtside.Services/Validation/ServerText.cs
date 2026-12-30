@@ -16,6 +16,12 @@ public static class ServerText
     public const string DuplicateMessage = "This message was just sent. Wait a few seconds before sending it again.";
     public const string HalvesInUse = "This court has upcoming half-court bookings. Cancel or move them before turning off half-court booking.";
 
+    public const string MoveTooLate = "Too close to the start to move this booking. Ask the hall manager.";
+
+    public const string BookingChanged = "This booking changed since you opened it. Check it again.";
+    public const string RejectHasPayments = "This booking has payments. Approve it, or move it to another time.";
+    public const string EventTimeChanged = "The time of this event has changed. Check the new time and answer again.";
+
     public const string DateOutOfRange = "Date is out of range.";
     public const string PlayerAlreadyOnTeam = "A player with this name and phone is already on the team.";
 
@@ -85,6 +91,10 @@ public static class ServerText
         [PointsExceedScore] = "סכום הנקודות של השחקנים גבוה מהתוצאה של הקבוצה.",
         [DuplicateMessage] = "ההודעה הזו נשלחה הרגע. יש להמתין כמה שניות לפני שליחה חוזרת.",
         [HalvesInUse] = "למגרש יש הזמנות עתידיות של חצי מגרש. יש לבטל או להזיז אותן לפני ביטול האפשרות.",
+        [MoveTooLate] = "קרוב מדי לתחילת ההזמנה בשביל להזיז אותה. אפשר לפנות למנהל האולם.",
+        [BookingChanged] = "ההזמנה השתנתה מאז שפתחת אותה. יש לבדוק אותה שוב.",
+        [RejectHasPayments] = "להזמנה הזו יש תשלומים. אפשר לאשר אותה או להעביר אותה למועד אחר.",
+        [EventTimeChanged] = "מועד האירוע השתנה. יש לבדוק את המועד החדש ולענות שוב.",
         [DateOutOfRange] = "התאריך מחוץ לטווח האפשרי.",
         [PlayerAlreadyOnTeam] = "שחקן עם השם והטלפון האלה כבר נמצא בקבוצה.",
         [PrivacyNotAccepted] = "יש לאשר שקראת את הודעת הפרטיות.",

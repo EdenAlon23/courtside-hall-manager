@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<IAuditRepository, AuditRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<DemoDataSeeder>();
+        services.AddScoped<DemoScheduleRefresher>();
         return services;
     }
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n'
 
 /**
@@ -10,10 +11,10 @@ import { t } from '../i18n'
 export function PrivacyPage() {
   return (
     <article className="mx-auto max-w-2xl space-y-6 text-sm leading-relaxed text-slate-700">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-black text-slate-900 sm:text-3xl">{t('מדיניות פרטיות')}</h1>
-        <p className="text-xs text-slate-500">{t('עודכן לאחרונה: 21.12.2026')}</p>
-      </header>
+      <PageHeader
+        title={t('מדיניות פרטיות')}
+        subtitle={t('עודכן לאחרונה: 21.12.2026')}
+      />
 
       <Section title={t('מי אחראי על המידע')}>
         <p>{t('בעל המאגר הוא מפעיל האולם שמשתמש ב-Courtside. הגרסה באתר הזה היא דמו של פרויקט גמר אקדמי, וכל הנתונים שמופיעים בה מומצאים.')}</p>
