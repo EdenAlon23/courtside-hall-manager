@@ -1,4 +1,5 @@
 import { useTeamImage } from '../hooks/useTeams'
+import { textClassOn } from '../utils/contrast'
 
 interface TeamAvatarProps {
   team: { id: string; name: string; color: string; imageUpdatedAt?: string | null | undefined }
@@ -28,7 +29,7 @@ export function TeamAvatar({ team, className = 'size-10' }: TeamAvatarProps) {
   ) : (
     <span
       aria-hidden="true"
-      className={`${className} inline-flex shrink-0 items-center justify-center rounded-full text-sm font-black text-snow`}
+      className={`${className} inline-flex shrink-0 items-center justify-center rounded-full text-sm font-black ${textClassOn(team.color)}`}
       style={{ backgroundColor: team.color }}
     >
       {initials}

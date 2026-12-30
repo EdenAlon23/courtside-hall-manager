@@ -59,15 +59,18 @@ export function AppShell({ children }: { children: ReactNode }) {
               <>
                 <Link
                   to="/profile"
-                  aria-label={t('הפרופיל שלי: {name}', { name: user.fullName })}
                   className="rounded-lg px-2 py-1.5 hover:bg-snow/10 hover:text-snow"
                 >
+                  <span className="sr-only">{t('הפרופיל שלי')}: </span>
                   {/* Two short lines: a long name must not push them onto a second row. */}
                   <span className="hidden max-w-28 text-xs leading-tight lg:block">
                     <span className="block truncate">{user.fullName}</span>
                     <span className="block truncate text-brand-300">{ROLE_LABELS[user.role]}</span>
                   </span>
-                  <span className="lg:hidden">{t('פרופיל')}</span>
+                  <span className="lg:hidden">
+                    {t('פרופיל')}
+                    <span className="sr-only"> {user.fullName}</span>
+                  </span>
                 </Link>
                 <button type="button" onClick={() => void logout()} className="whitespace-nowrap rounded-lg px-2 py-1.5 hover:bg-snow/10">
                   {t('יציאה')}

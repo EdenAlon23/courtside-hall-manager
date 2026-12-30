@@ -1,4 +1,5 @@
 import type { PlayerTwin } from '../../models/stats'
+import { textClassOn } from '../../utils/contrast'
 import { initialsOf } from '../../utils/twins'
 
 /** Our player's avatar: initials on the team color, with the jersey number as a small tag. */
@@ -7,7 +8,7 @@ export function PlayerBadge({ player, className = 'size-11' }: { player: PlayerT
   return (
     <span
       aria-hidden="true"
-      className={`${className} relative inline-flex shrink-0 items-center justify-center rounded-full font-black text-snow`}
+      className={`${className} relative inline-flex shrink-0 items-center justify-center rounded-full font-black ${textClassOn(color)}`}
       style={{ backgroundColor: color }}
     >
       {initialsOf(player.fullName)}

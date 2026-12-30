@@ -59,7 +59,7 @@ describe('PlayerCard', () => {
         <PlayerCard player={player} canManage={false} onEdit={vi.fn()} onRemove={vi.fn()} />
       </ul>,
     )
-    expect(screen.getByRole('link', { name: /התקשרות/ })).toHaveAttribute('href', 'tel:+972501234567')
+    expect(screen.getByRole('link', { name: /חיוג ל/ })).toHaveAttribute('href', 'tel:+972501234567')
     expect(screen.getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', 'https://wa.me/972501234567')
     expect(screen.getByText('050-123-4567')).toBeInTheDocument()
     expect(screen.getByText('ללא הסכמה ל-SMS')).toBeInTheDocument()

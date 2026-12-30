@@ -49,7 +49,7 @@ export function PlayerCard({ player, canManage, onEdit, onRemove }: PlayerCardPr
         </p>
       </div>
       <div className="flex w-full flex-wrap gap-1.5 sm:w-auto">
-        <a className={linkClass} href={telHref(player.phoneE164)} aria-label={t('התקשרות ל{name}', { name: player.fullName })}>
+        <a className={linkClass} href={telHref(player.phoneE164)} aria-label={t('חיוג ל{name}', { name: player.fullName })}>
           <Icon name="phone" className="size-4" />
           {t('חיוג')}
         </a>
