@@ -18,9 +18,13 @@ Built by **Eden Alon** · [eden-alon.com](https://eden-alon.com/) ([עברית](
   <img src="docs/screenshots/ai-booking-flow.gif" width="300" alt="A coach types a Hebrew sentence, gets a priced proposal, confirms it in the booking form and sees the confirmation" />
 </p>
 
-| Home | Calendar (desktop) |
+| Hall manager's home | Calendar (desktop) |
 |---|---|
-| <img src="docs/screenshots/home-desktop.png" alt="Landing page with the court illustration" /> | <img src="docs/screenshots/calendar-desktop.png" alt="Hall calendar with all courts side by side" /> |
+| <img src="docs/screenshots/dashboard-admin-desktop.png" alt="Manager home: requests waiting, open debts, today's utilization and today's bookings per court" /> | <img src="docs/screenshots/calendar-desktop.png" alt="Hall calendar with all courts side by side" /> |
+
+| Coach's home | Moving a booking | Phone calendar |
+|---|---|---|
+| <img src="docs/screenshots/dashboard-coach-mobile.png" width="260" alt="Coach home with the week's bookings, missing answers and the next practice" /> | <img src="docs/screenshots/move-booking-mobile.png" width="260" alt="Dialog that moves a booking to another court, date or time" /> | <img src="docs/screenshots/calendar-mobile.png" width="260" alt="Phone calendar with a strip of days and the bottom navigation" /> |
 
 | AI booking proposal | AI message draft | Team roster | Player schedule + RSVP |
 |---|---|---|---|
@@ -30,6 +34,9 @@ Built by **Eden Alon** · [eden-alon.com](https://eden-alon.com/) ([עברית](
 
 ### What works today
 
+- **Personal home** (`/`): after signing in, everyone lands on what needs them now. The manager sees requests to approve, open debts, utilization and today's bookings per court; a coach sees the week's bookings, missing answers and the next practice; a player answers "going / maybe / not going" to the next event right there. Visitors see the landing page.
+- **Moving a booking**: change court, date, time, length or half without cancelling. The linked practice moves in the same transaction, and players are asked again if its start changed. Moving is no way around the cancellation window or the manager's approval, and an answer or approval given for the old time is refused with `409`.
+- **A demo that never runs dry**: a background worker keeps the demo teams' bookings, practices and answers filled from 28 days back to 14 days ahead, so the live hall always looks in use. It never touches real teams or players (`Demo:RollingScheduleEnabled`).
 - **Hall calendar** (`/calendar`, public): free/taken slots per court for any day, or a whole week of one court (`?view=week`); coaches and admins see their bookings labeled by team.
 - **Bookings**: one-off or weekly series (with a dry-run preview of every date). Hours, 30-minute grid, minimum length and "not in the past" are enforced on the server. Prices are computed on the server with peak-hour rates.
 - **No double bookings, even under a race**: a PostgreSQL `EXCLUDE USING gist` constraint rejects overlapping active bookings on the same court; the API turns it into `409 Conflict` with free alternatives (another court at the same time, or the nearest free time). An integration test fires 6 parallel requests for one slot and expects exactly one `201`.
@@ -66,12 +73,12 @@ Built by **Eden Alon** · [eden-alon.com](https://eden-alon.com/) ([עברית](
 
 | Check | Result |
 |---|---|
-| Tests | Backend: 175 unit + 246 integration (real PostgreSQL); frontend: 227 (Vitest + Testing Library). All in CI on every PR. |
-| Lighthouse (mobile, production build) | Performance 95–99 · Accessibility 100 · Best Practices 100 · SEO 100 (home, calendar day and week, hall map, login; 2026-12-22) |
+| Tests | Backend: 213 unit + 284 integration (real PostgreSQL); frontend: 311 (Vitest + Testing Library). All in CI on every PR. |
+| Lighthouse (mobile, production build) | Performance 91–99 · Accessibility 100 · Best Practices 100 · SEO 100 (home, calendar day and week, hall map, login; 2026-12-30) |
 | CodeQL (C#, TypeScript, Actions) | Every push/PR + weekly |
 | Trivy | API container image on every backend change + weekly; fails on Critical, all findings go to the Security tab |
 | OWASP ZAP baseline | Passive DAST of the live demo, weekly + on demand; findings are filed as a GitHub issue |
-| QA edge-case audit | Weekly run of [tools/qa](tools/qa) (236 API probes and 552 page loads on 2026-12-25) on a local stack; reports in [docs/qa](docs/qa), each fixed finding gets an xUnit gate |
+| QA edge-case audit | Weekly run of [tools/qa](tools/qa) (240 API probes and 552 page loads on 2026-12-30) on a local stack; reports in [docs/qa](docs/qa), each fixed finding gets an xUnit gate |
 | Dependabot, dependency review, secret scanning | Weekly updates, PRs blocked on High-severity dependencies |
 
 Security design (JWT with rotating HttpOnly `SameSite=Strict` refresh cookie, Argon2id, strict CSP and headers, rate limiting, server-side validation, IDOR checks returning 404, Postgres exclusion constraint against double booking) is described in [spec §5](docs/system-spec/03-design-level-spec.md). Report vulnerabilities via [SECURITY.md](SECURITY.md).
@@ -133,7 +140,7 @@ A feature that touches both sides is split between two subagents that work **in 
 
 The main session first writes an **API contract** ([`docs/api-contracts`](docs/api-contracts)), so the frontend can be built before the API exists. Afterwards it joins the halves, runs all tests and tries the feature in a browser. [`CLAUDE.md`](CLAUDE.md) makes this the rule for every such feature.
 
-Five features were built this way on 2026-12-22. The code before them was not.
+Seven features were built this way, five on 2026-12-22 and two on 2026-12-30. The code before them was not.
 
 | Feature | Contract | Backend commit | Frontend commit |
 |---|---|---|---|
@@ -141,6 +148,7 @@ Five features were built this way on 2026-12-22. The code before them was not.
 | Roster import from CSV | [contract](docs/api-contracts/roster-import.md) | [`1a3dcfd`](https://github.com/EdenAlon23/courtside-hall-manager/commit/1a3dcfd63da1074197680484a29990efee2f6466) | [`efaa75c`](https://github.com/EdenAlon23/courtside-hall-manager/commit/efaa75c184c0a3aeb7b56113a8a45d8c0cd11d7b) |
 | RSVP report for a team | [contract](docs/api-contracts/attendance-report.md) | [`ffcb6ce`](https://github.com/EdenAlon23/courtside-hall-manager/commit/ffcb6cef51721bbfc594c3be94416e7ce9a1e8c2) | [`4ccd992`](https://github.com/EdenAlon23/courtside-hall-manager/commit/4ccd9929cefe1761f58af8402bc4565a1dcb97a7) |
 | Week view of the calendar, and user administration | [week](docs/api-contracts/week-availability.md), [users](docs/api-contracts/user-administration.md) | [`d12cd9b`](https://github.com/EdenAlon23/courtside-hall-manager/commit/d12cd9b73dd029c96def94abf526bc79fcd035cd) | [`18f3cb6`](https://github.com/EdenAlon23/courtside-hall-manager/commit/18f3cb650c6a5efa2bcdd62751b4c0d71e86d54a) |
+| Personal home, and moving a booking | [home](docs/api-contracts/home-summary.md), [move](docs/api-contracts/move-booking.md) | [`d105295`](https://github.com/EdenAlon23/courtside-hall-manager/commit/d10529569418f1084483e9b36f9e9b10f1d3f638) | [`1ad5bfb`](https://github.com/EdenAlon23/courtside-hall-manager/commit/1ad5bfb928f1738beb645425dc3c5acdc129a939) |
 
 Who built what, what the reviews found and what did not work the first time is in the [development log](docs/subagent-development.md) (Hebrew).
 
@@ -152,14 +160,14 @@ Who built what, what the reviews found and what did not work the first time is i
 
 A reviewer that did not write the code judges it more critically. These four can only read (`Read`, `Grep`, `Glob`): they report, and the main session checks each finding before anything is changed.
 
-| Subagent | What it checks in Courtside | Findings: whole codebase | Findings: first three features | Findings: last two features |
-|---|---|---|---|---|
-| [`code-reviewer`](.claude/agents/code-reviewer.md) | Clean Architecture layers, booking rules, races, queries, React Query caches | 6 | 2 | 4 |
-| [`security-auditor`](.claude/agents/security-auditor.md) | Access to other teams' data, sessions, input, AI limits, privacy, CI workflows | 1 | 3 | 1 |
-| [`test-engineer`](.claude/agents/test-engineer.md) | Business rules that no test would catch if they broke | 5 | 7 | 5 |
-| [`accessibility-reviewer`](.claude/agents/accessibility-reviewer.md) | WCAG 2.2 AA, keyboard, screen readers, Hebrew and English direction | 5 | 3 | 5 |
+| Subagent | What it checks in Courtside | Findings: whole codebase | Findings: first three features | Findings: next two features | Findings: last two features |
+|---|---|---|---|---|---|
+| [`code-reviewer`](.claude/agents/code-reviewer.md) | Clean Architecture layers, booking rules, races, queries, React Query caches | 6 | 2 | 4 | 5 |
+| [`security-auditor`](.claude/agents/security-auditor.md) | Access to other teams' data, sessions, input, AI limits, privacy, CI workflows | 1 | 3 | 1 | 6 |
+| [`test-engineer`](.claude/agents/test-engineer.md) | Business rules that no test would catch if they broke | 5 | 7 | 5 | 8 |
+| [`accessibility-reviewer`](.claude/agents/accessibility-reviewer.md) | WCAG 2.2 AA, keyboard, screen readers, Hebrew and English direction | 5 | 3 | 5 | 8 |
 
-Of these 47 findings, 41 led to a change. The most important: 12 parallel requests all passed an AI quota of 2, because the count was checked before the usage was saved. A new test reproduced it before the fix. The full lists, including what was not fixed and why, are in the [first review](docs/qa/2026-12-22-subagent-review.md) and the [development log](docs/subagent-development.md).
+Of these 74 findings, 67 led to a change. The most important: 12 parallel requests all passed an AI quota of 2, because the count was checked before the usage was saved. A new test reproduced it before the fix. The full lists, including what was not fixed and why, are in the [first review](docs/qa/2026-12-22-subagent-review.md) and the [development log](docs/subagent-development.md).
 
 **Run them again:** open the repository in Claude Code and ask, for example, "Build the password reset with the backend-developer and frontend-developer subagents". Claude Code loads the definitions when the session starts.
 

@@ -1,6 +1,6 @@
-# פיתוח בחלוקה בין שני subagents (22.12.2026)
+# פיתוח בחלוקה בין שני subagents (22.12.2026 ו-30.12.2026)
 
-חמישה פיצ'רים של Courtside נבנו בחלוקה בין שני subagents של Claude Code שעבדו במקביל: `backend-developer` כתב רק את השרת
+שבעה פיצ'רים של Courtside נבנו בחלוקה בין שני subagents של Claude Code שעבדו במקביל: `backend-developer` כתב רק את השרת
 (`backend/`), ו-`frontend-developer` כתב רק את הלקוח (`frontend/`). הקוד שנכתב לפני כן לא נבנה בחלוקה הזאת.
 
 ## איך זה עובד
@@ -25,6 +25,8 @@
 | **דוח אישורי הגעה** (הרחבה של D3 ו-D4, לא היה ב-PRD) | [attendance-report](api-contracts/attendance-report.md) | `GET /teams/{id}/rsvp-report`, רק אירועים מאז שהשחקן הצטרף | לשונית "נוכחות" בדף הקבוצה |
 | **תצוגת שבוע ביומן** (PRD, סיפורים B2 ו-D1) | [week-availability](api-contracts/week-availability.md) | `GET /availability/week`, מצב של כל שעה בשבוע בשאילתה אחת | טבלת שבוע ב-`/calendar?view=week`, מעבר ליום בלחיצה |
 | **ניהול משתמשים** (PRD, סיפור A2, ו-A4 באופן ידני) | [user-administration](api-contracts/user-administration.md) | שינוי תפקיד וסטטוס, חיבור חשבון לכרטיס שחקן, רישום ביומן הביקורת | דף `/admin/users`, טבלה במחשב וכרטיסים בטלפון |
+| **מסך בית אישי** (30.12, מהבדיקה החיה) | [home-summary](api-contracts/home-summary.md) | `GET /me/home`, סיכום לפי תפקיד, ולו"ז דמו שמתחדש לבד | דף הבית אחרי כניסה, תפריט תחתון ויומן מהודק בטלפון |
+| **שינוי מועד של הזמנה** (30.12, מהבדיקה החיה) | [move-booking](api-contracts/move-booking.md) | האימון זז עם ההזמנה, כללי ביטול ואישור, נעילות | חלון "שינוי מועד", הודעות הצלחה והתנגשות |
 
 הקוד של כל סוכן נמצא ב-commit נפרד:
 
@@ -36,6 +38,8 @@
 | תיקונים אחרי הביקורת | [`1141054`](https://github.com/EdenAlon23/courtside-hall-manager/commit/11410543af1f388d4499c526f6df8356292eff05) | [`3b98679`](https://github.com/EdenAlon23/courtside-hall-manager/commit/3b98679627bf7679d8b1b30316de9c65ac31af3c) |
 | תצוגת שבוע וניהול משתמשים | [`d12cd9b`](https://github.com/EdenAlon23/courtside-hall-manager/commit/d12cd9b73dd029c96def94abf526bc79fcd035cd) | [`18f3cb6`](https://github.com/EdenAlon23/courtside-hall-manager/commit/18f3cb650c6a5efa2bcdd62751b4c0d71e86d54a) |
 | תיקונים אחרי הביקורת השנייה | [`5821557`](https://github.com/EdenAlon23/courtside-hall-manager/commit/582155769a6b0b10d036a9f0193fe828051193d7) | [`bc829d4`](https://github.com/EdenAlon23/courtside-hall-manager/commit/bc829d4c7b33a24c22cd307e9a083aa5ae30c5f6) |
+| מסך בית אישי ושינוי מועד | [`d105295`](https://github.com/EdenAlon23/courtside-hall-manager/commit/d10529569418f1084483e9b36f9e9b10f1d3f638) | [`1ad5bfb`](https://github.com/EdenAlon23/courtside-hall-manager/commit/1ad5bfb928f1738beb645425dc3c5acdc129a939) |
+| תיקונים אחרי הביקורת השלישית | [`a9fcc7e`](https://github.com/EdenAlon23/courtside-hall-manager/commit/a9fcc7e5ac6e8c39b2b90b7d4ca8f7d1eb824594) | [`1362a05`](https://github.com/EdenAlon23/courtside-hall-manager/commit/1362a05435d77d032284e82e9a70858942ad1177) |
 
 ## מה מצאה הבדיקה
 
@@ -81,6 +85,25 @@
 - התיקון ששמר את המגרש בכתובת מחק את התאריך של הצעה מה-AI. היומן שמאחורי הטופס נשאר על היום הקודם ([`cc9092c`](https://github.com/EdenAlon23/courtside-hall-manager/commit/cc9092cc52f47836765b8c90819e56b7de83789c)).
 - אחרי ניתוק כרטיס הפוקוס של המקלדת אבד, כי הכפתור שפתח את החלון נעלם. עכשיו הוא עובר לכותרת הדף.
 
+### מסך בית אישי ושינוי מועד (30.12.2026)
+
+הפעם העבודה התחילה מבדיקה חיה של כל האתר. היא מצאה שני באגים ואולם דמו ריק, והם הפכו לשני החוזים. הדוח המלא נמצא
+ב-[docs/qa](qa/2026-12-30-live-review.md).
+
+סוכני הביקורת דיווחו על 27 ממצאים, ו-26 מהם הובילו לשינוי. ממצא אחד (משך של שעה וחצי שנקרא כתאריך) דווח פעמיים:
+
+| Subagent | ממצאים | הובילו לשינוי | הבולט |
+| --- | --- | --- | --- |
+| `code-reviewer` | 5 | 5 | במגרש שאי אפשר לחצות, כל שעה פנויה סומנה "לא זמין" |
+| `security-auditor` | 6 | 5 | נתונים של משתמש אחד נשארו בזיכרון הדפדפן אחרי שמשתמש אחר נכנס |
+| `test-engineer` | 8 | 8 | "ל-1.5 שעות" נקרא כתאריך 1 במאי |
+| `accessibility-reviewer` | 8 | 8 | קורא מסך לא הקריא למאמן כמה שחקנים מגיעים |
+
+לא תוקן: כשהאולם דורש אישור מנהל, מאמן יכול להעביר הזמנה מאושרת (היא חוזרת ל"ממתינה") ואז לבטל אותה בלי שהביטול ייחשב מאוחר.
+התיקון דורש עמודה חדשה במסד הנתונים, והאפשרות הזאת כבויה באולם הדמו. זה כתוב גם בחוזה.
+
+השיחה הראשית תיקנה בעצמה ניסוח של הברכה בדף הבית, ואת מה שמצאה סריקת axe-core על 50 מסכים ([`6c6a83b`](https://github.com/EdenAlon23/courtside-hall-manager/commit/6c6a83bc335938c32ababe8a8b766bc2e9d6158c)).
+
 ## מה לא עבד בפעם הראשונה
 
 - בפיצ'ר השני הריצה נעצרה לפני ששני הסוכנים סיימו. הם הופעלו שוב כדי להשלים אותו: השרת עוד היה בלי בדיקות.
@@ -99,3 +122,4 @@
 | לפני החלוקה | 81 | 107 | 105 |
 | אחרי שלושת הפיצ'רים הראשונים | 145 | 152 | 149 |
 | אחרי תצוגת השבוע וניהול המשתמשים | 166 | 214 | 204 |
+| אחרי מסך הבית ושינוי המועד (30.12) | 213 | 284 | 311 |

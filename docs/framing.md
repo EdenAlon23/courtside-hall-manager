@@ -27,7 +27,7 @@ Each line can be checked by someone who did not build the project. Status is fro
 | 5 | A message to a team gives a delivery status per player, and SMS/WhatsApp is never sent without consent | `TeamMessage_SkipsWithoutConsent_DeliversThroughOutbox_AndReachesPlayerInbox` | ✅ with a simulated SMS/WhatsApp provider |
 | 6 | Every **Must** story in the [PRD](system-spec/04-prd.md) works on a phone and a desktop | The 5-minute [demo scenario](system-spec/05-mvp-prep.md), then the PRD line by line | ✅ The last two, the week view (B2, D1) and the user roles screen (A2), were added on 2026-12-22 |
 | 7 | Test coverage of the services layer is at least 70% | `dotnet test --collect "XPlat Code Coverage"` | ✅ 82.5% of lines |
-| 8 | Lighthouse mobile scores above 90 | Lighthouse on a production build | ✅ 95–100 on 2026-12-22 |
+| 8 | Lighthouse mobile scores above 90 | Lighthouse on a production build | ✅ 91–100 on 2026-12-30 |
 | 9 | `main` is ready to merge into: build, format, lint, types and all tests pass | [CI](../.github/workflows/ci.yml) on every pull request | ✅ |
 | 10 | No open High or Critical security finding | Security tab (CodeQL, Trivy, Dependabot) | ⏳ no open Dependabot alert on 2026-12-28 and all scans pass; the Security tab is checked by hand before submission |
 | 11 | The live demo runs the code on `main` | [courtside-hall-manager.vercel.app](https://courtside-hall-manager.vercel.app) | ✅ since 2026-12-23. The site and the API deploy on every merge; [`live-smoke.yml`](../.github/workflows/live-smoke.yml) signs in, books and cancels on the live site |
