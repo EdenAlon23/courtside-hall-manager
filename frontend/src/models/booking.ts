@@ -70,6 +70,15 @@ export interface CreateBookingRequest {
   area?: CourtArea
 }
 
+/** Body of PATCH /bookings/{id}. `notes` replaces the stored notes, so the current ones are always sent. */
+export interface MoveBookingRequest {
+  courtId: string
+  startLocal: LocalDateTime
+  durationMinutes: number
+  notes: string | null
+  area: CourtArea
+}
+
 export type DayOfWeek = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'
 
 export interface CreateSeriesRequest {

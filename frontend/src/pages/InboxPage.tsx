@@ -3,6 +3,7 @@ import { useInbox, useMarkRead } from '../hooks/useTeams'
 import type { InboxItem } from '../models/team'
 import { formatHallDateTime } from '../utils/dateFormat'
 import { BallLoader } from '../components/BallLoader'
+import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n'
 
 /** Player inbox: in-app copies of team messages. Opening an unread message marks it read (the coach sees "✓ read"). */
@@ -19,10 +20,14 @@ export function InboxPage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-extrabold">
-        {t('הודעות')}{' '}
+      <PageHeader
+        title={
+          <>
+            {t('הודעות')}{' '}
         {unread > 0 ? <span className="rounded-full bg-brand-600 px-2 py-0.5 align-middle text-sm text-snow">{t('{count} חדשות', { count: unread })}</span> : null}
-      </h1>
+          </>
+        }
+      />
       {inbox.isPending ? <BallLoader label={t('טוען…')} /> : null}
       {inbox.isError ? <p className="text-red-700">{t('לא הצלחנו לטעון את ההודעות.')}</p> : null}
       {inbox.data?.length === 0 ? (

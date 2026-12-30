@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes } from 'react'
 
-type Variant = 'primary' | 'secondary' | 'danger' | 'ghost'
+type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'quietDanger'
+type Size = 'md' | 'sm'
 
 const VARIANTS: Record<Variant, string> = {
   primary:
@@ -8,20 +9,28 @@ const VARIANTS: Record<Variant, string> = {
   secondary: 'bg-white text-ink ring-1 ring-slate-300 hover:bg-slate-50 hover:ring-brand-500/60',
   danger: 'bg-red-600 text-snow hover:bg-red-500',
   ghost: 'text-slate-700 hover:bg-slate-100',
+  /** A destructive action next to more common ones: recognizable, but not the loudest button on the card. */
+  quietDanger: 'text-red-700 ring-1 ring-red-200 hover:bg-red-50',
+}
+
+const SIZES: Record<Size, string> = {
+  md: 'min-h-11 px-4 py-2',
+  sm: 'min-h-9 px-2.5 py-1 text-sm whitespace-nowrap',
 }
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant
+  size?: Size
   isLoading?: boolean
 }
 
-export function Button({ variant = 'primary', isLoading = false, className = '', children, disabled, ...props }: ButtonProps) {
+export function Button({ variant = 'primary', size = 'md', isLoading = false, className = '', children, disabled, ...props }: ButtonProps) {
   return (
     <button
       type="button"
       disabled={disabled || isLoading}
       aria-busy={isLoading || undefined}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 font-semibold transition enabled:active:scale-[0.97] disabled:cursor-not-allowed ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition enabled:active:scale-[0.97] disabled:cursor-not-allowed ${SIZES[size]} ${VARIANTS[variant]} ${className}`}
       {...props}
     >
       {isLoading ? (

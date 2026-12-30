@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UpdateHallSettingsRequest, UpsertCourtRequest } from '../models/court'
 import { courtService } from '../services/courtService'
-import { BOOKINGS_ROOT } from './useBookings'
+import { BOOKINGS_ROOT } from './queryKeys'
 
 const COURTS_KEY = ['courts'] as const
 

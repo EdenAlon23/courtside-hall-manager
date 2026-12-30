@@ -10,6 +10,7 @@ import { SuccessNotice } from '../components/SuccessNotice'
 import { useAuth } from '../hooks/useAuth'
 import { isSharedDemoAccount } from '../models/auth'
 import { timeRange } from '../utils/hallTime'
+import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n'
 
 const hhmm = (time: string | null) => time?.slice(0, 5) ?? '—'
@@ -44,28 +45,30 @@ export function HallSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">{t('הגדרות אולם')}</h1>
-        <div className="flex items-center gap-2">
-          <Link
-            to="/admin/users"
-            className="rounded-full px-3 py-1 text-sm font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50"
-          >
-            {t('ניהול משתמשים')}
-          </Link>
-          {isDemo ? null : (
-            <Button
-              onClick={() => {
-                update.reset()
-                setSaved(false)
-                setIsEditing(true)
-              }}
+      <PageHeader
+        title={t('הגדרות אולם')}
+        actions={
+          <>
+            <Link
+              to="/admin/users"
+              className="rounded-full px-3 py-1 text-sm font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50"
             >
-              {t('עריכה')}
-            </Button>
-          )}
-        </div>
-      </div>
+              {t('ניהול משתמשים')}
+            </Link>
+            {isDemo ? null : (
+              <Button
+                onClick={() => {
+                  update.reset()
+                  setSaved(false)
+                  setIsEditing(true)
+                }}
+              >
+                {t('עריכה')}
+              </Button>
+            )}
+          </>
+        }
+      />
       {isDemo ? <DemoReadOnlyNote /> : null}
       {saved ? <SuccessNotice message={t('ההגדרות נשמרו.')} onClose={() => setSaved(false)} /> : null}
       <dl className="divide-y divide-slate-200 card rounded-2xl ring-1 ring-slate-200">

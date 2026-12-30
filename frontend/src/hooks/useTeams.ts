@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   AddPlayerRequest,
-  RsvpStatus,
   SendMessageRequest,
   UpdateMembershipRequest,
   UpdatePlayerRequest,
@@ -9,6 +8,7 @@ import type {
   UpsertTeamRequest,
 } from '../models/team'
 import type { IsoDate } from '../models/booking'
+import { EVENTS_ROOT as EVENTS, HOME_ROOT as HOME, RSVP_REPORT_ROOT as RSVP_REPORT, TEAMS_ROOT as TEAMS } from './queryKeys'
 import { eventService, messageService, teamService } from '../services/teamService'
 
 /**
@@ -17,12 +17,7 @@ import { eventService, messageService, teamService } from '../services/teamServi
  * - ['events', ...]  every event list (team tab, "my schedule") and RSVP tables
  * - ['messages', ...] message history, delivery reports and the inbox
  */
-const TEAMS = ['teams'] as const
-const EVENTS = ['events'] as const
 const MESSAGES = ['messages'] as const
-/** The RSVP report (`useRsvpReport`'s query key starts with this prefix), refreshed by anything that can change an
- * answer: saving or cancelling an event changes its `eventCount`, and an RSVP changes `going`/`notGoing`/`maybe`/`noAnswer`. */
-const RSVP_REPORT = [...TEAMS, 'rsvp-report'] as const
 
 export const useTeamList = () => useQuery({ queryKey: [...TEAMS, 'details'], queryFn: teamService.list })
 
@@ -113,12 +108,12 @@ function useInvalidating<TVariables, TResult>(
 }
 
 export const useSaveTeam = () =>
-  useInvalidating([TEAMS, ['bookings']], ({ id, request }: { id: string | null; request: UpsertTeamRequest }) =>
+  useInvalidating([TEAMS, HOME, ['bookings']], ({ id, request }: { id: string | null; request: UpsertTeamRequest }) =>
     id ? teamService.update(id, request) : teamService.create(request),
   )
 
 export const useAddPlayer = () =>
-  useInvalidating([TEAMS, EVENTS], ({ teamId, request }: { teamId: string; request: AddPlayerRequest }) =>
+  useInvalidating([TEAMS, EVENTS, HOME], ({ teamId, request }: { teamId: string; request: AddPlayerRequest }) =>
     teamService.addPlayer(teamId, request),
   )
 
@@ -139,7 +134,7 @@ export const useUpdatePlayer = () =>
   )
 
 export const useRemovePlayer = () =>
-  useInvalidating([TEAMS, EVENTS], ({ teamId, playerId }: { teamId: string; playerId: string }) =>
+  useInvalidating([TEAMS, EVENTS, HOME], ({ teamId, playerId }: { teamId: string; playerId: string }) =>
     teamService.removePlayer(teamId, playerId),
   )
 
@@ -162,24 +157,19 @@ export function useImportRoster() {
       dryRun: boolean
     }) => teamService.importRoster(teamId, file, privacyNoticeGiven, dryRun),
     onSuccess: (result) =>
-      result.saved ? Promise.all([TEAMS, EVENTS].map((queryKey) => queryClient.invalidateQueries({ queryKey }))) : undefined,
+      result.saved ? Promise.all([TEAMS, EVENTS, HOME].map((queryKey) => queryClient.invalidateQueries({ queryKey }))) : undefined,
   })
 }
 
 export const useSaveEvent = () =>
   useInvalidating(
-    [EVENTS, RSVP_REPORT],
+    [EVENTS, RSVP_REPORT, HOME],
     ({ teamId, eventId, request }: { teamId: string; eventId: string | null; request: UpsertTeamEventRequest }) =>
       eventId ? eventService.update(eventId, request) : eventService.create(teamId, request),
   )
 
-export const useCancelEvent = () => useInvalidating([EVENTS, RSVP_REPORT], (eventId: string) => eventService.cancel(eventId))
-
-export const useRsvp = () =>
-  useInvalidating([EVENTS, RSVP_REPORT], ({ eventId, status }: { eventId: string; status: RsvpStatus }) =>
-    eventService.rsvp(eventId, status),
-  )
+export const useCancelEvent = () => useInvalidating([EVENTS, RSVP_REPORT, HOME], (eventId: string) => eventService.cancel(eventId))
 
 export const useSendMessage = () => useInvalidating([MESSAGES], (request: SendMessageRequest) => messageService.send(request))
 
-export const useMarkRead = () => useInvalidating([MESSAGES], (id: string) => messageService.markRead(id))
+export const useMarkRead = () => useInvalidating([MESSAGES, HOME], (id: string) => messageService.markRead(id))

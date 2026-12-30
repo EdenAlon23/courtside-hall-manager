@@ -1,3 +1,4 @@
+import { useId, useState } from 'react'
 import { useHallSettings } from '../hooks/useCourts'
 import {
   buildIcs,
@@ -9,6 +10,8 @@ import {
   whatsAppShareUrl,
   type CalendarEntry,
 } from '../utils/externalLinks'
+import { Button } from './Button'
+import { Icon } from './Icon'
 import { t } from '../i18n'
 
 const CHIP =
@@ -42,10 +45,36 @@ interface ShareActionsProps {
   heading: string
   /** Human date and time, e.g. "יום א׳, 20 בדצמבר · 18:00–19:30". */
   when: string
+  /** Phones show only the icon, when the row already has several buttons. The name stays for screen readers. */
+  compact?: boolean
 }
 
-/** Add-to-calendar and share actions for one booking or event. */
-export function ShareActions({ entry, place, heading, when }: ShareActionsProps) {
+/**
+ * Add-to-calendar and share actions for one booking or event, behind one button. Put it last in a wrapping flex row:
+ * the opened panel takes a full line under the row.
+ */
+export function ShareActions({ compact = false, ...details }: ShareActionsProps) {
+  const [isOpen, setOpen] = useState(false)
+  const panelId = useId()
+  return (
+    <>
+      <Button
+        variant="secondary"
+        size="sm"
+        className="ms-auto"
+        aria-expanded={isOpen}
+        aria-controls={isOpen ? panelId : undefined}
+        onClick={() => setOpen(!isOpen)}
+      >
+        <Icon name="share" className="size-4" />
+        <span className={compact ? 'sr-only sm:not-sr-only' : ''}>{t('שיתוף ויומן')}</span>
+      </Button>
+      {isOpen ? <SharePanel id={panelId} {...details} /> : null}
+    </>
+  )
+}
+
+function SharePanel({ id, entry, place, heading, when }: Omit<ShareActionsProps, 'compact'> & { id: string }) {
   const { data: hall } = useHallSettings()
   const location = hallLocation(hall?.name, hall?.address, place)
   const withLocation: CalendarEntry = { ...entry, location }
@@ -53,7 +82,7 @@ export function ShareActions({ entry, place, heading, when }: ShareActionsProps)
   const shareText = `🏀 ${heading}\n${when}\n${location}${mapsLine}`
 
   return (
-    <div className="flex flex-wrap items-center gap-2" aria-label={t('הוספה ליומן ושיתוף')} role="group">
+    <div id={id} className="flex w-full flex-wrap items-center gap-2 pt-1" aria-label={t('הוספה ליומן ושיתוף')} role="group">
       <a {...EXTERNAL} href={googleCalendarUrl(withLocation)} className={CHIP}>
         <span aria-hidden="true">📅</span> {t('ליומן Google')}
       </a>

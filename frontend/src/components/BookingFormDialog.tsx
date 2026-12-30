@@ -1,18 +1,14 @@
-import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm, useWatch } from 'react-hook-form'
-import type { Court } from '../models/court'
+import { useBookingForm } from '../hooks/useBookingForm'
 import type { BookingAlternative, CourtArea, CourtAvailability, CreateBookingRequest, IsoDate, TeamSummary } from '../models/booking'
-import { bookingSchema, type BookingForm, type BookingFormInput } from '../schemas/bookingSchemas'
-import { getBookingAlternatives } from '../utils/bookingConflict'
-import { dateOf, formatDuration, minutesBetween, timeOf, timeRangeOf, toLocalDateTime } from '../utils/hallTime'
+import type { Court } from '../models/court'
+import type { BookingForm } from '../schemas/bookingSchemas'
+import { toLocalDateTime } from '../utils/hallTime'
+import { BookingErrorAlert } from './BookingErrorAlert'
+import { BookingSlotFields, PriceNote } from './BookingSlotFields'
 import { Button } from './Button'
-import { FormAlert } from './FormAlert'
 import { FormField } from './FormField'
 import { Modal } from './Modal'
 import { SelectField } from './SelectField'
-import { courtWithArea } from '../utils/bookingLabels'
-import { CourtAreaPicker } from './CourtAreaPicker'
-import { takenAreasAt } from '../utils/courtAreas'
 import { t } from '../i18n'
 
 export interface BookingDraft {
@@ -55,39 +51,22 @@ export function BookingFormDialog({
   onSubmit,
   onClose,
 }: BookingFormDialogProps) {
-  const { register, handleSubmit, setValue, control, formState } = useForm<BookingFormInput, unknown, BookingForm>({
-    resolver: zodResolver(bookingSchema),
-    defaultValues: {
-      courtId: draft.courtId,
-      teamId: draft.teamId !== undefined ? (draft.teamId ?? '') : (teams[0]?.id ?? ''),
-      date: draft.date,
-      startTime: draft.startTime,
-      durationMinutes:
-        draft.durationMinutes && durations.includes(draft.durationMinutes)
-          ? draft.durationMinutes
-          : durations.includes(120)
-            ? 120
-            : (durations[0] ?? 60),
-      notes: '',
-      createTeamEvent: true,
-      area: draft.area ?? 'Full',
-    },
+  const state = useBookingForm({
+    courtId: draft.courtId,
+    teamId: draft.teamId !== undefined ? (draft.teamId ?? '') : (teams[0]?.id ?? ''),
+    date: draft.date,
+    startTime: draft.startTime,
+    durationMinutes:
+      draft.durationMinutes && durations.includes(draft.durationMinutes)
+        ? draft.durationMinutes
+        : durations.includes(120)
+          ? 120
+          : (durations[0] ?? 60),
+    notes: '',
+    createTeamEvent: true,
+    area: draft.area ?? 'Full',
   })
-  const [teamId, courtId, date, startTime, durationMinutes, area] = useWatch({
-    control,
-    name: ['teamId', 'courtId', 'date', 'startTime', 'durationMinutes', 'area'],
-  })
-  const selectedCourt = courts.find((c) => c.id === courtId)
-  const allowsHalf = selectedCourt?.allowsHalfBooking ?? false
-  const takenAreas =
-    availability && availability.date === date
-      ? takenAreasAt(
-          availability.courts.find((c) => c.courtId === courtId),
-          date,
-          startTime,
-          Number(durationMinutes),
-        )
-      : []
+  const { register, handleSubmit, formState } = state.form
 
   const submit = (values: BookingForm) =>
     onSubmit({
@@ -97,81 +76,27 @@ export function BookingFormDialog({
       durationMinutes: values.durationMinutes,
       notes: values.notes.trim() || null,
       createTeamEvent: Boolean(values.teamId) && values.createTeamEvent,
-      area: allowsHalf ? values.area : 'Full',
+      area: courts.find((c) => c.id === values.courtId)?.allowsHalfBooking ? values.area : 'Full',
     })
 
-  const alternatives = getBookingAlternatives(error)
-
   const pickAlternative = (alternative: BookingAlternative) => {
-    setValue('courtId', alternative.courtId)
-    setValue('area', alternative.area ?? 'Full')
-    setValue('date', dateOf(alternative.startLocal))
-    setValue('startTime', timeOf(alternative.startLocal))
-    setValue('durationMinutes', minutesBetween(timeOf(alternative.startLocal), timeOf(alternative.endLocal)))
+    state.applyAlternative(alternative)
     void handleSubmit(submit)()
   }
 
   return (
     <Modal title={t('הזמנת מגרש')} onClose={onClose}>
       <form noValidate onSubmit={(e) => void handleSubmit(submit)(e)} className="space-y-4">
-        {alternatives ? (
-          <div role="alert" className="space-y-2 rounded-xl bg-amber-50 p-4 text-sm text-amber-950 ring-1 ring-amber-200">
-            <p className="font-semibold">{t('המגרש תפוס בשעות שנבחרו.')}</p>
-            {alternatives.length > 0 ? (
-              <>
-                <p>{t('אפשר לבחור חלופה פנויה:')}</p>
-                <ul className="flex flex-wrap gap-2">
-                  {alternatives.map((alt) => (
-                    <li key={`${alt.courtId}-${alt.startLocal}`}>
-                      <Button variant="secondary" className="min-h-9 px-3 py-1 text-sm" onClick={() => pickAlternative(alt)}>
-                        {courtWithArea(alt.courtName, alt.area)} · {timeRangeOf(alt.startLocal, alt.endLocal)}
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <p>{t('אין חלופה פנויה באותו יום. נסו תאריך אחר.')}</p>
-            )}
-          </div>
-        ) : (
-          <FormAlert error={error} />
-        )}
-
-        <SelectField
-          label={t('מגרש')}
-          options={courts.map((c) => ({ value: c.id, label: c.name }))}
-          error={formState.errors.courtId?.message}
-          {...register('courtId')}
-        />
-        <SelectField
-          label={t('קבוצה')}
-          options={[...teams.map((t) => ({ value: t.id, label: t.name })), { value: '', label: t('הזמנה פרטית (בלי קבוצה)') }]}
-          {...register('teamId')}
-        />
-        <div className="grid grid-cols-2 gap-3">
-          <FormField label={t('תאריך')} type="date" error={formState.errors.date?.message} {...register('date')} />
+        <BookingErrorAlert error={error} onPickAlternative={pickAlternative} />
+        <BookingSlotFields state={state} courts={courts} startTimes={startTimes} durations={durations} availability={availability}>
           <SelectField
-            label={t('שעת התחלה')}
-            options={startTimes.map((t) => ({ value: t, label: t }))}
-            error={formState.errors.startTime?.message}
-            {...register('startTime')}
+            label={t('קבוצה')}
+            options={[...teams.map((team) => ({ value: team.id, label: team.name })), { value: '', label: t('הזמנה פרטית (בלי קבוצה)') }]}
+            {...register('teamId')}
           />
-        </div>
-        <SelectField
-          label={t('משך')}
-          options={durations.map((d) => ({ value: String(d), label: formatDuration(d) }))}
-          error={formState.errors.durationMinutes?.message}
-          {...register('durationMinutes')}
-        />
-        <CourtAreaPicker
-          value={allowsHalf ? area : 'Full'}
-          onChange={(next) => setValue('area', next)}
-          allowsHalf={allowsHalf}
-          takenAreas={takenAreas}
-        />
+        </BookingSlotFields>
         <FormField label={t('הערות')} maxLength={500} error={formState.errors.notes?.message} {...register('notes')} />
-        {teamId ? (
+        {state.values.teamId ? (
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-0.5 size-5 accent-brand-600" {...register('createTeamEvent')} />
             <span>
@@ -180,7 +105,7 @@ export function BookingFormDialog({
             </span>
           </label>
         ) : null}
-        <p className="text-xs text-slate-500">{t('המחיר מחושב בשרת לפי תעריף המגרש ושעות השיא.')}</p>
+        <PriceNote />
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="ghost" onClick={onClose}>
             {t('ביטול')}

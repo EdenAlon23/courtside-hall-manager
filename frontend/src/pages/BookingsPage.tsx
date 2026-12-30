@@ -2,16 +2,28 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { BookingCard } from '../components/BookingCard'
 import { CancelBookingDialog } from '../components/CancelBookingDialog'
+import { MoveBookingDialog } from '../components/MoveBookingDialog'
 import { PaymentDialog } from '../components/PaymentDialog'
 import { useAuth } from '../hooks/useAuth'
-import { useApproveBooking, useBookingsInRange, useCancelBooking, useRecordPayment, useRejectBooking } from '../hooks/useBookings'
-import { useHallSettings } from '../hooks/useCourts'
+import {
+  useApproveBooking,
+  useBookingsInRange,
+  useCancelBooking,
+  useMoveBooking,
+  useRecordPayment,
+  useRejectBooking,
+} from '../hooks/useBookings'
+import { useCourts, useHallSettings } from '../hooks/useCourts'
 import type { Booking, IsoDate } from '../models/booking'
 import { addDays, dateOf, formatDayHeading, todayInHall, utcRangeAround } from '../utils/hallTime'
 import { BallLoader } from '../components/BallLoader'
+import { PageHeader } from '../components/PageHeader'
+import { SuccessNotice } from '../components/SuccessNotice'
+import { describeBooking, describeMoved } from '../utils/bookingLabels'
+import { formatShekels } from '../utils/currency'
 import { t } from '../i18n'
 
-type Action = { kind: 'cancel' | 'reject' | 'pay'; booking: Booking }
+type Action = { kind: 'move' | 'cancel' | 'reject' | 'pay'; booking: Booking }
 
 const RANGES = [
   { key: 'upcoming', label: t('30 הימים הקרובים'), from: 0, days: 30 },
@@ -35,6 +47,15 @@ export function BookingsPage() {
   const reject = useRejectBooking()
   const approve = useApproveBooking()
   const pay = useRecordPayment()
+  const move = useMoveBooking()
+  const courts = useCourts(false)
+  const [now] = useState(() => Date.now())
+  /** The id gives every success its own banner, so two identical ones in a row are both announced. */
+  const [notice, setNotice] = useState<{ id: number; message: string } | null>(null)
+  const succeed = (message: string) => {
+    setAction(null)
+    setNotice((previous) => ({ id: (previous?.id ?? 0) + 1, message }))
+  }
 
   const groups = useMemo(() => {
     const to = addDays(from, range.days)
@@ -54,17 +75,28 @@ export function BookingsPage() {
     cancel.reset()
     reject.reset()
     pay.reset()
+    move.reset()
+    setNotice(null)
     setAction({ kind, booking })
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">{isAdmin ? t('כל ההזמנות') : t('ההזמנות שלי')}</h1>
-        <Link to="/calendar" className="rounded-xl bg-brand-600 px-4 py-2.5 font-semibold text-snow hover:bg-brand-500">
-          {t('הזמנה ביומן')}
-        </Link>
-      </div>
+    <div className="space-y-3 sm:space-y-5">
+      <PageHeader
+        title={isAdmin ? t('כל ההזמנות') : t('ההזמנות שלי')}
+        actions={
+          <Link to="/calendar" className="inline-flex min-h-10 items-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-snow hover:bg-brand-500">
+            {t('הזמנה ביומן')}
+          </Link>
+        }
+      />
+
+      {/* Sticky: the action is usually on a card far down the list. */}
+      {notice ? (
+        <div className="sticky top-18 z-10">
+          <SuccessNotice key={notice.id} message={notice.message} onClose={() => setNotice(null)} />
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
         {RANGES.map((r) => (
@@ -73,7 +105,7 @@ export function BookingsPage() {
             type="button"
             aria-pressed={r.key === rangeKey}
             onClick={() => setRangeKey(r.key)}
-            className={`min-h-11 rounded-full px-4 text-sm font-semibold ${r.key === rangeKey ? 'bg-brand-600 text-snow shadow-glow' : 'bg-white ring-1 ring-slate-300'}`}
+            className={`min-h-10 rounded-full px-3 text-sm font-semibold ${r.key === rangeKey ? 'bg-brand-600 text-snow shadow-glow' : 'bg-white ring-1 ring-slate-300'}`}
           >
             {r.label}
           </button>
@@ -116,9 +148,14 @@ export function BookingsPage() {
                 key={booking.id}
                 booking={booking}
                 isAdmin={isAdmin}
+                now={now}
+                onMove={(b) => open('move', b)}
                 onCancel={(b) => open('cancel', b)}
                 onReject={(b) => open('reject', b)}
-                onApprove={(b) => approve.mutate(b.id)}
+                onApprove={(b) => {
+                  setNotice(null)
+                  approve.mutate(b.id, { onSuccess: (saved) => succeed(t('ההזמנה אושרה: {booking}.', { booking: describeBooking(saved) })) })
+                }}
                 onPay={(b) => open('pay', b)}
               />
             ))}
@@ -126,13 +163,37 @@ export function BookingsPage() {
         </section>
       ))}
 
+      {action?.kind === 'move' && courts.data && settings.data ? (
+        <MoveBookingDialog
+          booking={action.booking}
+          courts={courts.data}
+          settings={settings.data}
+          isAdmin={isAdmin}
+          isSaving={move.isPending}
+          error={move.error}
+          onSubmit={(request) => move.mutate({ id: action.booking.id, request }, { onSuccess: (saved) => succeed(describeMoved(saved)) })}
+          onClose={() => setAction(null)}
+        />
+      ) : null}
       {action?.kind === 'cancel' ? (
         <CancelBookingDialog
           booking={action.booking}
           cancellationHours={settings.data?.cancellationHours ?? 24}
           isSaving={cancel.isPending}
           error={cancel.error}
-          onConfirm={(reason) => cancel.mutate({ id: action.booking.id, reason }, { onSuccess: () => setAction(null) })}
+          onConfirm={(reason) => 
+            cancel.mutate(
+              { id: action.booking.id, reason },
+              {
+                onSuccess: (saved) =>
+                  succeed(
+                    saved.isLateCancellation
+                      ? t('ההזמנה בוטלה: {booking}. זה ביטול מאוחר, והתשלום עדיין נדרש.', { booking: describeBooking(saved) })
+                      : t('ההזמנה בוטלה: {booking}.', { booking: describeBooking(saved) }),
+                  ),
+              },
+            )
+          }
           onClose={() => setAction(null)}
         />
       ) : null}
@@ -144,7 +205,12 @@ export function BookingsPage() {
           confirmLabel={t('דחייה')}
           isSaving={reject.isPending}
           error={reject.error}
-          onConfirm={(reason) => reject.mutate({ id: action.booking.id, reason }, { onSuccess: () => setAction(null) })}
+          onConfirm={(reason) => 
+            reject.mutate(
+              { id: action.booking.id, reason },
+              { onSuccess: (saved) => succeed(t('הבקשה נדחתה: {booking}.', { booking: describeBooking(saved) })) },
+            )
+          }
           onClose={() => setAction(null)}
         />
       ) : null}
@@ -154,7 +220,20 @@ export function BookingsPage() {
           outstanding={action.booking.price - action.booking.paidAmount}
           isSaving={pay.isPending}
           error={pay.error}
-          onSubmit={(request) => pay.mutate({ id: action.booking.id, request }, { onSuccess: () => setAction(null) })}
+          onSubmit={(request) => 
+            pay.mutate(
+              { id: action.booking.id, request },
+              {
+                onSuccess: (payment) =>
+                  succeed(
+                    t('נרשם תשלום של {amount}: {booking}.', {
+                      amount: formatShekels(payment.amount),
+                      booking: describeBooking(action.booking),
+                    }),
+                  ),
+              },
+            )
+          }
           onClose={() => setAction(null)}
         />
       ) : null}

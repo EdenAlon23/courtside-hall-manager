@@ -7,6 +7,7 @@ import { formatShekels } from '../utils/currency'
 import { dateOf, formatDayHeading, timeOf } from '../utils/hallTime'
 import { Button } from '../components/Button'
 import { BallLoader } from '../components/BallLoader'
+import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n'
 
 /** Admin debt report (bookings not fully paid, including late cancellations) with inline payment recording. */
@@ -17,15 +18,17 @@ export function PaymentsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">{t('תשלומים פתוחים')}</h1>
-        <Link
-          to="/admin/utilization"
-          className="min-h-9 rounded-full px-3 py-1 text-sm font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50"
-        >
-          {t('דוח ניצולת')}
-        </Link>
-      </div>
+      <PageHeader
+        title={t('תשלומים פתוחים')}
+        actions={
+          <Link
+            to="/admin/utilization"
+            className="min-h-9 rounded-full px-3 py-1 text-sm font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50"
+          >
+            {t('דוח ניצולת')}
+          </Link>
+        }
+      />
 
       {report.isPending ? <BallLoader label={t('טוען…')} /> : null}
       {report.isError ? (

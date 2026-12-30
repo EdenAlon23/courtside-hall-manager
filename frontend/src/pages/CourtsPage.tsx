@@ -7,6 +7,7 @@ import { isSharedDemoAccount } from '../models/auth'
 import { useCourts, useDeleteCourt, useSaveCourt } from '../hooks/useCourts'
 import type { Court } from '../models/court'
 import { formatShekels } from '../utils/currency'
+import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n'
 
 export function CourtsPage() {
@@ -21,10 +22,10 @@ export function CourtsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-extrabold">{t('מגרשים')}</h1>
-        {canEdit ? <Button onClick={() => setEditing('new')}>{t('+ מגרש חדש')}</Button> : null}
-      </div>
+      <PageHeader
+        title={t('מגרשים')}
+        actions={canEdit ? <Button onClick={() => setEditing('new')}>{t('+ מגרש חדש')}</Button> : null}
+      />
       {isAdmin && !canEdit ? <DemoReadOnlyNote /> : null}
 
       {isPending ? (

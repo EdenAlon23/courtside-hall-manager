@@ -1,4 +1,4 @@
-import type { CourtArea, CourtAvailability, IsoDate } from '../models/booking'
+import type { AvailabilitySlot, Booking, CourtArea, CourtAvailability, IsoDate } from '../models/booking'
 import { minutesBetween, toLocalDateTime } from './hallTime'
 
 /**
@@ -7,16 +7,61 @@ import { minutesBetween, toLocalDateTime } from './hallTime'
  */
 export function takenAreasAt(court: CourtAvailability | undefined, date: IsoDate, startTime: string, durationMinutes: number): CourtArea[] {
   if (!court || !startTime || !Number.isFinite(durationMinutes)) return []
-  const start = toLocalDateTime(date, startTime)
-  const endTime = minutesToTime(minutesBetween('00:00', startTime) + durationMinutes)
-  const end = toLocalDateTime(date, endTime)
-  // Compare at minute precision: the server sends seconds ("T18:00:00"), the form builds "T18:00".
-  const inside = court.slots.filter((s) => s.startLocal.slice(0, 16) < end && s.endLocal.slice(0, 16) > start)
+  const inside = slotsInside(court, date, startTime, durationMinutes)
   const taken: CourtArea[] = []
   if (inside.some((s) => !s.halfAAvailable)) taken.push('HalfA')
   if (inside.some((s) => !s.halfBAvailable)) taken.push('HalfB')
   if (taken.length > 0 || inside.some((s) => !s.isAvailable)) taken.push('Full')
   return taken
+}
+
+/** The day's slots that [start, start + duration) touches. Compared at minute precision: the server sends seconds, the form does not. */
+function slotsInside(court: CourtAvailability, date: IsoDate, startTime: string, durationMinutes: number): AvailabilitySlot[] {
+  const start = toLocalDateTime(date, startTime)
+  const end = toLocalDateTime(date, minutesToTime(minutesBetween('00:00', startTime) + durationMinutes))
+  return court.slots.filter((s) => s.startLocal.slice(0, 16) < end && s.endLocal.slice(0, 16) > start)
+}
+
+/** Why a start time would not work for this area and length: a booking is in the way, or the time has passed. Null when it is free or unknown. */
+export function startTimeMark(
+  court: CourtAvailability | undefined,
+  date: IsoDate,
+  startTime: string,
+  durationMinutes: number,
+  area: CourtArea,
+): 'taken' | 'unavailable' | null {
+  if (!court || !takenAreasAt(court, date, startTime, durationMinutes).includes(area)) return null
+  const isBooked = slotsInside(court, date, startTime, durationMinutes).some(
+    // Older servers do not send the *Booked flags; then "taken" is the best reading.
+    (s) => (area !== 'HalfB' && (s.halfABooked ?? true)) || (area !== 'HalfA' && (s.halfBBooked ?? true)),
+  )
+  return isBooked ? 'taken' : 'unavailable'
+}
+
+/** The day's availability as if `booking` were not there: when moving a booking, its own slot counts as free. */
+export function withoutBooking(courts: CourtAvailability[], booking: Pick<Booking, 'courtId' | 'area' | 'startLocal' | 'endLocal'>): CourtAvailability[] {
+  const freesA = booking.area !== 'HalfB'
+  const freesB = booking.area !== 'HalfA'
+  return courts.map((court) =>
+    court.courtId !== booking.courtId
+      ? court
+      : {
+          ...court,
+          slots: court.slots.map((slot) => {
+            if (slot.startLocal >= booking.endLocal || slot.endLocal <= booking.startLocal) return slot
+            const halfAAvailable = slot.halfAAvailable || freesA
+            const halfBAvailable = slot.halfBAvailable || freesB
+            return {
+              ...slot,
+              halfAAvailable,
+              halfBAvailable,
+              isAvailable: halfAAvailable && halfBAvailable,
+              halfABooked: freesA ? false : (slot.halfABooked ?? !slot.halfAAvailable),
+              halfBBooked: freesB ? false : (slot.halfBBooked ?? !slot.halfBAvailable),
+            }
+          }),
+        },
+  )
 }
 
 function minutesToTime(total: number): string {

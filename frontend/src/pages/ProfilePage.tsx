@@ -21,6 +21,7 @@ import { privacyService } from '../services/privacyService'
 import { downloadJson } from '../utils/download'
 import { formatPhone } from '../utils/phone'
 import { ROLE_LABELS } from '../utils/roles'
+import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n'
 
 /**
@@ -34,12 +35,14 @@ export function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-lg space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-black sm:text-3xl">{t('הפרופיל שלי')}</h1>
-        <p className="text-sm text-slate-600">
-          <span dir="ltr">{user.email}</span> · {ROLE_LABELS[user.role]}
-        </p>
-      </header>
+      <PageHeader
+        title={t('הפרופיל שלי')}
+        subtitle={
+          <>
+            <span dir="ltr">{user.email}</span> · {ROLE_LABELS[user.role]}
+          </>
+        }
+      />
 
       {isDemo ? (
         <p role="note" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-200">

@@ -9,6 +9,18 @@ export function todayInHall(now: Date = new Date()): IsoDate {
   return new Intl.DateTimeFormat('en-CA', { timeZone: HALL_TIME_ZONE }).format(now)
 }
 
+/** The hall's wall clock right now, in the server's format: "2026-12-08T20:00:00". */
+export function nowInHall(now: Date = new Date()): LocalDateTime {
+  const time = new Intl.DateTimeFormat('en-GB', {
+    timeZone: HALL_TIME_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).format(now)
+  return `${todayInHall(now)}T${time}`
+}
+
 /** True for a real calendar date as "YYYY-MM-DD" in the years the server accepts. Dates in the URL can be anything. */
 export function isIsoDate(value: string | null): value is IsoDate {
   if (!value || !/^(20\d{2}|2100)-\d{2}-\d{2}$/.test(value)) return false
@@ -66,6 +78,20 @@ export function formatDayHeading(date: IsoDate): string {
   return new Intl.DateTimeFormat(intlLocale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
     new Date(Date.UTC(y, m - 1, d)),
   )
+}
+
+/** "2026-12-08" -> "ג׳" in Hebrew, "Tue" in English, for the day strip. */
+export function formatWeekday(date: IsoDate): string {
+  const locale = intlLocale()
+  return new Intl.DateTimeFormat(locale, { weekday: locale.startsWith('he') ? 'narrow' : 'short', timeZone: 'UTC' }).format(
+    new Date(`${date}T00:00:00Z`),
+  )
+}
+
+/** The 14 days offered around `date`: from today when that includes it, otherwise from the start of its week. */
+export function stripDates(date: IsoDate, today: IsoDate): IsoDate[] {
+  const start = date >= today && date <= addDays(today, 13) ? today : startOfWeek(date)
+  return Array.from({ length: 14 }, (_, i) => addDays(start, i))
 }
 
 /** "2027-01-03" -> "3.1" (day.month), for compact weekday column headers. */

@@ -14,6 +14,7 @@ import type { UserRole } from '../models/auth'
 import { isSharedDemoAccount } from '../models/auth'
 import type { AdminUser } from '../models/userAdmin'
 import { roleLabel } from '../utils/roles'
+import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n'
 
 const ROLE_OPTIONS: UserRole[] = ['Admin', 'Coach', 'Player']
@@ -52,9 +53,7 @@ export function UserAdminPage() {
 
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-black sm:text-3xl">{t('ניהול משתמשים')}</h1>
-      </header>
+      <PageHeader title={t('ניהול משתמשים')} />
 
       {isDemo ? (
         <p role="note" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-200">

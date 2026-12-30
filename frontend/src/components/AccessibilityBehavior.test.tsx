@@ -75,7 +75,7 @@ const booking: Booking = {
 const renderCard = (overrides: Partial<Booking>) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}>
-      <BookingCard booking={{ ...booking, ...overrides }} isAdmin onCancel={vi.fn()} onApprove={vi.fn()} onReject={vi.fn()} onPay={vi.fn()} />
+      <BookingCard booking={{ ...booking, ...overrides }} isAdmin now={0} onMove={vi.fn()} onCancel={vi.fn()} onApprove={vi.fn()} onReject={vi.fn()} onPay={vi.fn()} />
     </QueryClientProvider>,
   )
 

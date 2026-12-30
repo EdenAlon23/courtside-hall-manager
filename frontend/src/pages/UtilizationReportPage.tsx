@@ -15,6 +15,7 @@ import {
   utilizationRanges,
   type UtilizationRangeKey,
 } from '../utils/utilizationReport'
+import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n'
 
 const ALL_COURTS = ''
@@ -39,10 +40,10 @@ export function UtilizationReportPage() {
 
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-black sm:text-3xl">{t('דוח ניצולת')}</h1>
-        <p className="text-sm text-slate-600">{t('כמה מהזמן הפתוח של האולם מנוצל, לפי מגרש, יום ושעה - כדי לאתר את השעות המתות.')}</p>
-      </header>
+      <PageHeader
+        title={t('דוח ניצולת')}
+        subtitle={t('כמה מהזמן הפתוח של האולם מנוצל, לפי מגרש, יום ושעה - כדי לאתר את השעות המתות.')}
+      />
 
       <div className="flex flex-wrap items-end gap-4">
         <div role="group" aria-label={t('טווח תאריכים')} className="flex flex-wrap gap-1 rounded-2xl bg-slate-100 p-1">

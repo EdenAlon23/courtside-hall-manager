@@ -8,6 +8,7 @@ import { formatShekels } from '../utils/currency'
 import { dateOf, formatDayHeading, formatDuration, minutesBetween, timeOf, timeRangeOf } from '../utils/hallTime'
 import type { BookingDraft } from './BookingFormDialog'
 import { Button } from './Button'
+import { Icon } from './Icon'
 import { t } from '../i18n'
 
 interface AiBookingBoxProps {
@@ -23,6 +24,8 @@ const EXAMPLE = t('מגרש 2 ביום שלישי ב-20:00 לשעתיים להפ
  */
 export function AiBookingBox({ onUseProposal }: AiBookingBoxProps) {
   const [text, setText] = useState('')
+  // Phones only: closed it is one line above the calendar. The fields stay mounted, so the text and the proposal are kept.
+  const [isExpanded, setExpanded] = useState(false)
   const parse = useParseBooking()
   const quota = useAiQuota(true)
   const proposal = parse.data
@@ -35,43 +38,57 @@ export function AiBookingBox({ onUseProposal }: AiBookingBoxProps) {
   const quotaLeft = quota.data ? quota.data.limit - quota.data.used : null
 
   return (
-    <section aria-labelledby="ai-booking-title" className="space-y-3 card rounded-2xl p-4 shadow-sm ring-1 ring-slate-200">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="ai-booking-title" className="flex items-center gap-2 font-bold">
+    <section aria-labelledby="ai-booking-title" className="card rounded-2xl p-2 ps-3 shadow-sm ring-1 ring-slate-200 sm:p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="ai-booking-title" className="flex items-center gap-2 text-sm font-bold sm:text-base">
           <span aria-hidden="true" className="rounded-md bg-brand-600 px-1.5 py-0.5 text-xs font-black text-snow">
             AI
           </span>
           {t('הזמנה בשפה חופשית')}
         </h2>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="sm:hidden"
+          aria-expanded={isExpanded}
+          aria-controls="ai-booking-body"
+          aria-label={isExpanded ? t('צמצום: הזמנה בשפה חופשית') : t('הרחבה: הזמנה בשפה חופשית')}
+          onClick={() => setExpanded(!isExpanded)}
+        >
+          {isExpanded ? t('צמצום') : t('הרחבה')}
+          <Icon name="chevronDown" className={`size-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+        </Button>
+      </div>
+      <div id="ai-booking-body" className={`space-y-3 pt-3 ${isExpanded ? '' : 'hidden sm:block'}`}>
         {quota.data ? (
           <p className="text-xs text-slate-500">
             {quota.data.isLiveModel ? 'Claude' : t('מצב דמו: מנתח כללים')} · {t('נותרו {count} בקשות היום', { count: quotaLeft ?? 0 })}
           </p>
         ) : null}
-      </div>
-      <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
-        <label htmlFor="ai-booking-text" className="sr-only">
-          {t('תארו את ההזמנה במילים')}
-        </label>
-        <input
-          id="ai-booking-text"
-          value={text}
-          maxLength={500}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={t('למשל: {example}', { example: EXAMPLE })}
-          className="block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base shadow-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
-        />
-        <Button type="submit" isLoading={parse.isPending} disabled={text.trim().length < 3 || quotaLeft === 0} className="shrink-0">
-          {t('הצע הזמנה')}
-        </Button>
-      </form>
+        <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
+          <label htmlFor="ai-booking-text" className="sr-only">
+            {t('תארו את ההזמנה במילים')}
+          </label>
+          <input
+            id="ai-booking-text"
+            value={text}
+            maxLength={500}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={t('למשל: {example}', { example: EXAMPLE })}
+            className="block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base shadow-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+          />
+          <Button type="submit" isLoading={parse.isPending} disabled={text.trim().length < 3 || quotaLeft === 0} className="shrink-0">
+            {t('הצע הזמנה')}
+          </Button>
+        </form>
 
-      {parse.isError ? (
-        <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-200">
-          {describeAiError(parse.error)}
-        </p>
-      ) : null}
-      {proposal ? <ProposalView proposal={proposal} onUse={onUseProposal} /> : null}
+        {parse.isError ? (
+          <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-200">
+            {describeAiError(parse.error)}
+          </p>
+        ) : null}
+        {proposal ? <ProposalView proposal={proposal} onUse={onUseProposal} /> : null}
+      </div>
     </section>
   )
 }
