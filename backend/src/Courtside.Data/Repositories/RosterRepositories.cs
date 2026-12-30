@@ -126,6 +126,15 @@ internal sealed class TeamEventRepository(CourtsideDbContext db) : ITeamEventRep
     public async Task<IReadOnlyList<TeamEvent>> ListByBookingAsync(Guid bookingId, CancellationToken ct) =>
         await db.TeamEvents.Where(e => e.BookingId == bookingId).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<TeamEvent>> ListByBookingWithRsvpsAsync(Guid bookingId, CancellationToken ct) =>
+        await db.TeamEvents.Include(e => e.Rsvps).Where(e => e.BookingId == bookingId).ToListAsync(ct);
+
+    public Task<int> CountMissingAnswersAsync(Guid coachUserId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct) =>
+        db.TeamEvents
+            .Where(e => !e.IsCancelled && e.StartUtc > fromUtc && e.StartUtc < toUtc && e.Team!.IsActive && e.Team.CoachUserId == coachUserId)
+            .SelectMany(e => db.TeamMembers.Where(m => m.TeamId == e.TeamId && !e.Rsvps.Any(r => r.PlayerId == m.PlayerId)))
+            .CountAsync(ct);
+
     public async Task<IReadOnlyList<TeamEvent>> ListStartedAsync(Guid teamId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct) =>
         await db.TeamEvents.AsNoTracking().Include(e => e.Rsvps)
             .Where(e => e.TeamId == teamId && !e.IsCancelled && e.StartUtc >= fromUtc && e.StartUtc < toUtc)
@@ -163,13 +172,19 @@ internal sealed class MessageRepository(CourtsideDbContext db) : IMessageReposit
         db.Messages.AnyAsync(m => m.SenderUserId == senderUserId && m.TeamId == teamId && m.Body == body && m.CreatedAt >= sinceUtc, ct);
 
     public async Task<IReadOnlyList<MessageRecipient>> GetInboxAsync(Guid playerId, int take, CancellationToken ct) =>
-        await db.MessageRecipients.AsNoTracking()
+        await LatestInbox(playerId, take).AsNoTracking()
             .Include(r => r.Message!).ThenInclude(m => m.Sender)
             .Include(r => r.Message!).ThenInclude(m => m.Team)
+            .ToListAsync(ct);
+
+    public Task<int> CountUnreadInboxAsync(Guid playerId, int take, CancellationToken ct) =>
+        LatestInbox(playerId, take).CountAsync(r => r.ReadAt == null, ct);
+
+    private IQueryable<MessageRecipient> LatestInbox(Guid playerId, int take) =>
+        db.MessageRecipients
             .Where(r => r.PlayerId == playerId && r.Channel == NotificationChannel.InApp && r.Status == DeliveryStatus.Delivered)
             .OrderByDescending(r => r.Message!.CreatedAt)
-            .Take(take)
-            .ToListAsync(ct);
+            .Take(take);
 
     public Task<MessageRecipient?> GetRecipientAsync(Guid recipientId, CancellationToken ct) =>
         db.MessageRecipients.FirstOrDefaultAsync(r => r.Id == recipientId, ct);

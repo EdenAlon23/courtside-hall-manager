@@ -14,6 +14,12 @@ namespace Courtside.Services.Bookings;
 public interface IBookingService
 {
     Task<IReadOnlyList<BookingDto>> ListAsync(CurrentUser user, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, Guid? courtId, Guid? teamId, CancellationToken ct);
+
+    /// <summary>Active bookings the caller may see that start between now and <paramref name="untilUtc"/>.</summary>
+    Task<int> CountUpcomingAsync(CurrentUser user, DateTimeOffset untilUtc, CancellationToken ct);
+
+    /// <summary>Requests waiting for the hall manager (admin only).</summary>
+    Task<int> CountPendingApprovalsAsync(CurrentUser user, CancellationToken ct);
     Task<BookingDetailsDto> GetAsync(CurrentUser user, Guid id, CancellationToken ct);
     Task<BookingDto> CreateAsync(CurrentUser user, CreateBookingRequest request, CancellationToken ct);
 
@@ -68,9 +74,20 @@ internal sealed class BookingService(
             });
         }
 
-        var query = new BookingQuery(from, to, courtId, teamId, user.IsAdmin ? null : user.UserId);
+        var query = new BookingQuery(from, to, courtId, teamId, VisibleTo(user));
         return [.. (await bookings.ListAsync(query, ct)).Select(b => b.ToDto(user, now, Tz))];
     }
+
+    public async Task<int> CountUpcomingAsync(CurrentUser user, DateTimeOffset untilUtc, CancellationToken ct) =>
+        user.Role == UserRole.Player
+            ? 0
+            : await bookings.CountActiveStartingAsync(new BookingQuery(clock.UtcNow, untilUtc, null, null, VisibleTo(user)), ct);
+
+    public Task<int> CountPendingApprovalsAsync(CurrentUser user, CancellationToken ct) =>
+        user.IsAdmin ? bookings.CountPendingAsync(clock.UtcNow, ct) : throw new ForbiddenException();
+
+    /// <summary>Null means "every booking" (admin); otherwise only what this coach may see (BR-05).</summary>
+    private static Guid? VisibleTo(CurrentUser user) => user.IsAdmin ? null : user.UserId;
 
     public async Task<BookingDetailsDto> GetAsync(CurrentUser user, Guid id, CancellationToken ct)
     {
@@ -281,7 +298,22 @@ internal sealed class BookingService(
         var now = clock.UtcNow;
         EnsureChangeable(booking, now);
 
+        if (!BookingRules.IsMove(booking, request, Tz))
+        {
+            // Only the notes: the price snapshot, the status and the practice stay as they are.
+            booking.Notes = Clean(request.Notes);
+            booking.UpdatedAt = now;
+            await unitOfWork.SaveChangesAsync(ct);
+            return booking.ToDto(user, now, Tz);
+        }
+
         var settings = await hallSettings.GetAsync(ct);
+        if (!user.IsAdmin && booking.Status == BookingStatus.Confirmed
+            && BookingRules.IsLateCancellation(booking.StartUtc, now, settings.CancellationHours))
+        {
+            // Otherwise a coach could move a booking away instead of paying for a late cancellation (BR-07).
+            throw new ConflictException(ServerText.MoveTooLate);
+        }
         ThrowIfInvalid(BookingRules.ValidateWindow(request.StartLocal, request.DurationMinutes, settings, now, Tz));
         var court = booking.CourtId == request.CourtId ? booking.Court! : await GetActiveCourtAsync(request.CourtId, ct);
         if (!court.IsActive)
@@ -301,8 +333,32 @@ internal sealed class BookingService(
         booking.Price = BookingRules.CalculatePrice(court, settings, request.StartLocal, request.DurationMinutes, request.Area);
         booking.Notes = Clean(request.Notes);
         booking.UpdatedAt = now;
+        if (booking.Status == BookingStatus.Confirmed)
+        {
+            // The approval was for the old slot, so the new one goes through the same rule as a new booking.
+            booking.Status = InitialStatus(user, settings);
+        }
+        await MoveLinkedEventsAsync(booking, court, ct);
         await unitOfWork.SaveChangesAsync(ct);
         return booking.ToDto(user, now, Tz);
+    }
+
+    /// <summary>
+    /// The practice follows its booking. Answers given for another start time are deleted, because "going on Monday"
+    /// says nothing about Thursday. A cancelled event is left alone.
+    /// </summary>
+    private async Task MoveLinkedEventsAsync(Booking booking, Court court, CancellationToken ct)
+    {
+        foreach (var linked in (await teamEvents.ListByBookingWithRsvpsAsync(booking.Id, ct)).Where(e => !e.IsCancelled))
+        {
+            if (linked.StartUtc != booking.StartUtc)
+            {
+                linked.Rsvps.Clear();
+            }
+            linked.StartUtc = booking.StartUtc;
+            linked.EndUtc = booking.EndUtc;
+            linked.Location = court.Name;
+        }
     }
 
     public async Task<BookingDto> CancelAsync(CurrentUser user, Guid id, CancelBookingRequest request, CancellationToken ct)

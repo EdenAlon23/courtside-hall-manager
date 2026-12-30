@@ -102,4 +102,27 @@ public sealed class BookingRulesTests
         Assert.False(BookingRules.Overlaps(a, a.AddHours(1), a.AddHours(1), a.AddHours(2)));
         Assert.True(BookingRules.Overlaps(a, a.AddHours(1), a.AddMinutes(30), a.AddHours(2)));
     }
+
+    [Fact]
+    public void IsMove_IsAboutThePlaceAndTheTime_NotTheNotes()
+    {
+        var tz = TimeZoneInfo.FindSystemTimeZoneById("Asia/Jerusalem");
+        var start = new DateTime(2027, 1, 4, 20, 0, 0);
+        var startUtc = BookingRules.TryToUtc(start, tz)!.Value;
+        var booking = new Core.Entities.Booking
+        {
+            CourtId = Guid.NewGuid(),
+            Area = Core.Enums.CourtArea.HalfA,
+            StartUtc = startUtc,
+            EndUtc = startUtc.AddMinutes(90),
+            Notes = "old",
+        };
+        var same = new Core.Dtos.UpdateBookingRequest(booking.CourtId, start, 90, "new", Core.Enums.CourtArea.HalfA);
+
+        Assert.False(BookingRules.IsMove(booking, same, tz));
+        Assert.True(BookingRules.IsMove(booking, same with { CourtId = Guid.NewGuid() }, tz));
+        Assert.True(BookingRules.IsMove(booking, same with { Area = Core.Enums.CourtArea.HalfB }, tz));
+        Assert.True(BookingRules.IsMove(booking, same with { StartLocal = start.AddMinutes(30) }, tz));
+        Assert.True(BookingRules.IsMove(booking, same with { DurationMinutes = 60 }, tz));
+    }
 }

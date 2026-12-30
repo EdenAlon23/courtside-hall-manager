@@ -53,7 +53,8 @@ internal sealed class AiService(
         var settings = await hallSettings.GetAsync(ct);
         var activeCourts = await courts.ListAsync(includeInactive: false, ct);
         var myTeams = await teams.ListActiveAsync(user.IsAdmin ? null : user.UserId, ct);
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.UtcNow, clock.HallTimeZone).DateTime);
+        var nowLocal = BookingRules.ToLocal(clock.UtcNow, clock.HallTimeZone);
+        var today = DateOnly.FromDateTime(nowLocal);
         var context = new BookingIntentContext(
             today,
             today.DayOfWeek,
@@ -65,7 +66,7 @@ internal sealed class AiService(
 
         var (result, used) = await CallAsync(user, AiFeature.NlBooking, () => assistant.ExtractBookingAsync(context, request.Text.Trim(), ct), ct);
         var quota = new AiQuotaDto(used, Limit, IsLiveModel);
-        var intent = Sanitize(result.Value, context);
+        var intent = MovePassedWeekdayToNextWeek(Sanitize(result.Value, context), request.Text, nowLocal);
 
         var missing = MissingFields(intent);
         if (missing.Count > 0)
@@ -213,6 +214,21 @@ internal sealed class AiService(
             Confidence = Math.Clamp(intent.Confidence, 0, 1),
             ClarificationQuestion = string.IsNullOrWhiteSpace(intent.ClarificationQuestion) ? null : Truncate(intent.ClarificationQuestion.Trim(), 200),
         };
+    }
+
+    /// <summary>
+    /// "On Wednesday at 8:00", written on a Wednesday at noon, means next Wednesday: today's 08:00 is gone. Applies only when
+    /// the sentence names today's weekday; "היום", "הערב" or a numeric date really mean today and get the usual "already passed".
+    /// </summary>
+    internal static BookingIntent MovePassedWeekdayToNextWeek(BookingIntent intent, string text, DateTime nowLocal)
+    {
+        var today = DateOnly.FromDateTime(nowLocal);
+        return intent.Date == today
+            && intent.StartTime is { } start
+            && today.ToDateTime(start) <= nowLocal
+            && RuleBasedAiAssistant.WeekdayWithoutExplicitDate(text, today) == today.DayOfWeek
+                ? intent with { Date = today.AddDays(7) }
+                : intent;
     }
 
     private static List<string> MissingFields(BookingIntent intent)

@@ -16,6 +16,8 @@ public static class ServerText
     public const string DuplicateMessage = "This message was just sent. Wait a few seconds before sending it again.";
     public const string HalvesInUse = "This court has upcoming half-court bookings. Cancel or move them before turning off half-court booking.";
 
+    public const string MoveTooLate = "Too close to the start to move this booking. Ask the hall manager.";
+
     public const string DateOutOfRange = "Date is out of range.";
     public const string PlayerAlreadyOnTeam = "A player with this name and phone is already on the team.";
 
@@ -85,6 +87,7 @@ public static class ServerText
         [PointsExceedScore] = "סכום הנקודות של השחקנים גבוה מהתוצאה של הקבוצה.",
         [DuplicateMessage] = "ההודעה הזו נשלחה הרגע. יש להמתין כמה שניות לפני שליחה חוזרת.",
         [HalvesInUse] = "למגרש יש הזמנות עתידיות של חצי מגרש. יש לבטל או להזיז אותן לפני ביטול האפשרות.",
+        [MoveTooLate] = "קרוב מדי לתחילת ההזמנה בשביל להזיז אותה. אפשר לפנות למנהל האולם.",
         [DateOutOfRange] = "התאריך מחוץ לטווח האפשרי.",
         [PlayerAlreadyOnTeam] = "שחקן עם השם והטלפון האלה כבר נמצא בקבוצה.",
         [PrivacyNotAccepted] = "יש לאשר שקראת את הודעת הפרטיות.",

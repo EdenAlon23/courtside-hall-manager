@@ -92,6 +92,15 @@ public interface IBookingRepository
 
     Task<IReadOnlyList<Booking>> ListAsync(BookingQuery query, CancellationToken ct);
 
+    /// <summary>
+    /// How many active (Pending/Confirmed) bookings start after <c>FromUtc</c> and before <c>ToUtc</c>, with the same
+    /// filters and visibility as <see cref="ListAsync"/>.
+    /// </summary>
+    Task<int> CountActiveStartingAsync(BookingQuery query, CancellationToken ct);
+
+    /// <summary>Requests still waiting for the hall manager: Pending bookings that have not started.</summary>
+    Task<int> CountPendingAsync(DateTimeOffset nowUtc, CancellationToken ct);
+
     /// <summary>Active (non-cancelled) bookings that overlap [fromUtc, toUtc) on the given courts. Optionally ignores one booking (when moving it).</summary>
     Task<IReadOnlyList<BusyRangeDto>> GetBusyRangesAsync(IReadOnlyCollection<Guid> courtIds, DateTimeOffset fromUtc, DateTimeOffset toUtc, Guid? excludeBookingId, CancellationToken ct);
 
@@ -127,6 +136,7 @@ public interface ITeamRepository
     Task<bool> AnyActiveForCoachAsync(Guid coachUserId, CancellationToken ct);
 
     Task<IReadOnlyList<Team>> ListActiveAsync(Guid? coachUserId, CancellationToken ct);
+    Task<int> CountActiveForCoachAsync(Guid coachUserId, CancellationToken ct);
 
     /// <summary>Teams with their coach. Filters combine: coach's teams, or teams where the user is a rostered player.</summary>
     Task<IReadOnlyList<Team>> ListAsync(bool includeInactive, Guid? coachUserId, Guid? memberUserId, CancellationToken ct);
@@ -211,6 +221,15 @@ public interface ITeamEventRepository
     Task<IReadOnlyList<TeamEvent>> ListAsync(IReadOnlyCollection<Guid> teamIds, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct);
     Task<IReadOnlyList<TeamEvent>> ListByBookingAsync(Guid bookingId, CancellationToken ct);
 
+    /// <summary>Same, with the players' answers, tracked, so a move can delete them in the booking's transaction.</summary>
+    Task<IReadOnlyList<TeamEvent>> ListByBookingWithRsvpsAsync(Guid bookingId, CancellationToken ct);
+
+    /// <summary>
+    /// Roster places without an answer, over the non-cancelled events of the coach's active teams that start after
+    /// <paramref name="fromUtc"/> and before <paramref name="toUtc"/>. Answers of players who left the team don't count.
+    /// </summary>
+    Task<int> CountMissingAnswersAsync(Guid coachUserId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct);
+
     /// <summary>
     /// Non-cancelled events of one team whose start falls in [fromUtc, toUtc), with their RSVPs. For the RSVP
     /// report (rule 1): the caller passes a toUtc already capped at "now", so an event that hasn't started yet
@@ -234,6 +253,9 @@ public interface IMessageRepository
     Task<bool> RecentDuplicateExistsAsync(Guid senderUserId, Guid? teamId, string body, DateTimeOffset sinceUtc, CancellationToken ct);
 
     Task<IReadOnlyList<MessageRecipient>> GetInboxAsync(Guid playerId, int take, CancellationToken ct);
+
+    /// <summary>Unread rows among the ones <see cref="GetInboxAsync"/> returns for the same <paramref name="take"/>.</summary>
+    Task<int> CountUnreadInboxAsync(Guid playerId, int take, CancellationToken ct);
 
     Task<MessageRecipient?> GetRecipientAsync(Guid recipientId, CancellationToken ct);
 

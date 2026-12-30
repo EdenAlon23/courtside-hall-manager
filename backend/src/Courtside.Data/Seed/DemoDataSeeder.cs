@@ -14,10 +14,16 @@ namespace Courtside.Data.Seed;
 /// </summary>
 public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwordHasher, IClock clock)
 {
+    internal const string AdminEmail = "admin@courtside.demo";
+    internal const string CoachEmail = "coach@courtside.demo";
+    internal const string PracticeTitle = "אימון";
+    internal const string TeamBookingNote = "אימון קבוצתי";
+    internal const string PrivateBookingNote = "אירוע פרטי (דמו)";
+
     public static readonly (string Email, string Password, string Name, UserRole Role, string Phone)[] DemoUsers =
     [
-        ("admin@courtside.demo", "Demo!Admin2026", "מנהל האולם (דמו)", UserRole.Admin, "+972500000001"),
-        ("coach@courtside.demo", "Demo!Coach2026", "מאיה המאמנת (דמו)", UserRole.Coach, "+972500000002"),
+        (AdminEmail, "Demo!Admin2026", "מנהל האולם (דמו)", UserRole.Admin, "+972500000001"),
+        (CoachEmail, "Demo!Coach2026", "מאיה המאמנת (דמו)", UserRole.Coach, "+972500000002"),
         ("player@courtside.demo", "Demo!Player2026", "עומר השחקן (דמו)", UserRole.Player, "+972500000003"),
     ];
 
@@ -33,6 +39,10 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
         ("הפועל נוער (דמו)", "U16", "#F97316"),
         ("מכבי בוגרים (דמו)", "בוגרים", "#2563EB"),
     ];
+
+    /// <summary>In the order the demo schedule's court and team indexes use.</summary>
+    internal static readonly string[] DemoCourtNames = [.. DemoCourts.Select(c => c.Name)];
+    internal static readonly string[] DemoTeamNames = [.. DemoTeams.Select(t => t.Name)];
 
     // (day offset from today, local start hour, hours, court index, team index or -1 for a private admin booking, paid amount)
     private static readonly (int DayOffset, int StartHour, int Hours, int Court, int Team, decimal Paid)[] DemoBookings =
@@ -115,9 +125,9 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
             return;
         }
 
-        var coach = await db.Users.SingleAsync(u => u.Email == "coach@courtside.demo", ct);
+        var coach = await db.Users.SingleAsync(u => u.Email == CoachEmail, ct);
         var playerLogin = await db.Users.SingleAsync(u => u.Email == "player@courtside.demo", ct);
-        var teamNames = DemoTeams.Select(t => t.Name).ToArray();
+        var teamNames = DemoTeamNames;
         var teams = (await db.Teams.Where(t => teamNames.Contains(t.Name)).ToListAsync(ct))
             .OrderBy(t => Array.IndexOf(teamNames, t.Name)).ToList();
         if (teams.Count < DemoTeams.Length)
@@ -172,7 +182,7 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
                 TeamId = booking.TeamId!.Value,
                 BookingId = booking.Id,
                 Type = TeamEventType.Practice,
-                Title = "אימון",
+                Title = PracticeTitle,
                 StartUtc = booking.StartUtc,
                 EndUtc = booking.EndUtc,
                 Location = booking.Court?.Name,
@@ -214,8 +224,8 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
     /// <summary>A few teams and bookings around "today" so the calendar and the debt report are not empty on first visit.</summary>
     private async Task SeedTeamsAndBookingsAsync(DateTimeOffset now, CancellationToken ct)
     {
-        var coach = await db.Users.SingleAsync(u => u.Email == "coach@courtside.demo", ct);
-        var admin = await db.Users.SingleAsync(u => u.Email == "admin@courtside.demo", ct);
+        var coach = await db.Users.SingleAsync(u => u.Email == CoachEmail, ct);
+        var admin = await db.Users.SingleAsync(u => u.Email == AdminEmail, ct);
 
         if (!await db.Teams.AnyAsync(ct))
         {
@@ -232,8 +242,7 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
         }
 
         // Match the seeded demo courts by name, so courts an admin added later never receive demo bookings.
-        var demoCourtNames = DemoCourts.Select(c => c.Name).ToArray();
-        var courts = await db.Courts.Where(c => demoCourtNames.Contains(c.Name)).OrderBy(c => c.SortOrder).ToListAsync(ct);
+        var courts = await db.Courts.Where(c => DemoCourtNames.Contains(c.Name)).OrderBy(c => c.SortOrder).ToListAsync(ct);
         var teams = await db.Teams.OrderBy(t => t.CreatedAt).ThenBy(t => t.Name).ToListAsync(ct);
         var settings = await db.HallSettings.SingleAsync(ct);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, clock.HallTimeZone).DateTime);
@@ -259,7 +268,7 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
                 EndUtc = startUtc.AddHours(hours),
                 Status = BookingStatus.Confirmed,
                 Price = hours * (isPeak ? court.PeakHourlyRate ?? court.HourlyRate : court.HourlyRate),
-                Notes = team is null ? "אירוע פרטי (דמו)" : "אימון קבוצתי",
+                Notes = team is null ? PrivateBookingNote : TeamBookingNote,
                 CreatedAt = now,
                 UpdatedAt = now,
             };
@@ -306,8 +315,8 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
         {
             return;
         }
-        var coach = await db.Users.SingleOrDefaultAsync(u => u.Email == "coach@courtside.demo", ct);
-        var teamNames = DemoTeams.Select(t => t.Name).ToArray();
+        var coach = await db.Users.SingleOrDefaultAsync(u => u.Email == CoachEmail, ct);
+        var teamNames = DemoTeamNames;
         var teams = (await db.Teams.Where(t => teamNames.Contains(t.Name)).ToListAsync(ct))
             .OrderBy(t => Array.IndexOf(teamNames, t.Name)).ToList();
         if (coach is null || teams.Count < DemoTeams.Length)

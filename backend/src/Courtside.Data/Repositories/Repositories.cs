@@ -141,6 +141,9 @@ internal sealed class TeamRepository(CourtsideDbContext db) : ITeamRepository
             .OrderBy(t => t.Name)
             .ToListAsync(ct);
 
+    public Task<int> CountActiveForCoachAsync(Guid coachUserId, CancellationToken ct) =>
+        db.Teams.CountAsync(t => t.IsActive && t.CoachUserId == coachUserId, ct);
+
     public async Task<IReadOnlyList<Team>> ListAsync(bool includeInactive, Guid? coachUserId, Guid? memberUserId, CancellationToken ct) =>
         await db.Teams.AsNoTracking().Include(t => t.Coach)
             .Where(t => includeInactive || t.IsActive)
@@ -178,8 +181,21 @@ internal sealed class BookingRepository(CourtsideDbContext db) : IBookingReposit
 
     public async Task<IReadOnlyList<Booking>> ListAsync(BookingQuery query, CancellationToken ct)
     {
-        var bookings = WithDetails(db.Bookings.AsNoTracking())
-            .Where(b => b.StartUtc < query.ToUtc && b.EndUtc > query.FromUtc);
+        return await Filter(WithDetails(db.Bookings.AsNoTracking()), query)
+            .OrderBy(b => b.StartUtc).ThenBy(b => b.Court!.SortOrder)
+            .ToListAsync(ct);
+    }
+
+    public Task<int> CountActiveStartingAsync(BookingQuery query, CancellationToken ct) =>
+        Filter(db.Bookings, query)
+            .CountAsync(b => b.StartUtc > query.FromUtc && (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed), ct);
+
+    public Task<int> CountPendingAsync(DateTimeOffset nowUtc, CancellationToken ct) =>
+        db.Bookings.CountAsync(b => b.Status == BookingStatus.Pending && b.StartUtc > nowUtc, ct);
+
+    private static IQueryable<Booking> Filter(IQueryable<Booking> source, BookingQuery query)
+    {
+        var bookings = source.Where(b => b.StartUtc < query.ToUtc && b.EndUtc > query.FromUtc);
 
         if (query.CourtId is { } courtId)
         {
@@ -195,7 +211,7 @@ internal sealed class BookingRepository(CourtsideDbContext db) : IBookingReposit
             bookings = bookings.Where(b => b.BookedByUserId == coachId || (b.Team != null && b.Team.CoachUserId == coachId));
         }
 
-        return await bookings.OrderBy(b => b.StartUtc).ThenBy(b => b.Court!.SortOrder).ToListAsync(ct);
+        return bookings;
     }
 
     public async Task<IReadOnlyList<BusyRangeDto>> GetBusyRangesAsync(
@@ -284,7 +300,7 @@ internal sealed class UnitOfWork(CourtsideDbContext db) : IUnitOfWork
         db.ChangeTracker.AcceptAllChanges();
     });
 
-    private static async Task RunWithTranslatedExceptionsAsync(Func<Task> work)
+    private async Task RunWithTranslatedExceptionsAsync(Func<Task> work)
     {
         try
         {
@@ -359,10 +375,18 @@ internal sealed class UnitOfWork(CourtsideDbContext db) : IUnitOfWork
             ^ BitConverter.ToInt32(bytes[8..12]) ^ BitConverter.ToInt32(bytes[12..]);
     }
 
-    private static void DetachFailedEntries(DbUpdateException ex)
+    private void DetachFailedEntries(DbUpdateException ex)
     {
         foreach (var entry in ex.Entries)
         {
+            if (entry.Entity is Booking booking)
+            {
+                // A payment can't be tracked without its booking, so one added in the same save (the demo schedule) goes first.
+                foreach (var payment in db.ChangeTracker.Entries<Payment>().Where(p => p.Entity.BookingId == booking.Id).ToList())
+                {
+                    payment.State = EntityState.Detached;
+                }
+            }
             entry.State = EntityState.Detached;
         }
     }

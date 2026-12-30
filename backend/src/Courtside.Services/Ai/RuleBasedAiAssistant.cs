@@ -96,8 +96,28 @@ internal sealed partial class RuleBasedAiAssistant : IAiAssistant
     {
         if (text.Contains("מחרתיים", StringComparison.Ordinal)) return today.AddDays(2);
         if (text.Contains("מחר", StringComparison.Ordinal)) return today.AddDays(1);
-        if (text.Contains("היום", StringComparison.Ordinal) || text.Contains("הערב", StringComparison.Ordinal)) return today;
+        if (SaysToday(text)) return today;
+        if (ParseNumericDate(text, today) is { } numericDate) return numericDate;
 
+        var nextWeek = text.Contains("הבא", StringComparison.Ordinal) && text.Contains("שבוע", StringComparison.Ordinal);
+        return ParseWeekday(text) is { } day ? NextDay(today, day, nextWeek) : null;
+    }
+
+    /// <summary>
+    /// The weekday a sentence names ("ביום רביעי", "בשבת", "יום ד'") when nothing in it pins the date itself: no "היום",
+    /// "הערב" or numeric date. Null otherwise. Shared with <see cref="AiService"/>, which applies it to every provider.
+    /// </summary>
+    internal static DayOfWeek? WeekdayWithoutExplicitDate(string text, DateOnly today)
+    {
+        var normalized = Normalize(text);
+        return SaysToday(normalized) || ParseNumericDate(normalized, today) is not null ? null : ParseWeekday(normalized);
+    }
+
+    private static bool SaysToday(string text) =>
+        text.Contains("היום", StringComparison.Ordinal) || text.Contains("הערב", StringComparison.Ordinal);
+
+    private static DateOnly? ParseNumericDate(string text, DateOnly today)
+    {
         var numeric = NumericDate().Match(text);
         if (numeric.Success)
         {
@@ -111,22 +131,20 @@ internal sealed partial class RuleBasedAiAssistant : IAiAssistant
                 return !numeric.Groups["y"].Success && candidate < today ? candidate.AddYears(1) : candidate;
             }
         }
+        return null;
+    }
 
-        var nextWeek = text.Contains("הבא", StringComparison.Ordinal) && text.Contains("שבוע", StringComparison.Ordinal);
+    private static DayOfWeek? ParseWeekday(string text)
+    {
         foreach (var (word, day) in DayWords)
         {
             if (Regex.IsMatch(text, $@"(?:יום|ב)\s?-?{word}(?![א-ת])"))
             {
-                return NextDay(today, day, nextWeek);
+                return day;
             }
         }
         var letter = DayLetter().Match(text);
-        if (letter.Success)
-        {
-            var day = DayLetters.First(d => d.Letter == letter.Groups["l"].Value).Day;
-            return NextDay(today, day, nextWeek);
-        }
-        return null;
+        return letter.Success ? DayLetters.First(d => d.Letter == letter.Groups["l"].Value).Day : null;
     }
 
     /// <summary>Next occurrence of a weekday; "today" counts. "next week" pushes it at least seven days ahead.</summary>

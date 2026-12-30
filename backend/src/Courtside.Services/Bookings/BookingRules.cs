@@ -120,6 +120,13 @@ public static class BookingRules
         return Math.Round(total, 2, MidpointRounding.AwayFromZero);
     }
 
+    /// <summary>Does the request change the court, area, start or length (and not just the notes)?</summary>
+    public static bool IsMove(Booking booking, UpdateBookingRequest request, TimeZoneInfo hallTimeZone) =>
+        booking.CourtId != request.CourtId
+        || booking.Area != request.Area
+        || ToLocal(booking.StartUtc, hallTimeZone) != request.StartLocal
+        || booking.EndUtc - booking.StartUtc != TimeSpan.FromMinutes(request.DurationMinutes);
+
     /// <summary>BR-07: cancelling less than CancellationHours before the start is "late".</summary>
     public static bool IsLateCancellation(DateTimeOffset startUtc, DateTimeOffset nowUtc, int cancellationHours) =>
         startUtc - nowUtc < TimeSpan.FromHours(cancellationHours);
