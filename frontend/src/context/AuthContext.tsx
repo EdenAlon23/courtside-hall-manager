@@ -1,4 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import type { AuthResponse, User } from '../models/auth'
 import { setAccessToken, setRefreshHandler } from '../services/apiClient'
 import { authService } from '../services/authService'
@@ -16,20 +18,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>(() => (hasSessionHint() ? 'loading' : 'anonymous'))
   const inFlightRefresh = useRef<Promise<string | null> | null>(null)
 
+  const queryClient = useQueryClient()
+  /** Whose data the query cache holds. */
+  const cacheOwner = useRef<string | null>(null)
+
   const applySession = useCallback((auth: AuthResponse) => {
     setAccessToken(auth.accessToken)
+    // Another account took over (for example in another tab): nothing the previous person loaded may stay.
+    if (cacheOwner.current !== null && cacheOwner.current !== auth.user.id) void queryClient.resetQueries()
+    cacheOwner.current = auth.user.id
     setUser(auth.user)
     setStatus('authenticated')
     setSessionHint(true)
     return auth.user
-  }, [])
+  }, [queryClient])
 
   const clearSession = useCallback(() => {
     setAccessToken(null)
-    setUser(null)
-    setStatus('anonymous')
     setSessionHint(false)
-  }, [])
+    // Committed at once, so the private pages are gone before the cache is emptied and do not load again without a session.
+    flushSync(() => {
+      setUser(null)
+      setStatus('anonymous')
+    })
+    // Reset and not clear(): public data still on the screen loads again instead of losing its query.
+    if (cacheOwner.current !== null) void queryClient.resetQueries()
+    cacheOwner.current = null
+  }, [queryClient])
 
   const refresh = useCallback(() => {
     inFlightRefresh.current ??= authService

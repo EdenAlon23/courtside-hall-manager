@@ -74,7 +74,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </button>
               </>
             ) : (
-              <Link to="/login" className="rounded-lg bg-brand-600 px-3 py-1.5 font-semibold hover:bg-brand-500">
+              <Link to="/login" className="rounded-lg bg-brand-600 px-3 py-1.5 font-semibold hover:bg-brand-800">
                 {t('כניסה')}
               </Link>
             )}

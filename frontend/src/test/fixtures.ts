@@ -39,6 +39,7 @@ export function makeBooking(overrides: Partial<Booking> = {}): Booking {
     cancellationReason: null,
     notes: 'להביא כדורים',
     canEdit: true,
+    version: 1,
     createdAt: '2026-12-01T10:00:00Z',
     ...overrides,
   }

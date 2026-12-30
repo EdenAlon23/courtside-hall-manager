@@ -64,11 +64,15 @@ export function EventCard({
           type="button"
           onClick={() => onShowRsvps?.(event)}
           className="flex min-h-8 flex-wrap items-center gap-1.5 rounded-xl hover:bg-slate-50"
-          aria-label={t('מי מגיע')}
         >
+          <span className="sr-only">{t('מי מגיע: ')}</span>
           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${RSVP_STYLES.Going}`}>{t('{count} מגיעים', { count: event.goingCount })}</span>
-          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${RSVP_STYLES.Maybe}`}>{t('{count} אולי', { count: event.maybeCount })}</span>
-          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${RSVP_STYLES.NotGoing}`}>{t('{count} לא', { count: event.notGoingCount })}</span>
+          {event.maybeCount > 0 ? (
+            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${RSVP_STYLES.Maybe}`}>{t('{count} אולי', { count: event.maybeCount })}</span>
+          ) : null}
+          {event.notGoingCount > 0 ? (
+            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${RSVP_STYLES.NotGoing}`}>{t('{count} לא', { count: event.notGoingCount })}</span>
+          ) : null}
           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${RSVP_STYLES.None}`}>{t('{count} לא ענו', { count: noAnswer })}</span>
         </button>
       ) : isOpen ? (

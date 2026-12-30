@@ -268,7 +268,7 @@ function RoleControl({ row, onRequestChange }: { row: AdminUser; onRequestChange
         <select
           value={pending}
           onChange={(e) => setPending(e.target.value as UserRole)}
-          className="min-h-9 rounded-lg border border-slate-300 bg-white px-2 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          className="min-h-9 rounded-lg border border-slate-400 bg-white px-2 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
         >
           {ROLE_OPTIONS.map((role) => (
             <option key={role} value={role}>

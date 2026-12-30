@@ -9,9 +9,10 @@ export function takenAreasAt(court: CourtAvailability | undefined, date: IsoDate
   if (!court || !startTime || !Number.isFinite(durationMinutes)) return []
   const inside = slotsInside(court, date, startTime, durationMinutes)
   const taken: CourtArea[] = []
-  if (inside.some((s) => !s.halfAAvailable)) taken.push('HalfA')
-  if (inside.some((s) => !s.halfBAvailable)) taken.push('HalfB')
-  if (taken.length > 0 || inside.some((s) => !s.isAvailable)) taken.push('Full')
+  // The half flags mean something only on a court that can be split: on any other court the server always sends false.
+  if (court.allowsHalfBooking && inside.some((s) => !s.halfAAvailable)) taken.push('HalfA')
+  if (court.allowsHalfBooking && inside.some((s) => !s.halfBAvailable)) taken.push('HalfB')
+  if (inside.some((s) => !s.isAvailable)) taken.push('Full')
   return taken
 }
 
@@ -49,6 +50,7 @@ export function withoutBooking(courts: CourtAvailability[], booking: Pick<Bookin
           ...court,
           slots: court.slots.map((slot) => {
             if (slot.startLocal >= booking.endLocal || slot.endLocal <= booking.startLocal) return slot
+            if (!court.allowsHalfBooking) return { ...slot, isAvailable: true, halfABooked: false, halfBBooked: false }
             const halfAAvailable = slot.halfAAvailable || freesA
             const halfBAvailable = slot.halfBAvailable || freesB
             return {

@@ -81,7 +81,7 @@ export function BookingFormDialog({
 
   const pickAlternative = (alternative: BookingAlternative) => {
     state.applyAlternative(alternative)
-    void handleSubmit(submit)()
+    if (!isSaving) void handleSubmit(submit)()
   }
 
   return (

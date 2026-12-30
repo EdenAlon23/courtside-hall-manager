@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import type { CreateBookingRequest, CreateSeriesRequest, IsoDate, MoveBookingRequest, RecordPaymentRequest } from '../models/booking'
+import type { Booking, CreateBookingRequest, CreateSeriesRequest, IsoDate, MoveBookingRequest, RecordPaymentRequest } from '../models/booking'
 import { bookingService } from '../services/bookingService'
+import { isConflict } from '../utils/apiErrors'
 import { BOOKINGS_ROOT, EVENTS_ROOT, HOME_ROOT, RSVP_REPORT_ROOT } from './queryKeys'
 
 /** A booking can carry a team practice, so a change also refreshes the events, their answers and the home page. */
@@ -41,6 +42,10 @@ function useInvalidatingMutation<TVariables, TResult>(mutationFn: (variables: TV
   return useMutation({
     mutationFn,
     onSuccess: () => refreshAfterBookingChange(queryClient),
+    // A conflict means the screen is out of date: load it again, without holding back the message.
+    onError: (error) => {
+      if (isConflict(error)) void refreshAfterBookingChange(queryClient)
+    },
   })
 }
 
@@ -64,7 +69,8 @@ export function useCreateSeries() {
 export const useCancelBooking = () =>
   useInvalidatingMutation(({ id, reason }: { id: string; reason: string | null }) => bookingService.cancel(id, reason))
 
-export const useApproveBooking = () => useInvalidatingMutation((id: string) => bookingService.approve(id))
+export const useApproveBooking = () => 
+  useInvalidatingMutation(({ id, version }: Pick<Booking, 'id' | 'version'>) => bookingService.approve(id, version))
 
 export const useRejectBooking = () =>
   useInvalidatingMutation(({ id, reason }: { id: string; reason: string | null }) => bookingService.reject(id, reason))

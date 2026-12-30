@@ -90,9 +90,11 @@ describe('HomePage for a player', () => {
     expect(going).toHaveFocus()
     expect(await tile(/^0.*אירועים נוספים/)).toBeInTheDocument()
 
-    refuse(new ApiError(409, 'started'))
+    const changed = 'שעת האירוע השתנתה. בדקו את השעה החדשה וענו שוב.'
+    refuse(new ApiError(409, changed, undefined, {}, { title: changed }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('לא הצלחנו לשמור את התשובה')
+    expect(await screen.findByRole('alert')).toHaveTextContent(changed)
+    await waitFor(() => expect(summary).toHaveBeenCalledTimes(2))
     expect(going).toHaveAttribute('aria-pressed', 'false')
     expect(going).toHaveFocus()
   })
@@ -115,7 +117,7 @@ describe('HomePage for a coach', () => {
     const today = within(screen.getByRole('region', { name: 'ההזמנות של היום' })).getAllByRole('listitem')
     expect(today).toHaveLength(2)
     expect(today[1]).toHaveTextContent(/מכבי.*חצי א'.*ממתין לאישור/)
-    expect(screen.getByRole('button', { name: 'מי מגיע' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /מי מגיע:.*1 מגיעים.*4 לא ענו/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'ביטול אירוע' })).not.toBeInTheDocument()
   })
 

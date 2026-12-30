@@ -42,6 +42,8 @@ export interface Booking {
   cancellationReason: string | null
   notes: string | null
   canEdit: boolean
+  /** Changes whenever the booking changes; approving sends the one on the screen. Missing only while an older server is still live. */
+  version?: number
   createdAt: string
 }
 

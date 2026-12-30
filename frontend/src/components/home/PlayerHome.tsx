@@ -17,7 +17,7 @@ export function PlayerHome({ home }: { home: HomeSummary }) {
   return (
     <>
       <HomeSection title={t('האירוע הבא שלך')} link={{ to: '/schedule', label: t('ללו״ז המלא') }}>
-        <RsvpError isShown={rsvp.isError} />
+        <RsvpError error={rsvp.error} />
         {home.nextEvent ? (
           <ul>
             <EventCard
@@ -25,7 +25,7 @@ export function PlayerHome({ home }: { home: HomeSummary }) {
               now={now}
               canManage={false}
               showTeam
-              onRsvp={(event, status) => rsvp.mutate({ eventId: event.id, status })}
+              onRsvp={(event, status) => rsvp.mutate({ event, status })}
             />
           </ul>
         ) : (

@@ -21,7 +21,7 @@ const STATS = [
 ] as const
 
 const primaryLink =
-  'inline-flex min-h-12 items-center rounded-xl bg-brand-600 bg-[linear-gradient(180deg,rgb(255_255_255/0.14),transparent)] px-6 font-semibold text-snow shadow-glow transition hover:bg-brand-500 active:scale-[0.97]'
+  'inline-flex min-h-12 items-center rounded-xl bg-brand-600 bg-[linear-gradient(180deg,rgb(255_255_255/0.14),transparent)] px-6 font-semibold text-snow shadow-glow transition hover:bg-brand-800 active:scale-[0.97]'
 
 // Visitors never download the personal page.
 const HomeDashboard = lazy(() => import('../components/home/HomeDashboard').then((m) => ({ default: m.HomeDashboard })))

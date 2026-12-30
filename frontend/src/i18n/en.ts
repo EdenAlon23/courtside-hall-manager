@@ -1,6 +1,9 @@
 /** English for every Hebrew UI string (Hebrew is the source language; see i18n/index.ts). Generated once, then edited by hand. */
 export const en: Record<string, string> = {
   "מי מגיע": "Who's coming",
+  "מי מגיע: ": "Who's coming: ",
+  "{name} (המשך)": "{name} (continued)",
+  "שעות היום: {court}": "Hours of the day: {court}",
   "טוען…": "Loading…",
   "משהו השתבש בדף הזה": "Something went wrong on this page",
   "לא הצלחנו לטעון את התשובות.": "We couldn't load the answers.",

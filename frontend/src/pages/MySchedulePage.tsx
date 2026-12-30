@@ -51,7 +51,7 @@ export function MySchedulePage() {
       />
       {events.isPending ? <BallLoader label={t('טוען…')} /> : null}
       {events.isError ? <p className="text-red-700">{t('לא הצלחנו לטעון את האירועים.')}</p> : null}
-      <RsvpError isShown={rsvp.isError} />
+      <RsvpError error={rsvp.error} />
       {events.data?.length === 0 ? (
         <p className="card rounded-2xl p-6 text-center text-slate-600 ring-1 ring-slate-200">{t('אין אירועים ב-30 הימים הקרובים.')}</p>
       ) : null}
@@ -63,7 +63,7 @@ export function MySchedulePage() {
             now={now}
             canManage={false}
             showTeam
-            onRsvp={(e, status) => rsvp.mutate({ eventId: e.id, status })}
+            onRsvp={(e, status) => rsvp.mutate({ event: e, status })}
           />
         ))}
       </ul>

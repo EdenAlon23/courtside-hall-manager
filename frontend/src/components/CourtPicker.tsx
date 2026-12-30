@@ -210,7 +210,7 @@ export function CourtAvailabilityDialog({ court, date, canBook, isSignedIn, onBo
         ) : isSignedIn ? null : (
           <Link
             to="/login"
-            className="inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-4 font-semibold text-snow shadow-glow hover:bg-brand-700"
+            className="inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-4 font-semibold text-snow shadow-glow hover:bg-brand-800"
           >
             {t('התחברו כדי להזמין')}
           </Link>

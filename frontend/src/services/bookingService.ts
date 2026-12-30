@@ -29,7 +29,9 @@ export const bookingService = {
   createSeries: (request: CreateSeriesRequest, dryRun: boolean) =>
     apiRequest<SeriesResult>('POST', `/bookings/series?dryRun=${dryRun}`, { body: request }),
   cancel: (id: string, reason: string | null) => apiRequest<Booking>('POST', `${byId(id)}/cancel`, { body: { reason } }),
-  approve: (id: string) => apiRequest<Booking>('POST', `${byId(id)}/approve`),
+  /** `version` is the booking the admin looked at: the server refuses (409) if it has changed since. */
+  approve: (id: string, version: number | undefined) =>
+    apiRequest<Booking>('POST', `${byId(id)}/approve${version === undefined ? '' : `?version=${version}`}`),
   reject: (id: string, reason: string | null) => apiRequest<Booking>('POST', `${byId(id)}/reject`, { body: { reason } }),
   recordPayment: (id: string, request: RecordPaymentRequest) => apiRequest<Payment>('POST', `${byId(id)}/payments`, { body: request }),
   outstanding: () => apiRequest<OutstandingReport>('GET', '/reports/outstanding-payments'),

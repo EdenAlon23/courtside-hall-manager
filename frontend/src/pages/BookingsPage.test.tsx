@@ -33,15 +33,16 @@ const onDay = (overrides: Partial<Booking> = {}) =>
   })
 
 /** One-hour slots from 18:00 to 23:00; the listed start hours are booked. */
-const slots = (date: string, booked: number[]): AvailabilitySlot[] =>
+const slots = (date: string, booked: number[], canSplit = true): AvailabilitySlot[] =>
   [18, 19, 20, 21, 22].map((hour) => {
     const isFree = !booked.includes(hour)
+    // The server never offers half of a court that cannot be split.
     return {
       startLocal: `${date}T${hour}:00:00`,
       endLocal: `${date}T${hour + 1}:00:00`,
       isAvailable: isFree,
-      halfAAvailable: isFree,
-      halfBAvailable: isFree,
+      halfAAvailable: isFree && canSplit,
+      halfBAvailable: isFree && canSplit,
       halfABooked: !isFree,
       halfBBooked: !isFree,
     }
@@ -55,7 +56,10 @@ function renderPage(role: UserRole, bookings: Booking[], settings: Partial<HallS
       slotMinutes: 60,
       minBookingMinutes: 60,
       // On the booking's own day it takes 20-22 and someone else takes 18.
-      courts: [{ courtId: 'c1', courtName: 'מגרש 1', allowsHalfBooking: true, slots: slots(date, date === day ? [18, 20, 21] : []) }],
+      courts: [
+        { courtId: 'c1', courtName: 'מגרש 1', allowsHalfBooking: true, slots: slots(date, date === day ? [18, 20, 21] : []) },
+        { courtId: 'c2', courtName: 'מגרש 2', allowsHalfBooking: false, slots: slots(date, [22], false) },
+      ],
     }),
   )
   vi.mocked(courtService.list).mockResolvedValue([makeCourt(), makeCourt({ id: 'c2', name: 'מגרש 2', allowsHalfBooking: false })])
@@ -108,6 +112,31 @@ describe('moving a booking', () => {
     expect(start.getByRole('option', { name: '19:00' })).toBeInTheDocument()
     expect(start.getByRole('option', { name: '20:00' })).toBeInTheDocument()
     expect(dialog.getByRole('radio', { name: 'מגרש מלא' })).toBeEnabled()
+  })
+
+  it('marks only the taken times of a court that cannot be split', async () => {
+    renderPage('Coach', [onDay({ endLocal: `${day}T21:00:00` })])
+    const dialog = await openMove()
+    await userEvent.selectOptions(dialog.getByLabelText('מגרש'), 'c2')
+    await waitFor(() =>
+      expect(within(dialog.getByLabelText('שעת התחלה')).getAllByRole('option').map((o) => o.textContent)).toEqual([
+        '18:00',
+        '19:00',
+        '20:00',
+        '21:00',
+        '22:00 · תפוס',
+      ]),
+    )
+  })
+
+  it('keeps the length of a booking longer than the usual choices', async () => {
+    const long = onDay({ startLocal: `${day}T18:00:00`, endLocal: `${day}T23:00:00` })
+    renderPage('Coach', [long])
+    service.move.mockResolvedValue(long)
+    const dialog = await openMove()
+    expect(dialog.getByLabelText('משך')).toHaveValue('300')
+    await userEvent.click(dialog.getByRole('button', { name: 'שמירת המועד החדש' }))
+    await waitFor(() => expect(service.move).toHaveBeenCalledWith('b1', expect.objectContaining({ durationMinutes: 300 })))
   })
 
   it('says beforehand that the practice moves and players will be asked again', async () => {
@@ -165,10 +194,13 @@ describe('moving a booking', () => {
         ],
       }),
     )
-    service.move.mockResolvedValueOnce(onDay({ area: 'HalfB' }))
+    // Still saving while the test looks: the dialog stays open.
+    service.move.mockReturnValueOnce(new Promise(() => undefined))
     const dialog = await openMove()
     await userEvent.click(dialog.getByRole('button', { name: 'שמירת המועד החדש' }))
     await userEvent.click(await dialog.findByRole('button', { name: /מגרש 1 · חצי ב'.*21:00–22:00/ }))
+    // The alternatives disappear when one is picked; focus waits on the submit button instead of being lost.
+    expect(dialog.getByRole('button', { name: 'שמירת המועד החדש' })).toHaveFocus()
 
     await waitFor(() => expect(service.move).toHaveBeenCalledTimes(2))
     expect(service.move).toHaveBeenLastCalledWith('b1', {
@@ -195,11 +227,37 @@ describe('moving a booking', () => {
 })
 
 describe('other actions confirm what happened', () => {
-  it('approves', async () => {
-    renderPage('Admin', [onDay({ status: 'Pending' })])
+  it('approves the version that was on the screen, and keeps focus on the card', async () => {
+    renderPage('Admin', [onDay({ status: 'Pending', version: 7 })])
     service.approve.mockResolvedValue(onDay())
-    await userEvent.click(await screen.findByRole('button', { name: 'אישור' }))
+    const button = await screen.findByRole('button', { name: 'אישור' })
+    service.list.mockResolvedValue([onDay({ version: 8 })])
+    await userEvent.click(button)
     expect(await notice(/ההזמנה אושרה: מגרש 1/)).toBeInTheDocument()
+    expect(service.approve).toHaveBeenCalledExactlyOnceWith('b1', 7)
+    expect(screen.queryByRole('button', { name: 'אישור' })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'שינוי מועד' }).closest('li')).toHaveFocus())
+  })
+
+  it('explains that the booking changed since it was opened, and loads the list again', async () => {
+    renderPage('Admin', [onDay({ status: 'Pending', version: 7 })])
+    const changed = 'ההזמנה השתנתה מאז שפתחתם אותה. בדקו אותה שוב.'
+    service.approve.mockRejectedValue(new ApiError(409, changed, undefined, {}, { title: changed }))
+    const button = await screen.findByRole('button', { name: 'אישור' })
+    service.list.mockResolvedValue([onDay({ status: 'Pending', version: 8, courtName: 'מגרש 9' })])
+    await userEvent.click(button)
+    expect(await screen.findByRole('alert')).toHaveTextContent(changed)
+    expect(await screen.findByText(/מגרש 9/)).toBeInTheDocument()
+  })
+
+  it('explains why a request with payments cannot be rejected', async () => {
+    renderPage('Admin', [onDay({ status: 'Pending', paidAmount: 100 })])
+    const paid = 'להזמנה הזו יש תשלומים.'
+    service.reject.mockRejectedValue(new ApiError(409, paid, undefined, {}, { title: paid }))
+    await userEvent.click(await screen.findByRole('button', { name: 'דחייה' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    await userEvent.click(dialog.getByRole('button', { name: 'דחייה' }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent(paid)
   })
 
   it('rejects', async () => {

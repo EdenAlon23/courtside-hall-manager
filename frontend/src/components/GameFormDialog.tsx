@@ -224,7 +224,7 @@ function NumberCell({ label, fullLabel, value, readOnly = false, compact = false
         value={value}
         onFocus={(e) => e.currentTarget.select()}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-0.5 block w-full rounded-lg border border-slate-300 bg-white px-1 py-2 text-center font-mono text-base outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20 read-only:border-transparent read-only:bg-transparent read-only:text-brand-300"
+        className="mt-0.5 block w-full rounded-lg border border-slate-400 bg-white px-1 py-2 text-center font-mono text-base outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20 read-only:border-transparent read-only:bg-transparent read-only:text-brand-300"
       />
     </label>
   )

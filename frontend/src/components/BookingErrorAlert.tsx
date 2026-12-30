@@ -25,7 +25,11 @@ export function BookingErrorAlert({ error, onPickAlternative }: BookingErrorAler
             <ul className="flex flex-wrap gap-2">
               {alternatives.map((alt) => (
                 <li key={`${alt.courtId}-${alt.startLocal}-${alt.area}`}>
-                  <Button variant="secondary" size="sm" onClick={() => onPickAlternative(alt)}>
+                  <Button variant="secondary" size="sm" onClick={(event) => {
+                      // This list disappears once the new request is sent, so focus moves to a button that stays.
+                      event.currentTarget.closest('form')?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus()
+                      onPickAlternative(alt)
+                    }}>
                     {courtWithArea(alt.courtName, alt.area)} · {timeRangeOf(alt.startLocal, alt.endLocal)}
                   </Button>
                 </li>

@@ -75,7 +75,7 @@ export function AiBookingBox({ onUseProposal }: AiBookingBoxProps) {
             maxLength={500}
             onChange={(e) => setText(e.target.value)}
             placeholder={t('למשל: {example}', { example: EXAMPLE })}
-            className="block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base shadow-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+            className="block min-h-11 w-full rounded-xl border border-slate-400 bg-white px-3 py-2.5 text-base shadow-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
           />
           <Button type="submit" isLoading={parse.isPending} disabled={text.trim().length < 3 || quotaLeft === 0} className="shrink-0">
             {t('הצע הזמנה')}

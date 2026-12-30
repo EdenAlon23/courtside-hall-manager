@@ -72,7 +72,7 @@ export function MoveBookingDialog({ booking, courts, settings, isAdmin, isSaving
 
   const pickAlternative = (alternative: BookingAlternative) => {
     state.applyAlternative(alternative)
-    void state.form.handleSubmit(submit)()
+    if (!isSaving) void state.form.handleSubmit(submit)()
   }
 
   return (

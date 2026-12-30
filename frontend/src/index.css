@@ -35,6 +35,10 @@
   --color-brand-500: #f97316;
   --color-brand-600: #c2410c;
   --color-brand-700: #fb923c;
+  /* Hover of an orange fill: white text on it is 7.3:1 (on brand-500 it is only 2.8:1). */
+  --color-brand-800: #9a3412;
+  /* Hover of a red fill. The red scale is remapped to light text colors, so it needs its own step. */
+  --color-danger-hover: #991b1b;
 
   --color-emerald-50: #0b2a20;
   --color-emerald-100: #0f3a2b;
@@ -183,9 +187,22 @@ li.card:nth-child(n + 5) {
 }
 
 html {
+  /* Keeps a focused element out from under the sticky header and the phone bottom bar. */
+  scroll-padding-block: 4.5rem;
   color-scheme: dark;
   background-color: var(--color-surface);
   color: var(--color-ink);
+}
+
+@media (width < 64rem) {
+  html {
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+}
+@media (width >= 64rem) {
+  html {
+    scroll-padding-bottom: 0;
+  }
 }
 
 h1,

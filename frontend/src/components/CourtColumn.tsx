@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import type { Booking, CourtArea, CourtAvailability } from '../models/booking'
-import { courtWithArea } from '../utils/bookingLabels'
+import { courtAreaLabel, courtWithArea } from '../utils/bookingLabels'
 import { buildCalendarRows, rowIndexAt, type CalendarRow } from '../utils/calendarRows'
 import { nowInHall, timeOf, timeRangeOf } from '../utils/hallTime'
 import { getLang, t } from '../i18n'
@@ -23,32 +23,42 @@ interface CourtColumnProps {
 
 /** One court's day, top to bottom. */
 export function CourtColumn({ court, bookings, hiddenOnMobile, scrollToTime, onPick }: CourtColumnProps) {
-  const listRef = useRef<HTMLUListElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const rows = useMemo(() => buildCalendarRows(court.slots, bookings, nowInHall()), [court.slots, bookings])
   // A merged row may start before the time we want, so scroll to the row that contains it.
   const target = rows[rowIndexAt(rows, scrollToTime)]
   const targetTime = target ? timeOf(target.startLocal) : null
 
+  // With nothing to book, no row can take focus, and the keyboard could not scroll the list.
+  const hasButtons =
+    onPick !== undefined && rows.some((row) => row.kind === 'slot' && (row.slot.isAvailable || row.slot.halfAAvailable || row.slot.halfBAvailable))
+
   useEffect(() => {
     const list = listRef.current
     const row = list?.querySelector<HTMLElement>(`[data-time="${targetTime}"]`)
-    if (list && row) list.scrollTop = row.offsetTop // the list is `relative`, so offsetTop is measured from it
+    if (list && row) list.scrollTop = row.offsetTop // the scroller is `relative`, so offsetTop is measured from it
   }, [targetTime, court.slots, hiddenOnMobile])
 
   return (
     <section
       id={`court-${court.courtId}`}
       aria-label={court.courtName}
-      className={`card scroll-mt-20 rounded-2xl p-3 shadow-sm ring-1 ring-slate-200 ${hiddenOnMobile ? 'hidden sm:block' : ''}`}
+      className={`card scroll-mt-2 rounded-2xl p-3 shadow-sm ring-1 ring-slate-200 ${hiddenOnMobile ? 'hidden sm:block' : ''}`}
     >
       <h3 className="mb-2 hidden font-bold sm:block">{court.courtName}</h3>
-      <ul ref={listRef} className="relative max-h-[60vh] space-y-1 overflow-y-auto p-0.5">
-        {rows.map((row) => (
-          <li key={row.startLocal} data-time={timeOf(row.startLocal)}>
-            <RowContent row={row} onPick={onPick} />
-          </li>
-        ))}
-      </ul>
+      <div
+        ref={listRef}
+        className="relative max-h-[60vh] overflow-y-auto p-0.5"
+        {...(hasButtons ? {} : { tabIndex: 0, role: 'group', 'aria-label': t('שעות היום: {court}', { court: court.courtName }) })}
+      >
+        <ul className="space-y-1">
+          {rows.map((row) => (
+            <li key={row.startLocal} data-time={timeOf(row.startLocal)}>
+              <RowContent row={row} onPick={onPick} />
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   )
 }
@@ -120,12 +130,18 @@ function HalfCourtRow({ row, onPick }: { row: Extract<CalendarRow, { kind: 'slot
           style={{ backgroundColor: booking.teamColor ?? '#475569' }}
           title={courtWithArea(booking.teamName ?? t('הזמנה פרטית'), booking.area)}
         >
-          {booking.startLocal === slot.startLocal ? <span className="truncate font-semibold">½ {bookingName(booking)}</span> : null}
+          {booking.startLocal === slot.startLocal ? (
+            <span className="truncate rounded bg-night/70 px-1.5 font-semibold">½ {bookingName(booking)}</span>
+          ) : (
+            <span className="sr-only">{t('{name} (המשך)', { name: bookingName(booking) })}</span>
+          )}
+          <HalfAt half={booking.area} time={time} />
         </span>
       ))}
       {hiddenHalves.map((half) => (
         <span key={half} className={`flex flex-1 items-center rounded-lg bg-slate-100 px-2 text-slate-500 ${HALF_ORDER[half]}`}>
           {t('½ תפוס')}
+          <HalfAt half={half} time={time} />
         </span>
       ))}
       {freeHalf && onPick ? (
@@ -135,9 +151,20 @@ function HalfCourtRow({ row, onPick }: { row: Extract<CalendarRow, { kind: 'slot
           className={`${freeClass} ring-1 ring-emerald-200/70 transition hover:bg-emerald-50 hover:ring-emerald-700/60 focus-visible:ring-2 focus-visible:ring-brand-500`}
         >
           <span className="truncate text-emerald-700">{t('½ פנוי · להזמנה')}</span>
+          <HalfAt half={freeHalf} time={time} />
         </button>
       ) : null}
-      {freeHalf && !onPick ? <span className={`${freeClass} text-emerald-700`}>{t('½ פנוי')}</span> : null}
+      {freeHalf && !onPick ? (
+        <span className={`${freeClass} text-emerald-700`}>
+          <span>{t('½ פנוי')}</span>
+          <HalfAt half={freeHalf} time={time} />
+        </span>
+      ) : null}
     </div>
   )
+}
+
+/** Which half and when, for screen readers: on the screen the position of the cell says it. */
+function HalfAt({ half, time }: { half: CourtArea; time: string }) {
+  return <span className="sr-only">{`, ${courtAreaLabel(half)}, ${time}`}</span>
 }

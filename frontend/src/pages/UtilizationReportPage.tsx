@@ -46,14 +46,14 @@ export function UtilizationReportPage() {
       />
 
       <div className="flex flex-wrap items-end gap-4">
-        <div role="group" aria-label={t('טווח תאריכים')} className="flex flex-wrap gap-1 rounded-2xl bg-slate-100 p-1">
+        <div role="group" aria-label={t('טווח תאריכים')} className="grid w-full grid-cols-[repeat(3,auto)] gap-1 rounded-2xl bg-slate-100 p-1 sm:w-auto">
           {ranges.map((r) => (
             <button
               key={r.key}
               type="button"
               aria-pressed={rangeKey === r.key}
               onClick={() => setRangeKey(r.key)}
-              className="min-h-9 rounded-xl px-3 text-sm font-semibold text-slate-600 transition aria-pressed:bg-white aria-pressed:text-brand-700 aria-pressed:shadow-sm"
+              className="min-h-9 rounded-xl px-1 text-xs font-semibold whitespace-nowrap sm:px-3 sm:text-sm text-slate-600 transition aria-pressed:bg-white aria-pressed:text-brand-700 aria-pressed:shadow-sm"
             >
               {r.label}
             </button>

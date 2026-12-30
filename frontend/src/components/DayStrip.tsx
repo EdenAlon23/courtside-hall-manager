@@ -13,6 +13,8 @@ interface DayStripProps {
 export function DayStrip({ date, today, onChange }: DayStripProps) {
   const stripRef = useRef<HTMLUListElement>(null)
   const dates = stripDates(date, today)
+  /** Set by the "today" button, which disappears once today is in the strip. */
+  const isFocusMoving = useRef(false)
 
   // Centers the selected day by moving only the strip: scrollIntoView would also move the page.
   useEffect(() => {
@@ -21,6 +23,8 @@ export function DayStrip({ date, today, onChange }: DayStripProps) {
     if (!strip || !selected) return
     const stripBox = strip.getBoundingClientRect()
     const box = selected.getBoundingClientRect()
+    if (isFocusMoving.current) selected.focus({ preventScroll: true })
+    isFocusMoving.current = false
     strip.scrollLeft += box.left + box.width / 2 - (stripBox.left + stripBox.width / 2)
   }, [date])
 
@@ -29,7 +33,10 @@ export function DayStrip({ date, today, onChange }: DayStripProps) {
       {dates.includes(today) ? null : (
         <button
           type="button"
-          onClick={() => onChange(today)}
+          onClick={() => {
+            isFocusMoving.current = true
+            onChange(today)
+          }}
           className="shrink-0 rounded-xl bg-white px-3 text-sm font-semibold ring-1 ring-slate-300 hover:ring-brand-500/60"
         >
           {t('היום')}

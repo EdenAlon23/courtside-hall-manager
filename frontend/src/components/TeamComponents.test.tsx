@@ -91,7 +91,9 @@ describe('EventCard', () => {
         </ul>,
       ),
     )
-    expect(screen.getByText('4 לא ענו')).toBeInTheDocument()
+    // The counts are part of the button's name, not hidden by it. A zero for "maybe" would only be noise.
+    expect(screen.getByRole('button', { name: /מי מגיע:.*3 מגיעים.*1 לא.*4 לא ענו/ })).toBeInTheDocument()
+    expect(screen.queryByText('0 אולי')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'תזכורת למי שלא ענה' })).toBeInTheDocument()
   })
 

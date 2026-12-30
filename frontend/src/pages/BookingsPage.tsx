@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { BookingCard } from '../components/BookingCard'
 import { CancelBookingDialog } from '../components/CancelBookingDialog'
@@ -19,6 +19,7 @@ import { addDays, dateOf, formatDayHeading, todayInHall, utcRangeAround } from '
 import { BallLoader } from '../components/BallLoader'
 import { PageHeader } from '../components/PageHeader'
 import { SuccessNotice } from '../components/SuccessNotice'
+import { conflictMessage } from '../utils/apiErrors'
 import { describeBooking, describeMoved } from '../utils/bookingLabels'
 import { formatShekels } from '../utils/currency'
 import { t } from '../i18n'
@@ -57,6 +58,15 @@ export function BookingsPage() {
     setNotice((previous) => ({ id: (previous?.id ?? 0) + 1, message }))
   }
 
+  /** The approve button disappears when it worked, so focus moves to the booking's card, or to its day if the card is gone too. */
+  const [approved, setApproved] = useState<Booking | null>(null)
+  useEffect(() => {
+    if (!approved) return
+    const card = document.getElementById(`booking-${approved.id}`)
+    const isFocusElsewhere = document.activeElement !== document.body && !card?.contains(document.activeElement)
+    if (!isFocusElsewhere) (card ?? document.getElementById(`day-${dateOf(approved.startLocal)}`))?.focus({ preventScroll: true })
+  }, [approved])
+
   const groups = useMemo(() => {
     const to = addDays(from, range.days)
     const map = new Map<IsoDate, Booking[]>()
@@ -76,6 +86,7 @@ export function BookingsPage() {
     reject.reset()
     pay.reset()
     move.reset()
+    approve.reset()
     setNotice(null)
     setAction({ kind, booking })
   }
@@ -85,7 +96,7 @@ export function BookingsPage() {
       <PageHeader
         title={isAdmin ? t('כל ההזמנות') : t('ההזמנות שלי')}
         actions={
-          <Link to="/calendar" className="inline-flex min-h-10 items-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-snow hover:bg-brand-500">
+          <Link to="/calendar" className="inline-flex min-h-10 items-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-snow hover:bg-brand-800">
             {t('הזמנה ביומן')}
           </Link>
         }
@@ -123,7 +134,7 @@ export function BookingsPage() {
 
       {approve.error ? (
         <p role="alert" className="text-sm text-red-700">
-          {t('האישור נכשל. ייתכן שההזמנה כבר טופלה.')}
+          {conflictMessage(approve.error) ?? t('האישור נכשל. ייתכן שההזמנה כבר טופלה.')}
         </p>
       ) : null}
       {bookings.isPending ? <BallLoader label={t('טוען הזמנות…')} /> : null}
@@ -139,7 +150,7 @@ export function BookingsPage() {
 
       {groups.map(([day, items]) => (
         <section key={day} aria-labelledby={`day-${day}`} className="space-y-2">
-          <h2 id={`day-${day}`} className="font-bold text-slate-700">
+          <h2 id={`day-${day}`} tabIndex={-1} className="font-bold text-slate-700">
             {formatDayHeading(day)}
           </h2>
           <ul className="space-y-2">
@@ -149,12 +160,18 @@ export function BookingsPage() {
                 booking={booking}
                 isAdmin={isAdmin}
                 now={now}
+                isApproving={approve.isPending && approve.variables.id === booking.id}
                 onMove={(b) => open('move', b)}
                 onCancel={(b) => open('cancel', b)}
                 onReject={(b) => open('reject', b)}
                 onApprove={(b) => {
                   setNotice(null)
-                  approve.mutate(b.id, { onSuccess: (saved) => succeed(t('ההזמנה אושרה: {booking}.', { booking: describeBooking(saved) })) })
+                  approve.mutate(b, {
+                    onSuccess: (saved) => {
+                      succeed(t('ההזמנה אושרה: {booking}.', { booking: describeBooking(saved) }))
+                      setApproved(saved)
+                    },
+                  })
                 }}
                 onPay={(b) => open('pay', b)}
               />
@@ -181,7 +198,7 @@ export function BookingsPage() {
           cancellationHours={settings.data?.cancellationHours ?? 24}
           isSaving={cancel.isPending}
           error={cancel.error}
-          onConfirm={(reason) => 
+          onConfirm={(reason) =>
             cancel.mutate(
               { id: action.booking.id, reason },
               {
@@ -205,7 +222,7 @@ export function BookingsPage() {
           confirmLabel={t('דחייה')}
           isSaving={reject.isPending}
           error={reject.error}
-          onConfirm={(reason) => 
+          onConfirm={(reason) =>
             reject.mutate(
               { id: action.booking.id, reason },
               { onSuccess: (saved) => succeed(t('הבקשה נדחתה: {booking}.', { booking: describeBooking(saved) })) },
@@ -220,7 +237,7 @@ export function BookingsPage() {
           outstanding={action.booking.price - action.booking.paidAmount}
           isSaving={pay.isPending}
           error={pay.error}
-          onSubmit={(request) => 
+          onSubmit={(request) =>
             pay.mutate(
               { id: action.booking.id, request },
               {

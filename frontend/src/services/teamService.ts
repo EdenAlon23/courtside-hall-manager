@@ -67,7 +67,9 @@ export const eventService = {
   create: (teamId: string, request: UpsertTeamEventRequest) => apiRequest<TeamEvent>('POST', `${team(teamId)}/events`, { body: request }),
   update: (id: string, request: UpsertTeamEventRequest) => apiRequest<TeamEvent>('PUT', event(id), { body: request }),
   cancel: (id: string) => apiRequest<TeamEvent>('POST', `${event(id)}/cancel`),
-  rsvp: (id: string, status: RsvpStatus) => apiRequest<TeamEvent>('PUT', `${event(id)}/rsvp`, { body: { status } }),
+  /** `startUtc` is the start the player saw: the server refuses (409) if the event has moved since. */
+  rsvp: (id: string, status: RsvpStatus, startUtc: string) =>
+    apiRequest<TeamEvent>('PUT', `${event(id)}/rsvp`, { body: { status, startUtc } }),
   rsvps: (id: string) => apiRequest<EventRsvpRow[]>('GET', `${event(id)}/rsvps`),
 }
 
