@@ -323,4 +323,69 @@ public sealed class DemoScheduleRefresherTests(CourtsideApiFactory factory) : IC
         Assert.Equal(Plan(clock).Count, (await PlannedBookingsAsync(clock)).Count);
         Assert.True(results.Sum(r => r.Bookings) <= Plan(clock).Count);
     }
+
+    [Fact]
+    public async Task WhenDaysPass_NewDaysAreAdded_AndOldPracticesGetAnswers()
+    {
+        var (before, after) = (new ShiftedClock(800), new ShiftedClock(808));
+        await RefreshAsync(before);
+        var known = (await PlannedBookingsAsync(before)).Select(b => b.Id).ToHashSet();
+        var passed = Plan(before)
+            .Where(p => p.Slot.Team is not null && p.Date > before.Today && p.Date < after.Today)
+            .Select(p => DemoScheduleTemplate.EventId(p.Date, p.Slot)).ToList();
+        Task<int> AnswersAsync() => InDbAsync(db => db.EventRsvps.CountAsync(r => passed.Contains(r.EventId)));
+        var early = await AnswersAsync();
+
+        var result = await RefreshAsync(after);
+
+        var newDays = Plan(after).Where(p => p.Date > before.Today.AddDays(DemoScheduleTemplate.DaysAhead)).ToList();
+        Assert.Equal(8, newDays.Select(p => p.Date).Distinct().Count());
+        Assert.Equal(newDays.Count, result.Bookings);
+        Assert.Equal(newDays.Count, (await PlannedBookingsAsync(after)).Count(b => !known.Contains(b.Id)));
+        Assert.True(await AnswersAsync() > early + passed.Count, "at least one more answer per practice on average");
+        Assert.Equal(new DemoScheduleResult(0, 0, 0), await RefreshAsync(after));
+    }
+
+    [Fact]
+    public async Task ATeamGivenToAnotherCoach_GetsNoDemoBookings()
+    {
+        var clock = new ShiftedClock(900);
+        Task SetCoachAsync(string email) => InDbAsync(async db =>
+        {
+            (await db.Teams.SingleAsync(t => t.Name == "מכבי בוגרים (דמו)")).CoachUserId = await db.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync();
+            return 0;
+        });
+
+        await SetCoachAsync("admin@courtside.demo");
+        DemoScheduleResult result;
+        try
+        {
+            result = await RefreshAsync(clock);
+        }
+        finally
+        {
+            await SetCoachAsync("coach@courtside.demo");
+        }
+
+        Assert.Equal(Plan(clock).Count(p => p.Slot.Team != 1), result.Bookings);
+    }
+
+    [Fact]
+    public async Task ARealPlayerOnADemoTeam_IsNeverAnsweredFor()
+    {
+        var clock = new ShiftedClock(1000);
+        var added = await InDbAsync(async db =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            var team = await db.Teams.SingleAsync(t => t.Name == "הפועל נוער (דמו)");
+            var player = new Player { Id = Guid.CreateVersion7(), FullName = "Added by a visitor", PhoneE164 = "+972500000996", CreatedAt = now, UpdatedAt = now };
+            db.AddRange(player, new TeamMember { TeamId = team.Id, PlayerId = player.Id, JoinedAt = now });
+            return player.Id;
+        });
+
+        var result = await RefreshAsync(clock);
+
+        Assert.True(result.Answers > 0);
+        Assert.Equal(0, await InDbAsync(db => db.EventRsvps.CountAsync(r => r.PlayerId == added)));
+    }
 }

@@ -126,8 +126,19 @@ internal sealed class TeamEventRepository(CourtsideDbContext db) : ITeamEventRep
     public async Task<IReadOnlyList<TeamEvent>> ListByBookingAsync(Guid bookingId, CancellationToken ct) =>
         await db.TeamEvents.Where(e => e.BookingId == bookingId).ToListAsync(ct);
 
-    public async Task<IReadOnlyList<TeamEvent>> ListByBookingWithRsvpsAsync(Guid bookingId, CancellationToken ct) =>
-        await db.TeamEvents.Include(e => e.Rsvps).Where(e => e.BookingId == bookingId).ToListAsync(ct);
+    // Lock first, read second: the read then sees everything the previous lock holder committed.
+    public async Task<TeamEvent?> GetByIdForUpdateAsync(Guid id, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync($"""SELECT 1 FROM "TeamEvents" WHERE "Id" = {id} FOR UPDATE""", ct);
+        return await GetByIdAsync(id, ct);
+    }
+
+    public async Task<IReadOnlyList<TeamEvent>> ListByBookingForUpdateAsync(Guid bookingId, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""SELECT 1 FROM "TeamEvents" WHERE "BookingId" = {bookingId} ORDER BY "Id" FOR UPDATE""", ct);
+        return await db.TeamEvents.Include(e => e.Rsvps).Where(e => e.BookingId == bookingId).ToListAsync(ct);
+    }
 
     public Task<int> CountMissingAnswersAsync(Guid coachUserId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct) =>
         db.TeamEvents

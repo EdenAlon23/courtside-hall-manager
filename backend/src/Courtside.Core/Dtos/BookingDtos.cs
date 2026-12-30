@@ -24,6 +24,7 @@ public sealed record CreateSeriesRequest(
     string? Notes,
     CourtArea Area = CourtArea.Full);
 
+/// <param name="Version">Changes whenever the booking changes. Sent back when approving, so an admin approves what they saw.</param>
 public sealed record BookingDto(
     Guid Id,
     Guid CourtId,
@@ -46,7 +47,8 @@ public sealed record BookingDto(
     string? CancellationReason,
     string? Notes,
     bool CanEdit,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    uint Version);
 
 public sealed record BookingDetailsDto(BookingDto Booking, IReadOnlyList<PaymentDto> Payments);
 

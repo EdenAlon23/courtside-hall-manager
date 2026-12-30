@@ -125,4 +125,21 @@ public sealed class BookingRulesTests
         Assert.True(BookingRules.IsMove(booking, same with { StartLocal = start.AddMinutes(30) }, tz));
         Assert.True(BookingRules.IsMove(booking, same with { DurationMinutes = 60 }, tz));
     }
+
+    [Theory]
+    // practice and new booking as minutes from the old booking's start (the old booking is 0-120), then the expected practice
+    [InlineData(0, 120, 1440, 1530, 1440, 1530)] // same times as the booking: takes the new ones
+    [InlineData(0, 120, 0, 60, 0, 60)] // only shorter
+    [InlineData(15, 75, 0, 90, 15, 75)] // edited, and still inside a shorter booking
+    [InlineData(15, 75, 1440, 1560, 1455, 1515)] // edited: shifts with the start
+    [InlineData(30, 120, 0, 60, 0, 60)] // edited, and no longer fits
+    [InlineData(-30, 120, 60, 180, 60, 180)] // began before the booking, so it doesn't fit either
+    [InlineData(-30, 120, 0, 120, -30, 120)] // the times did not change (another court): nothing to move
+    public void MovePractice_FollowsTheBooking(int start, int end, int newStart, int newEnd, int expectedStart, int expectedEnd)
+    {
+        var origin = new DateTimeOffset(2027, 1, 4, 18, 0, 0, TimeSpan.Zero);
+        (DateTimeOffset, DateTimeOffset) Range(int from, int to) => (origin.AddMinutes(from), origin.AddMinutes(to));
+
+        Assert.Equal(Range(expectedStart, expectedEnd), BookingRules.MovePractice(Range(start, end), Range(0, 120), Range(newStart, newEnd)));
+    }
 }

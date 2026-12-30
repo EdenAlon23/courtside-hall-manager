@@ -20,7 +20,7 @@ public sealed class HomeSummaryRulesTests
 
     private static BookingDto Booking(DateTime startLocal, BookingStatus status) => new(
         Guid.NewGuid(), Guid.NewGuid(), "C", CourtArea.Full, null, null, null, Guid.NewGuid(), "B", null, Now, Now, startLocal,
-        startLocal.AddHours(1), status, 1m, 0m, false, null, null, false, Now);
+        startLocal.AddHours(1), status, 1m, 0m, false, null, null, false, Now, 1);
 
     [Fact]
     public void NextEvent_SkipsCancelledAndEnded_ButKeepsOneThatIsRunning()

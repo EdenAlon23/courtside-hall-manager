@@ -88,6 +88,7 @@ public sealed class PassedWeekdayTests
         { "מגרש 1 יום ד׳ ב-8:00 לשעה", 12, 7 },
         { "מגרש 1 ביום רביעי ב-8:00 לשעה", 8, 7 }, // exactly now is too late as well
         { "מגרש 1 ביום רביעי ב-8:00 לשעה", 7, 0 }, // not yet passed
+        { "מגרש 1 ברביעי ב-8:00 ל-1.5 שעות", 12, 7 }, // a length, not 1 May
         { "מגרש 1 היום ב-8:00 לשעה", 12, 0 },
         { "מגרש 1 היום, יום רביעי, ב-8:00 לשעה", 12, 0 },
         { "מגרש 1 ב-30/12 ב-8:00 לשעה", 12, 0 },
@@ -125,5 +126,35 @@ public sealed class PassedWeekdayTests
     {
         // The model's date and the sentence disagree, so there is no "same weekday next week" to choose.
         Assert.Equal(Wednesday, await ParsedDateAsync(new ModelThatSaysToday(new TimeOnly(8, 0)), "מגרש 1 ביום חמישי ב-8:00 לשעה", Wednesday.ToDateTime(new TimeOnly(12, 0))));
+    }
+
+    [Theory]
+    [InlineData("Court 1 on Wednesday at 8:00 for an hour", 7)]
+    [InlineData("court 1 on WEDNESDAY at 8:00 for 1.5 hours", 7)]
+    [InlineData("Court 1 today, Wednesday, at 8:00 for an hour", 0)]
+    [InlineData("Court 1 Tonight (wednesday) at 8:00 for an hour", 0)]
+    [InlineData("Court 1 on Wednesday, December 30, at 8:00 for an hour", 0)]
+    [InlineData("Court 1 on Wednesday the 30th at 8:00 for an hour", 0)]
+    [InlineData("Court 1 on Wednesday 2026-12-30 at 8:00 for an hour", 0)]
+    [InlineData("מגרש 1 ביום רביעי 30 בדצמבר ב-8:00 לשעה", 0)]
+    public async Task EnglishWeekday_AlsoMovesToNextWeek(string text, int expectedDays)
+    {
+        var date = await ParsedDateAsync(new ModelThatSaysToday(new TimeOnly(8, 0)), text, Wednesday.ToDateTime(new TimeOnly(12, 0)));
+
+        Assert.Equal(Wednesday.AddDays(expectedDays), date);
+    }
+
+    [Theory]
+    [InlineData("מגרש 1 ל-1.5 שעות ב-20:00", null)]
+    [InlineData("מגרש 1 for 1.5 hours", null)]
+    [InlineData("מגרש 1 ב-30.12 שעה 20:00", "2026-12-30")] // a date followed by "at the hour of"
+    [InlineData("מגרש 1 ב-1.5 ב-20:00", "2027-05-01")]
+    public async Task ANumberOfHours_IsNotADate(string text, string? expected)
+    {
+        var context = new BookingIntentContext(Wednesday, DayOfWeek.Wednesday, new TimeOnly(7, 0), new TimeOnly(23, 0), 30, [new(TheCourt.Id, TheCourt.Name)], []);
+
+        var intent = await new RuleBasedAiAssistant().ExtractBookingAsync(context, text, CancellationToken.None);
+
+        Assert.Equal(expected, intent.Value.Date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
     }
 }

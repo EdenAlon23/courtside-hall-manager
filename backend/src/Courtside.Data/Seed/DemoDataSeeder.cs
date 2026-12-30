@@ -117,6 +117,9 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
         (1, "נועם לוי (דמו)", "+972500000101", 23, true, false), // same person on two teams (C5)
     ];
 
+    /// <summary>One of the fictional players above, and not a real person someone added to a demo team.</summary>
+    internal static bool IsDemoPlayer(string fullName, string phoneE164) => DemoPlayers.Any(p => p.Name == fullName && p.Phone == phoneE164);
+
     /// <summary>Rosters, practices for the seeded team bookings, and one welcome message, so the S3 screens are not empty.</summary>
     private async Task SeedRostersEventsAndMessagesAsync(DateTimeOffset now, CancellationToken ct)
     {

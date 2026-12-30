@@ -52,7 +52,10 @@ public sealed partial class DemoScheduleRefresher(
         var courtNames = DemoDataSeeder.DemoCourtNames;
         var teamNames = DemoDataSeeder.DemoTeamNames;
         var courts = await db.Courts.AsNoTracking().Where(c => c.IsActive && courtNames.Contains(c.Name)).ToDictionaryAsync(c => c.Name, ct);
-        var teams = await db.Teams.AsNoTracking().Where(t => t.IsActive && teamNames.Contains(t.Name)).ToDictionaryAsync(t => t.Name, ct);
+        // A demo team that was handed to another coach is a real team now: the demo coach may not book for it any more.
+        var teams = await db.Teams.AsNoTracking()
+            .Where(t => t.IsActive && teamNames.Contains(t.Name) && t.Coach!.Email == DemoDataSeeder.CoachEmail)
+            .ToDictionaryAsync(t => t.Name, ct);
         var settings = await db.HallSettings.AsNoTracking().SingleAsync(ct);
 
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, clock.HallTimeZone).DateTime);
@@ -210,8 +213,8 @@ public sealed partial class DemoScheduleRefresher(
 
     /// <summary>
     /// Answers for practices that started, or start soon. Runs over existing events too, because a practice that was far
-    /// ahead in an earlier run comes closer. Nobody with an app login is ever answered for: the demo player must always
-    /// find something to answer, and a real answer must be the person's own.
+    /// ahead in an earlier run comes closer. Only the seeded, fictional players without a login get one: the demo player
+    /// must always find something to answer, and a real person's answer must be their own.
     /// </summary>
     private async Task<(int Added, bool Lost)> AddAnswersAsync(List<PlannedSlot> planned, DateTimeOffset now, CancellationToken ct)
     {
@@ -224,10 +227,11 @@ public sealed partial class DemoScheduleRefresher(
             .Select(e => new { e.Id, e.TeamId, e.StartUtc, Answered = e.Rsvps.Select(r => r.PlayerId).ToList() })
             .ToListAsync(ct);
         var teamIds = events.Select(e => e.TeamId).Distinct().ToList();
-        var members = await db.TeamMembers.AsNoTracking()
+        var members = (await db.TeamMembers.AsNoTracking()
             .Where(m => teamIds.Contains(m.TeamId) && m.Player!.UserId == null)
-            .Select(m => new { m.TeamId, m.PlayerId, m.JoinedAt })
-            .ToListAsync(ct);
+            .Select(m => new { m.TeamId, m.PlayerId, m.JoinedAt, m.Player!.FullName, m.Player.PhoneE164 })
+            .ToListAsync(ct))
+            .FindAll(m => DemoDataSeeder.IsDemoPlayer(m.FullName, m.PhoneE164));
 
         var added = 0;
         // A practice someone moved is theirs now, and its answers were cleared on purpose.

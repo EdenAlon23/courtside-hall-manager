@@ -99,22 +99,23 @@ internal sealed partial class RuleBasedAiAssistant : IAiAssistant
         if (SaysToday(text)) return today;
         if (ParseNumericDate(text, today) is { } numericDate) return numericDate;
 
-        var nextWeek = text.Contains("הבא", StringComparison.Ordinal) && text.Contains("שבוע", StringComparison.Ordinal);
+        var nextWeek = text.Contains("הבא", StringComparison.Ordinal) && text.Contains("שבוע", StringComparison.Ordinal)
+            || EnglishNext().IsMatch(text);
         return ParseWeekday(text) is { } day ? NextDay(today, day, nextWeek) : null;
     }
 
     /// <summary>
     /// The weekday a sentence names ("ביום רביעי", "בשבת", "יום ד'") when nothing in it pins the date itself: no "היום",
-    /// "הערב" or numeric date. Null otherwise. Shared with <see cref="AiService"/>, which applies it to every provider.
+    /// "today", "הערב" or date. Null otherwise. Claude reads English too, so both languages count. Shared with <see cref="AiService"/>, which applies it to every provider.
     /// </summary>
     internal static DayOfWeek? WeekdayWithoutExplicitDate(string text, DateOnly today)
     {
         var normalized = Normalize(text);
-        return SaysToday(normalized) || ParseNumericDate(normalized, today) is not null ? null : ParseWeekday(normalized);
+        return SaysToday(normalized) || ParseNumericDate(normalized, today) is not null || WrittenDate().IsMatch(normalized) ? null : ParseWeekday(normalized);
     }
 
     private static bool SaysToday(string text) =>
-        text.Contains("היום", StringComparison.Ordinal) || text.Contains("הערב", StringComparison.Ordinal);
+        text.Contains("היום", StringComparison.Ordinal) || text.Contains("הערב", StringComparison.Ordinal) || EnglishToday().IsMatch(text);
 
     private static DateOnly? ParseNumericDate(string text, DateOnly today)
     {
@@ -142,6 +143,10 @@ internal sealed partial class RuleBasedAiAssistant : IAiAssistant
             {
                 return day;
             }
+        }
+        if (EnglishWeekday().Match(text) is { Success: true } english)
+        {
+            return Enum.Parse<DayOfWeek>(english.Value, ignoreCase: true);
         }
         var letter = DayLetter().Match(text);
         return letter.Success ? DayLetters.First(d => d.Letter == letter.Groups["l"].Value).Day : null;
@@ -292,8 +297,26 @@ internal sealed partial class RuleBasedAiAssistant : IAiAssistant
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();
 
-    [GeneratedRegex(@"(?<![\d:])(?<d>\d{1,2})[./](?<m>\d{1,2})(?:[./](?<y>\d{2,4}))?(?![\d:])")]
+    // Not a length ("1.5 שעות", "1.5 hours"), but still a date before an hour ("30.12 שעה 20:00").
+    [GeneratedRegex(@"(?<![\d:])(?<d>\d{1,2})[./](?<m>\d{1,2})(?:[./](?<y>\d{2,4}))?(?![\d:]|\s?שע(?:ות|ה(?!\s?\d))|[\s-]?(?:hours?|hrs?)\b)", RegexOptions.IgnoreCase)]
     private static partial Regex NumericDate();
+
+    /// <summary>Dates the rules cannot resolve but that still pin the day: 2026-12-30, "December 30", "the 30th", "30 בדצמבר".</summary>
+    [GeneratedRegex(
+        @"\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}(?:st|nd|rd|th)\b" +
+        @"|\b\d{1,2}\s(?:of\s)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s\d{1,2}\b" +
+        @"|\d{1,2}\s?[בל]?-?(?:ינואר|פברואר|מרץ|מרס|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex WrittenDate();
+
+    [GeneratedRegex(@"\b(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex EnglishWeekday();
+
+    [GeneratedRegex(@"\b(?:today|tonight|this\s(?:morning|afternoon|evening))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex EnglishToday();
+
+    [GeneratedRegex(@"\bnext\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex EnglishNext();
 
     [GeneratedRegex(@"יום\s?(?<l>[א-ו])'")]
     private static partial Regex DayLetter();

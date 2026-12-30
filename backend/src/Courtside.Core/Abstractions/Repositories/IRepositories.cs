@@ -117,6 +117,13 @@ public interface IBookingRepository
     /// <summary>Active half-court bookings on the court that have not ended yet.</summary>
     Task<bool> AnyUpcomingHalfBookingsAsync(Guid courtId, DateTimeOffset nowUtc, CancellationToken ct);
 
+    /// <summary>
+    /// Queues this transaction behind every other booking write on these courts (the lock a normal save takes too), so
+    /// what it reads next stays true until it commits. Only inside <see cref="IUnitOfWork.ExecuteSeriallyAsync"/>, and
+    /// always before any <see cref="ITeamEventRepository"/> lock: courts first, then events, so nothing can deadlock.
+    /// </summary>
+    Task LockCourtsAsync(IReadOnlyCollection<Guid> courtIds, CancellationToken ct);
+
     void Add(Booking booking);
     void AddSeries(RecurringSeries series);
     void AddPayment(Payment payment);
@@ -221,8 +228,15 @@ public interface ITeamEventRepository
     Task<IReadOnlyList<TeamEvent>> ListAsync(IReadOnlyCollection<Guid> teamIds, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct);
     Task<IReadOnlyList<TeamEvent>> ListByBookingAsync(Guid bookingId, CancellationToken ct);
 
-    /// <summary>Same, with the players' answers, tracked, so a move can delete them in the booking's transaction.</summary>
-    Task<IReadOnlyList<TeamEvent>> ListByBookingWithRsvpsAsync(Guid bookingId, CancellationToken ct);
+    /// <summary>
+    /// Locks the event row until the ambient transaction ends, then reads it with its team and answers. Answering and
+    /// moving both go through this lock, so an answer can't slip in while the time changes. Only inside
+    /// <see cref="IUnitOfWork.ExecuteSeriallyAsync"/>, and after any court lock.
+    /// </summary>
+    Task<TeamEvent?> GetByIdForUpdateAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Same lock and read for the events linked to a booking, for moving them with it.</summary>
+    Task<IReadOnlyList<TeamEvent>> ListByBookingForUpdateAsync(Guid bookingId, CancellationToken ct);
 
     /// <summary>
     /// Roster places without an answer, over the non-cancelled events of the coach's active teams that start after

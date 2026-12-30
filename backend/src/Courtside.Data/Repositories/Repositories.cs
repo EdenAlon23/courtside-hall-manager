@@ -207,8 +207,8 @@ internal sealed class BookingRepository(CourtsideDbContext db) : IBookingReposit
         }
         if (query.VisibleToCoachId is { } coachId)
         {
-            // BR-05: a coach sees bookings they made plus bookings of the teams they coach.
-            bookings = bookings.Where(b => b.BookedByUserId == coachId || (b.Team != null && b.Team.CoachUserId == coachId));
+            // BR-05, the same rule as BookingMappings.CanManage: a team's booking belongs to its current coach, whoever made it.
+            bookings = bookings.Where(b => b.TeamId == null ? b.BookedByUserId == coachId : b.Team!.CoachUserId == coachId);
         }
 
         return bookings;
@@ -250,6 +250,8 @@ internal sealed class BookingRepository(CourtsideDbContext db) : IBookingReposit
         db.Bookings.AnyAsync(b => b.CourtId == courtId && b.Area != Core.Enums.CourtArea.Full
             && b.Status != Core.Enums.BookingStatus.Cancelled && b.EndUtc > nowUtc, ct);
 
+    public Task LockCourtsAsync(IReadOnlyCollection<Guid> courtIds, CancellationToken ct) => CourtLocks.AcquireAsync(db, courtIds, ct);
+
     public void Add(Booking booking) => db.Bookings.Add(booking);
 
     public void AddSeries(RecurringSeries series) => db.RecurringSeries.Add(series);
@@ -262,9 +264,6 @@ internal sealed class BookingRepository(CourtsideDbContext db) : IBookingReposit
 
 internal sealed class UnitOfWork(CourtsideDbContext db) : IUnitOfWork
 {
-    // Namespace for the transaction-level advisory locks that serialize booking writes per court.
-    private const int BookingCourtLockNamespace = 0x0C0B_0001;
-
     public Task SaveChangesAsync(CancellationToken ct) => RunWithTranslatedExceptionsAsync(async () =>
     {
         var courtIds = CourtsWithBookingWrites();
@@ -335,8 +334,7 @@ internal sealed class UnitOfWork(CourtsideDbContext db) : IUnitOfWork
     /// Postgres resolves that by aborting one of them as a deadlock (40P01), not as an exclusion violation. Under a burst
     /// of requests for the same slot the retry strategy then retries into new deadlocks until it gives up with a 500.
     /// Taking a per-court advisory lock first makes writers for the same court queue up instead: the first commits, the
-    /// next one sees a committed row and gets a clean exclusion violation, which maps to 409. Courts are locked in a
-    /// fixed order so two writes that touch the same courts cannot deadlock on the locks themselves.
+    /// next one sees a committed row and gets a clean exclusion violation, which maps to 409.
     /// </summary>
     private async Task SaveBookingWritesSeriallyAsync(IReadOnlyList<Guid> courtIds, CancellationToken ct)
     {
@@ -344,12 +342,7 @@ internal sealed class UnitOfWork(CourtsideDbContext db) : IUnitOfWork
         await strategy.ExecuteAsync(async () =>
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
-            foreach (var courtId in courtIds)
-            {
-                var key = CourtLockKey(courtId);
-                await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({BookingCourtLockNamespace}, {key})", ct);
-            }
-
+            await CourtLocks.AcquireAsync(db, courtIds, ct);
             await db.SaveChangesAsync(acceptAllChangesOnSuccess: false, ct);
             await transaction.CommitAsync(ct);
         });
@@ -363,17 +356,7 @@ internal sealed class UnitOfWork(CourtsideDbContext db) : IUnitOfWork
                 ? new[] { e.Entity.CourtId, e.OriginalValues.GetValue<Guid>(nameof(Booking.CourtId)) }
                 : new[] { e.Entity.CourtId })
             .Distinct()
-            .OrderBy(id => id)
             .ToList();
-
-    // A stable 32-bit key per court; a collision only makes two courts share a queue, never breaks correctness.
-    private static int CourtLockKey(Guid courtId)
-    {
-        Span<byte> bytes = stackalloc byte[16];
-        courtId.TryWriteBytes(bytes);
-        return BitConverter.ToInt32(bytes[..4]) ^ BitConverter.ToInt32(bytes[4..8])
-            ^ BitConverter.ToInt32(bytes[8..12]) ^ BitConverter.ToInt32(bytes[12..]);
-    }
 
     private void DetachFailedEntries(DbUpdateException ex)
     {
