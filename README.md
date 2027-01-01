@@ -35,6 +35,7 @@ Built by **Eden Alon** · [eden-alon.com](https://eden-alon.com/) ([עברית](
 ### What works today
 
 - **Personal home** (`/`): after signing in, everyone lands on what needs them now. The manager sees requests to approve, open debts, utilization and today's bookings per court; a coach sees the week's bookings, missing answers and the next practice; a player answers "going / maybe / not going" to the next event right there. Visitors see the landing page.
+- **Anyone signed in can book**: press a free hour, or two hours for a range, and confirm the price. It works in the calendar and in a window that opens from any court on `/courts` and `/hall`; a "book a court" button goes straight to the first free hour. Visitors choose first and sign in after, without losing the choice. Players book for themselves only, up to 5 upcoming bookings.
 - **Moving a booking**: change court, date, time, length or half without cancelling. The linked practice moves in the same transaction, and players are asked again if its start changed. Moving is no way around the cancellation window or the manager's approval, and an answer or approval given for the old time is refused with `409`.
 - **A demo that never runs dry**: a background worker keeps the demo teams' bookings, practices and answers filled from 28 days back to 14 days ahead, so the live hall always looks in use. It never touches real teams or players (`Demo:RollingScheduleEnabled`).
 - **Hall calendar** (`/calendar`, public): free/taken slots per court for any day, or a whole week of one court (`?view=week`); coaches and admins see their bookings labeled by team.
@@ -140,7 +141,7 @@ A feature that touches both sides is split between two subagents that work **in 
 
 The main session first writes an **API contract** ([`docs/api-contracts`](docs/api-contracts)), so the frontend can be built before the API exists. Afterwards it joins the halves, runs all tests and tries the feature in a browser. [`CLAUDE.md`](CLAUDE.md) makes this the rule for every such feature.
 
-Seven features were built this way, five on 2026-12-22 and two on 2026-12-30. The code before them was not.
+Eight features were built this way: five on 2026-12-22, two on 2026-12-30 and one on 2027-01-01. The code before them was not.
 
 | Feature | Contract | Backend commit | Frontend commit |
 |---|---|---|---|
@@ -149,6 +150,7 @@ Seven features were built this way, five on 2026-12-22 and two on 2026-12-30. Th
 | RSVP report for a team | [contract](docs/api-contracts/attendance-report.md) | [`ffcb6ce`](https://github.com/EdenAlon23/courtside-hall-manager/commit/ffcb6cef51721bbfc594c3be94416e7ce9a1e8c2) | [`4ccd992`](https://github.com/EdenAlon23/courtside-hall-manager/commit/4ccd9929cefe1761f58af8402bc4565a1dcb97a7) |
 | Week view of the calendar, and user administration | [week](docs/api-contracts/week-availability.md), [users](docs/api-contracts/user-administration.md) | [`d12cd9b`](https://github.com/EdenAlon23/courtside-hall-manager/commit/d12cd9b73dd029c96def94abf526bc79fcd035cd) | [`18f3cb6`](https://github.com/EdenAlon23/courtside-hall-manager/commit/18f3cb650c6a5efa2bcdd62751b4c0d71e86d54a) |
 | Personal home, and moving a booking | [home](docs/api-contracts/home-summary.md), [move](docs/api-contracts/move-booking.md) | [`d105295`](https://github.com/EdenAlon23/courtside-hall-manager/commit/d10529569418f1084483e9b36f9e9b10f1d3f638) | [`1ad5bfb`](https://github.com/EdenAlon23/courtside-hall-manager/commit/1ad5bfb928f1738beb645425dc3c5acdc129a939) |
+| Players book a court: an hour, a range, or from a court | [contract](docs/api-contracts/player-booking.md) | [`cc950a9`](https://github.com/EdenAlon23/courtside-hall-manager/commit/cc950a9942ae358f1bb6bed4bd7991b2ea59772c) | [`726c4ee`](https://github.com/EdenAlon23/courtside-hall-manager/commit/726c4eeea3997178366682c834790e865c15351f) |
 
 Who built what, what the reviews found and what did not work the first time is in the [development log](docs/subagent-development.md) (Hebrew).
 
@@ -160,14 +162,14 @@ Who built what, what the reviews found and what did not work the first time is i
 
 A reviewer that did not write the code judges it more critically. These four can only read (`Read`, `Grep`, `Glob`): they report, and the main session checks each finding before anything is changed.
 
-| Subagent | What it checks in Courtside | Findings: whole codebase | Findings: first three features | Findings: next two features | Findings: last two features |
-|---|---|---|---|---|---|
-| [`code-reviewer`](.claude/agents/code-reviewer.md) | Clean Architecture layers, booking rules, races, queries, React Query caches | 6 | 2 | 4 | 5 |
-| [`security-auditor`](.claude/agents/security-auditor.md) | Access to other teams' data, sessions, input, AI limits, privacy, CI workflows | 1 | 3 | 1 | 6 |
-| [`test-engineer`](.claude/agents/test-engineer.md) | Business rules that no test would catch if they broke | 5 | 7 | 5 | 8 |
-| [`accessibility-reviewer`](.claude/agents/accessibility-reviewer.md) | WCAG 2.2 AA, keyboard, screen readers, Hebrew and English direction | 5 | 3 | 5 | 8 |
+| Subagent | What it checks in Courtside | Findings: whole codebase | Findings: first three features | Findings: next two features | Findings: home and moving | Findings: player booking |
+|---|---|---|---|---|---|---|
+| [`code-reviewer`](.claude/agents/code-reviewer.md) | Clean Architecture layers, booking rules, races, queries, React Query caches | 6 | 2 | 4 | 5 | 5 |
+| [`security-auditor`](.claude/agents/security-auditor.md) | Access to other teams' data, sessions, input, AI limits, privacy, CI workflows | 1 | 3 | 1 | 6 | 5 |
+| [`test-engineer`](.claude/agents/test-engineer.md) | Business rules that no test would catch if they broke | 5 | 7 | 5 | 8 | 6 |
+| [`accessibility-reviewer`](.claude/agents/accessibility-reviewer.md) | WCAG 2.2 AA, keyboard, screen readers, Hebrew and English direction | 5 | 3 | 5 | 8 | 8 |
 
-Of these 74 findings, 67 led to a change. The most important: 12 parallel requests all passed an AI quota of 2, because the count was checked before the usage was saved. A new test reproduced it before the fix. The full lists, including what was not fixed and why, are in the [first review](docs/qa/2026-12-22-subagent-review.md) and the [development log](docs/subagent-development.md).
+Of these 98 findings, 90 led to a change. The most important: 12 parallel requests all passed an AI quota of 2, because the count was checked before the usage was saved. A new test reproduced it before the fix. The full lists, including what was not fixed and why, are in the [first review](docs/qa/2026-12-22-subagent-review.md) and the [development log](docs/subagent-development.md).
 
 **Run them again:** open the repository in Claude Code and ask, for example, "Build the password reset with the backend-developer and frontend-developer subagents". Claude Code loads the definitions when the session starts.
 

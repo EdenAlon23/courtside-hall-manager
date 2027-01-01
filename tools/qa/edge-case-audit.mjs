@@ -179,6 +179,7 @@ check('editing a cancelled booking -> 4xx', ok4xx((await req('PATCH', `/bookings
 const sr = (o) => req('POST', '/bookings/series', { token: coach2, body: { courtId: C2, teamId: T2, dayOfWeek: 'Tuesday', startTime: '08:00:00', durationMinutes: 60, fromDate: '2027-04-01', toDate: '2027-05-01', area: 'Full', ...o } })
 check('series from > to -> 400', (await sr({ fromDate: '2027-05-01', toDate: '2027-04-01' })).s === 400)
 check('series over 26 weeks -> 400', (await sr({ toDate: '2037-04-01' })).s === 400)
+check('series more than a year ahead -> 400', (r = await sr({ fromDate: '2029-01-01', toDate: '2029-02-01' })).s === 400, r.s)
 check('series dayOfWeek 9 -> 400', (await sr({ dayOfWeek: 9 })).s === 400)
 for (const q of ['', '?date=garbage', '?from=2027-01-01&to=2099-01-01', '?date=2027-01-10&courtId=xyz'])
   check(`availability ${q || '(no query)'} -> no 500`, (await req('GET', `/availability${q}`)).s !== 500)
@@ -483,6 +484,33 @@ check('a cancelled event cannot be edited (409)', (r = await edit({ title: 'back
 section = 'text'
 r = await fetch(`${API}/teams/${T2}/events`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${coach2}` }, body: `{"type":"Practice","title":"a\\ud800b","startLocal":"${futureDay()}T18:00:00","durationMinutes":60}` })
 check('half an emoji (lone surrogate) in a title: no 500', r.status < 500, r.status)
+// ---------- a player books a court ----------
+const before = section
+section = 'player-booking'
+const booker = await register('booker')
+const bookerToken = await login(booker.email, booker.password)
+const pbk = (o, token = bookerToken) => req('POST', '/bookings', { token, body: { courtId: C2, startLocal: `${futureDay()}T10:00:00`, durationMinutes: 60, area: 'Full', ...o } })
+check('player: booking for a team -> 400', (r = await pbk({ teamId: T1 })).s === 400, r.s)
+check('player: series -> 403', (r = await req('POST', '/bookings/series', { token: bookerToken, body: { courtId: C2, dayOfWeek: 'Tuesday', startTime: '08:00:00', durationMinutes: 60, fromDate: '2027-04-01', toDate: '2027-05-01', area: 'Full' } })).s === 403, r.s)
+check('a start with a fraction of a second -> 400', (r = await pbk({ startLocal: `${futureDay()}T10:00:00.0009` })).s === 400, r.s)
+check('preview without signing in -> 401', (r = await req('POST', '/bookings/preview', { body: { courtId: C2, startLocal: `${futureDay()}T10:00:00`, durationMinutes: 60 } })).s === 401, r.s)
+const burst = await Promise.all(Array.from({ length: 8 }, () => pbk({ startLocal: `${futureDay()}T11:00:00`, notes: `private ${run}` })))
+const mine = burst.filter((x) => x.s === 201).map((x) => x.j)
+check('8 bookings at once by one player: 5 saved, 3 refused', mine.length === 5 && burst.filter((x) => x.s === 409).length === 3, burst.map((x) => x.s))
+const B0 = mine[0]
+check("IDOR: another player's booking -> 404", (r = await req('GET', `/bookings/${B0.id}`, { token: plainToken })).s === 404, r.s)
+check("IDOR: cancel another player's booking -> 404", (r = await req('POST', `/bookings/${B0.id}/cancel`, { token: plainToken, body: {} })).s === 404, r.s)
+check("IDOR: the demo coach cannot see a player's booking -> 404", (r = await req('GET', `/bookings/${B0.id}`, { token: demo.coach })).s === 404, r.s)
+const day0 = B0.startLocal.slice(0, 10)
+const demoView = await req('GET', `/bookings?from=${day0}T00:00:00Z&to=${day0}T23:59:59Z`, { token: demo.admin })
+check('demo admin sees the booking without personal details', demoView.s === 200 && demoView.j.some((b) => b.id === B0.id) && !JSON.stringify(demoView.j).includes(`private ${run}`) && !JSON.stringify(demoView.j).includes(booker.id), demoView.s)
+check("demo admin cannot cancel a real person's booking -> 403", (r = await req('POST', `/bookings/${B0.id}/cancel`, { token: demo.admin, body: {} })).s === 403, r.s)
+check('player cancels an own booking', (r = await req('POST', `/bookings/${B0.id}/cancel`, { token: bookerToken, body: { reason: 'x' } })).s === 200, r.s)
+check('player deletes the account', (r = await req('POST', '/me/delete', { token: bookerToken, body: { password: booker.password } })).s === 204, r.s)
+r = await req('GET', `/bookings/${mine[1].id}`, { token: admin })
+check('deleting the account frees the courts and clears the notes', r.j?.booking?.status === 'Cancelled' && !JSON.stringify(r.j).includes(`private ${run}`), r.j?.booking)
+section = before
+
 // Eden's rule: a Hebrew screen shows only Hebrew. FluentValidation and our own 400s must both follow the language.
 const he = (m, path, token, body) => req(m, path, { token, body, headers: { 'accept-language': 'he' } })
 const spanQuery = 'from=2027-01-01T00:00:00Z&to=2028-01-01T00:00:00Z'
@@ -494,6 +522,8 @@ const hebrew400 = [
   ['jersey 500', 'PATCH', `/teams/${T2}/players/${pid}/membership`, coach2, { jerseyNumber: 500, role: 'Player' }],
   ['coach who is a player', 'POST', '/teams', admin, { name: `H ${run}`, color: '#00FF00', isActive: true, coachUserId: plain.id }],
   ['rsvp report backwards', 'GET', `/teams/${T2}/rsvp-report?from=2026-12-02&to=2026-12-01`, coach2],
+  ['bookings over the longest range', 'GET', `/bookings?${spanQuery}`, coach2],
+  ['payment above the balance', 'POST', `/bookings/${mv2.id}/payments`, admin, { amount: 999999, method: 'Cash' }],
   ['utilization backwards', 'GET', '/reports/utilization?from=2026-12-02&to=2026-12-01', admin],
 ]
 for (const [name, m, path, token, body] of hebrew400) {
