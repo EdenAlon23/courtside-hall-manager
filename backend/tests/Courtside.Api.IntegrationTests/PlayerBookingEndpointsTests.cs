@@ -433,4 +433,96 @@ public sealed class PlayerBookingEndpointsTests(CourtsideApiFactory factory)
         Assert.All(responses, r => Assert.Contains(r.StatusCode, new[] { HttpStatusCode.Created, HttpStatusCode.Unauthorized, HttpStatusCode.Conflict }));
         Assert.False(await InDbAsync(db => db.Bookings.AnyAsync(b => b.BookedByUserId == playerId && b.Status != BookingStatus.Cancelled)));
     }
+
+    /// <summary>A fraction of a second would pass as a whole hour and block the next slot.</summary>
+    [Fact]
+    public async Task AFractionOfASecond_Returns400_OnCreateAndMove()
+    {
+        var (player, playerId) = await NewPlayerAsync();
+        var courtId = await NewCourtAsync();
+        var booking = await BookAsync(player, courtId, At(290, 10));
+        var body = new { courtId, startLocal = At(290, 12).ToString("s", CultureInfo.InvariantCulture) + ".0009", durationMinutes = 60, notes = "n" };
+
+        foreach (var response in new[]
+        {
+            await player.PostAsJsonAsync(Bookings, body), await player.PostAsJsonAsync(Preview, body), await player.PatchAsJsonAsync($"{Bookings}/{booking.Id}", body),
+        })
+        {
+            var problem = await ProblemAsync(response, HttpStatusCode.BadRequest);
+            Assert.True(problem.GetProperty("errors").TryGetProperty("startLocal", out _));
+        }
+        Assert.Equal(1, await InDbAsync(db => db.Bookings.CountAsync(b => b.BookedByUserId == playerId)));
+    }
+
+    [Fact]
+    public async Task FreeText_IsInTheExport_AndIsClearedFromPrivateBookingsOnDeletion()
+    {
+        var (player, playerId) = await NewPlayerAsync();
+        var (_, otherId) = await NewPlayerAsync();
+        var courtId = await NewCourtAsync();
+        var now = DateTimeOffset.UtcNow;
+        var past = await StoreAsync(courtId, playerId, now.AddDays(-20));
+        var cancelled = await StoreAsync(courtId, playerId, now.AddDays(-10), BookingStatus.Cancelled);
+        var upcoming = await StoreAsync(courtId, playerId, now.AddDays(10));
+        var team = await StoreAsync(courtId, playerId, now.AddDays(11), teamId: await NewTeamAsync(otherId));
+        var others = await StoreAsync(courtId, otherId, now.AddDays(12));
+        await InDbAsync(db => db.Bookings.Where(b => b.CourtId == courtId)
+            .ExecuteUpdateAsync(s => s.SetProperty(b => b.Notes, "my note").SetProperty(b => b.CancellationReason, "my reason")));
+
+        var export = (await player.GetFromJsonAsync<JsonElement>(Path("/api/v1/me/data"))).GetProperty("bookings").EnumerateArray().ToList();
+        (await player.PostAsJsonAsync("/api/v1/me/delete", new { password = Password })).EnsureSuccessStatusCode();
+
+        Assert.Equal(4, export.Count);
+        Assert.All(export, b => Assert.Equal(("my note", "my reason"), (b.GetProperty("notes").GetString(), b.GetProperty("cancellationReason").GetString())));
+        foreach (var (id, status) in new[] { (past, BookingStatus.Confirmed), (cancelled, BookingStatus.Cancelled), (upcoming, BookingStatus.Cancelled) })
+        {
+            var booking = await StoredAsync(id);
+            Assert.Equal((status, null, null), (booking.Status, booking.Notes, booking.CancellationReason));
+        }
+        foreach (var id in new[] { team, others })
+        {
+            var booking = await StoredAsync(id);
+            Assert.Equal(("my note", "my reason"), (booking.Notes, booking.CancellationReason));
+        }
+    }
+
+    /// <summary>The account changes while the request is on its way: whatever commits first decides, and no booking is left behind.</summary>
+    [Theory]
+    [InlineData(true, HttpStatusCode.Unauthorized)]
+    [InlineData(false, HttpStatusCode.Forbidden)]
+    public async Task PrivateSeries_ChecksTheAccountAgain(bool deleted, HttpStatusCode expected)
+    {
+        var (email, password) = await factory.NewCoachCredentialsAsync();
+        var coach = await StaffHelpers.LoginAsync(factory.CreateClient(), email, password);
+        var courtId = await NewCourtAsync();
+        var from = DateOnly.FromDateTime(At(292, 0));
+        Task<HttpResponseMessage> request = null!;
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CourtsideDbContext>();
+            await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync();
+                await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Users" WHERE "Email" = {email} FOR UPDATE""");
+                var user = await db.Users.SingleAsync(u => u.Email == email);
+                (user.IsActive, user.Role) = (!deleted, deleted ? UserRole.Coach : UserRole.Player);
+                await db.SaveChangesAsync();
+
+                request = coach.PostAsJsonAsync($"{Bookings}/series",
+                    new { courtId, dayOfWeek = from.DayOfWeek.ToString(), startTime = "10:00", durationMinutes = 60, fromDate = from, toDate = from.AddDays(14) });
+                // Wait until the request is stuck on the account's row (or done, which fails the test below).
+                while (!request.IsCompleted && await db.Database.SqlQuery<int>(
+                    $"""SELECT count(*)::int AS "Value" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'""").SingleAsync() == 0)
+                {
+                    await Task.Delay(50);
+                }
+                await transaction.CommitAsync();
+            });
+        }
+
+        Assert.Equal(expected, (await request).StatusCode);
+        Assert.False(await InDbAsync(db => db.Bookings.AnyAsync(b => b.CourtId == courtId)));
+        Assert.False(await InDbAsync(db => db.RecurringSeries.AnyAsync(s => s.CourtId == courtId)));
+    }
 }

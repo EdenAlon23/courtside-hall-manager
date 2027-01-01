@@ -12,20 +12,26 @@ using Microsoft.Extensions.Logging;
 namespace Courtside.Data.Seed;
 
 /// <summary>What one run added. <paramref name="LostRaces"/> days (or the answers) were rolled back and are retried on the next run.</summary>
-public sealed record DemoScheduleResult(int Bookings, int Answers, int LostRaces);
+/// <param name="Released">Old private bookings of the shared demo player that were cancelled.</param>
+public sealed record DemoScheduleResult(int Bookings, int Answers, int LostRaces, int Released = 0);
 
 /// <summary>
 /// Keeps the public demo hall looking used: fills the days around today from <see cref="DemoScheduleTemplate"/>.
-/// It only ever inserts. Row ids come from the date and the slot, so an existing id (also one a visitor moved or
+/// The schedule only ever inserts. Row ids come from the date and the slot, so an existing id (also one a visitor moved or
 /// cancelled) is left alone, and a slot that clashes with anything already booked is skipped.
+/// The one thing it changes is the demo player's own old private bookings, which it cancels for the next visitor.
 /// </summary>
 public sealed partial class DemoScheduleRefresher(
     CourtsideDbContext db,
     IUnitOfWork unitOfWork,
+    IBookingRepository bookingRepository,
     IBookingCalculator calculator,
     IClock clock,
     ILogger<DemoScheduleRefresher> logger)
 {
+    /// <summary>How long a visitor can count on a booking they made as the shared demo player.</summary>
+    private static readonly TimeSpan DemoPlayerBookingAge = TimeSpan.FromHours(2);
+
     private sealed record PlannedSlot(DateOnly Date, DemoScheduleTemplate.Slot Slot, Court Court, Team? Team, DateTimeOffset StartUtc, DateTimeOffset EndUtc);
 
     /// <summary>Time that is taken: a booking on a court, a team's event, or both.</summary>
@@ -34,15 +40,42 @@ public sealed partial class DemoScheduleRefresher(
     public async Task<DemoScheduleResult> RefreshAsync(CancellationToken ct)
     {
         var now = clock.UtcNow;
+        var released = await ReleaseDemoPlayerBookingsAsync(now, ct);
         var planned = await PlanAsync(now, ct);
         if (planned.Count == 0)
         {
-            return new DemoScheduleResult(0, 0, 0);
+            return new DemoScheduleResult(0, 0, 0, released);
         }
 
         var (bookings, lostDays) = await AddBookingsAsync(planned, now, ct);
         var (answers, answersLost) = await AddAnswersAsync(planned, now, ct);
-        return new DemoScheduleResult(bookings, answers, lostDays + (answersLost ? 1 : 0));
+        return new DemoScheduleResult(bookings, answers, lostDays + (answersLost ? 1 : 0), released);
+    }
+
+    /// <summary>
+    /// All visitors share the demo player and its five upcoming bookings, so the ones made a while ago are cancelled. The
+    /// schedule itself books as the demo admin and coach only, so none of these is its own. Never "late": the hall
+    /// releases them, and nobody owes anything for it.
+    /// </summary>
+    private async Task<int> ReleaseDemoPlayerBookingsAsync(DateTimeOffset now, CancellationToken ct)
+    {
+        var playerId = await db.Users.Where(u => u.Email == DemoDataSeeder.PlayerEmail).Select(u => (Guid?)u.Id).SingleOrDefaultAsync(ct);
+        if (playerId is not { } userId)
+        {
+            return 0;
+        }
+
+        var released = 0;
+        await unitOfWork.ExecuteSeriallyAsync(async opCt =>
+        {
+            var old = (await bookingRepository.ListUpcomingPrivateForUpdateAsync(userId, now, opCt))
+                .Where(b => b.CreatedAt < now - DemoPlayerBookingAge)
+                .ToList();
+            old.ForEach(b => b.Cancel(reason: null, isLate: false, now));
+            released = old.Count;
+        }, ct);
+        db.ChangeTracker.Clear();
+        return released;
     }
 
     /// <summary>Every template slot in the window that today's courts, teams and opening hours allow.</summary>

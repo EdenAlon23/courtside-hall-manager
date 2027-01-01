@@ -13,7 +13,7 @@ namespace Courtside.Services.Bookings;
 public interface IPaymentService
 {
     Task<PaymentDto> RecordAsync(CurrentUser user, Guid bookingId, RecordPaymentRequest request, CancellationToken ct);
-    Task<OutstandingPaymentsReportDto> GetOutstandingAsync(CancellationToken ct);
+    Task<OutstandingPaymentsReportDto> GetOutstandingAsync(CurrentUser user, CancellationToken ct);
 }
 
 /// <summary>
@@ -35,6 +35,7 @@ internal sealed class PaymentService(
         await validator.EnsureValidAsync(request, ct);
 
         var booking = await bookings.GetByIdAsync(bookingId, ct) ?? throw new NotFoundException(nameof(Booking), bookingId);
+        BookingMappings.EnsureMayChange(booking, user);
         if (booking.Status is BookingStatus.Cancelled && !booking.IsLateCancellation)
         {
             throw new ConflictException("This booking was cancelled in time and has nothing to pay.");
@@ -72,7 +73,7 @@ internal sealed class PaymentService(
         return payment.ToDto();
     }
 
-    public async Task<OutstandingPaymentsReportDto> GetOutstandingAsync(CancellationToken ct)
+    public async Task<OutstandingPaymentsReportDto> GetOutstandingAsync(CurrentUser user, CancellationToken ct)
     {
         var rows = (await bookings.ListWithOutstandingBalanceAsync(ct))
             .Select(b =>
@@ -82,7 +83,7 @@ internal sealed class PaymentService(
                     b.Id,
                     b.Court?.Name ?? string.Empty,
                     b.Team?.Name,
-                    b.BookedBy?.FullName ?? string.Empty,
+                    BookingMappings.BookerNameFor(b, user),
                     BookingRules.ToLocal(b.StartUtc, clock.HallTimeZone),
                     b.Status,
                     b.IsLateCancellation,

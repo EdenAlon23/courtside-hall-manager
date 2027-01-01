@@ -231,6 +231,12 @@ public interface IPrivacyRepository
     /// <summary>Deletes the user's refresh tokens (with their IP addresses) and AI usage rows. Runs immediately.</summary>
     Task DeleteUserTracesAsync(Guid userId, CancellationToken ct);
 
+    /// <summary>
+    /// Clears the free text (notes, cancellation reason) of every booking without a team this person made, past ones too.
+    /// Runs immediately, so call it before loading any of those bookings for a change.
+    /// </summary>
+    Task ClearPrivateBookingTextAsync(Guid userId, DateTimeOffset now, CancellationToken ct);
+
     /// <summary>Deletes rows past their retention period. Each statement runs immediately (not through the unit of work).</summary>
     Task<RetentionResult> PurgeAsync(
         DateTimeOffset tokensExpiredBefore, DateTimeOffset messagesBefore, DateTimeOffset aiLogsBefore, DateTimeOffset orphansUntouchedSince,

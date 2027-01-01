@@ -73,7 +73,7 @@ public static class BookingRules
         var minutesFromOpen = (int)(startTime - settings.OpenTime).TotalMinutes;
         var endLocal = startLocal.AddMinutes(durationMinutes);
 
-        if (startLocal.Second != 0 || startLocal.Millisecond != 0 || startTime < settings.OpenTime || minutesFromOpen % settings.SlotMinutes != 0)
+        if (startLocal.Ticks % TimeSpan.TicksPerMinute != 0 || startTime < settings.OpenTime || minutesFromOpen % settings.SlotMinutes != 0)
         {
             errors["startLocal"] = [ServerText.Localize("Start time must be on the {0}-minute grid within opening hours.", settings.SlotMinutes)];
         }

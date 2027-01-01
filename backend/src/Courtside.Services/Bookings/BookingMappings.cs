@@ -1,13 +1,17 @@
 using Courtside.Core.Dtos;
 using Courtside.Core.Entities;
+using Courtside.Core.Exceptions;
 using Courtside.Services.Teams;
+using Courtside.Services.Validation;
 
 namespace Courtside.Services.Bookings;
 
 internal static class BookingMappings
 {
-    public static BookingDto ToDto(this Booking b, CurrentUser user, DateTimeOffset nowUtc, TimeZoneInfo hallTimeZone) =>
-        new(
+    public static BookingDto ToDto(this Booking b, CurrentUser user, DateTimeOffset nowUtc, TimeZoneInfo hallTimeZone)
+    {
+        var isHidden = IsBookerHiddenFrom(b, user);
+        return new(
             b.Id,
             b.CourtId,
             b.Court?.Name ?? string.Empty,
@@ -15,8 +19,8 @@ internal static class BookingMappings
             b.TeamId,
             b.Team?.Name,
             b.Team?.Color,
-            b.BookedByUserId,
-            b.BookedBy?.FullName ?? string.Empty,
+            isHidden ? Guid.Empty : b.BookedByUserId,
+            BookerNameFor(b, user),
             b.SeriesId,
             b.StartUtc,
             b.EndUtc,
@@ -26,13 +30,41 @@ internal static class BookingMappings
             b.Price,
             b.Payments.Sum(p => p.Amount),
             b.IsLateCancellation,
-            b.CancellationReason,
-            b.Notes,
-            b.IsActive && b.StartUtc > nowUtc && CanManage(b, user),
+            isHidden ? null : b.CancellationReason,
+            isHidden ? null : b.Notes,
+            b.IsActive && b.StartUtc > nowUtc && CanManage(b, user) && !isHidden,
             b.CreatedAt,
             b.Version);
+    }
+
+    public static BookingDetailsDto ToDetailsDto(this Booking b, CurrentUser user, DateTimeOffset nowUtc, TimeZoneInfo hallTimeZone)
+    {
+        // The reference is free text, and often the payer's name.
+        var isHidden = IsBookerHiddenFrom(b, user);
+        return new(
+            b.ToDto(user, nowUtc, hallTimeZone),
+            [.. b.Payments.OrderBy(p => p.PaidAt).Select(p => isHidden ? p.ToDto() with { Reference = null } : p.ToDto())]);
+    }
 
     public static PaymentDto ToDto(this Payment p) => new(p.Id, p.BookingId, p.Amount, p.Method, p.PaidAt, p.Reference);
+
+    /// <summary>
+    /// The demo passwords are public, so a demo login sees a real person's booking without anything personal. A booker
+    /// that was not loaded counts as a real person. Every reply that names a booker has to go through here.
+    /// </summary>
+    private static bool IsBookerHiddenFrom(Booking b, CurrentUser user) => user.IsSharedDemo && b.BookedBy is not { IsSharedDemo: true };
+
+    public static string BookerNameFor(Booking b, CurrentUser user) =>
+        IsBookerHiddenFrom(b, user) ? ServerText.Localize(ServerText.Guest) : b.BookedBy?.FullName ?? string.Empty;
+
+    /// <summary>For every change to a booking, after checking that the caller may see it.</summary>
+    public static void EnsureMayChange(Booking b, CurrentUser user)
+    {
+        if (IsBookerHiddenFrom(b, user))
+        {
+            throw new ForbiddenException(ServerText.Localize(ServerText.DemoOthersBooking));
+        }
+    }
 
     /// <summary>
     /// BR-05: the admin always. A team's booking belongs to the team's current coach, not to whoever made it (they may have

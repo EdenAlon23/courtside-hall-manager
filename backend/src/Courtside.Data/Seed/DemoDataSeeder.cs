@@ -16,6 +16,7 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
 {
     internal const string AdminEmail = "admin@courtside.demo";
     internal const string CoachEmail = "coach@courtside.demo";
+    internal const string PlayerEmail = "player@courtside.demo";
     internal const string PracticeTitle = "אימון";
     internal const string TeamBookingNote = "אימון קבוצתי";
     internal const string PrivateBookingNote = "אירוע פרטי (דמו)";
@@ -24,7 +25,7 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
     [
         (AdminEmail, "Demo!Admin2026", "מנהל האולם (דמו)", UserRole.Admin, "+972500000001"),
         (CoachEmail, "Demo!Coach2026", "מאיה המאמנת (דמו)", UserRole.Coach, "+972500000002"),
-        ("player@courtside.demo", "Demo!Player2026", "עומר השחקן (דמו)", UserRole.Player, "+972500000003"),
+        (PlayerEmail, "Demo!Player2026", "עומר השחקן (דמו)", UserRole.Player, "+972500000003"),
     ];
 
     private static readonly (string Name, string Description, decimal Rate, decimal Peak, int Order)[] DemoCourts =
@@ -129,7 +130,7 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
         }
 
         var coach = await db.Users.SingleAsync(u => u.Email == CoachEmail, ct);
-        var playerLogin = await db.Users.SingleAsync(u => u.Email == "player@courtside.demo", ct);
+        var playerLogin = await db.Users.SingleAsync(u => u.Email == PlayerEmail, ct);
         var teamNames = DemoTeamNames;
         var teams = (await db.Teams.Where(t => teamNames.Contains(t.Name)).ToListAsync(ct))
             .OrderBy(t => Array.IndexOf(teamNames, t.Name)).ToList();

@@ -89,9 +89,7 @@ internal sealed class BookingService(
     public async Task<BookingDetailsDto> GetAsync(CurrentUser user, Guid id, CancellationToken ct)
     {
         var booking = await LoadManageableAsync(user, id, ct);
-        return new BookingDetailsDto(
-            booking.ToDto(user, clock.UtcNow, Tz),
-            [.. booking.Payments.OrderBy(p => p.PaidAt).Select(p => p.ToDto())]);
+        return booking.ToDetailsDto(user, clock.UtcNow, Tz);
     }
 
     public async Task<BookingDto> CreateAsync(CurrentUser user, CreateBookingRequest request, CancellationToken ct)
@@ -162,15 +160,16 @@ internal sealed class BookingService(
     /// </summary>
     private async Task EnsureMayBookPrivatelyAsync(CurrentUser user, DateTimeOffset now, CancellationToken ct)
     {
-        if (await users.LockBookerAsync(user.UserId, ct) is not { IsActive: true } account)
-        {
-            throw new AuthenticationFailedException();
-        }
-        if (BookingRules.IsAtUpcomingLimit(account.Role, await bookings.CountUpcomingPrivateAsync(user.UserId, now, ct)))
+        var role = await LockActiveBookerAsync(user, ct);
+        if (BookingRules.IsAtUpcomingLimit(role, await bookings.CountUpcomingPrivateAsync(user.UserId, now, ct)))
         {
             throw new ConflictException(ServerText.TooManyUpcomingBookings);
         }
     }
+
+    /// <summary>Locks the account and returns its role as it is now: it may have changed since the request was authenticated.</summary>
+    private async Task<UserRole> LockActiveBookerAsync(CurrentUser user, CancellationToken ct) =>
+        await users.LockBookerAsync(user.UserId, ct) is { IsActive: true } account ? account.Role : throw new AuthenticationFailedException();
 
     public async Task<BookingPreviewDto> PreviewAsync(CurrentUser user, CreateBookingRequest request, CancellationToken ct)
     {
@@ -282,7 +281,6 @@ internal sealed class BookingService(
             CreatedByUserId = user.UserId,
             CreatedAt = now,
         };
-        bookings.AddSeries(series);
 
         var status = InitialStatus(user, settings);
         var created = new List<Booking>();
@@ -304,12 +302,21 @@ internal sealed class BookingService(
                 CreatedAt = now,
                 UpdatedAt = now,
             };
-            bookings.Add(booking);
             created.Add(booking);
         }
 
-        // One SaveChanges = one transaction: if a concurrent booking grabbed any date, the whole series is rolled back (409).
-        await unitOfWork.SaveChangesAsync(ct);
+        // One transaction: if a concurrent booking grabbed any date, the whole series is rolled back (409).
+        await unitOfWork.ExecuteSeriallyAsync(async opCt =>
+        {
+            // Same lock order and account check as a single private booking: the person, then the court.
+            if (team is null && await LockActiveBookerAsync(user, opCt) is not (UserRole.Coach or UserRole.Admin))
+            {
+                throw new ForbiddenException();
+            }
+            await bookings.LockCourtsAsync([court.Id], opCt);
+            bookings.AddSeries(series);
+            created.ForEach(bookings.Add);
+        }, ct);
 
         var createdDtos = new List<BookingDto>(created.Count);
         foreach (var booking in created)
@@ -335,6 +342,7 @@ internal sealed class BookingService(
     private async Task<Booking> UpdateUnderLockAsync(CurrentUser user, Guid id, UpdateBookingRequest request, DateTimeOffset now, CancellationToken ct)
     {
         var booking = await LoadManageableAsync(user, id, ct);
+        BookingMappings.EnsureMayChange(booking, user);
         await bookings.LockCourtsAsync([booking.CourtId, request.CourtId], ct);
         EnsureChangeable(booking, now);
 
@@ -406,6 +414,7 @@ internal sealed class BookingService(
     {
         await cancelValidator.EnsureValidAsync(request, ct);
         var booking = await LoadManageableAsync(user, id, ct);
+        BookingMappings.EnsureMayChange(booking, user);
         var now = clock.UtcNow;
         if (!booking.IsActive)
         {
@@ -468,6 +477,7 @@ internal sealed class BookingService(
             throw new ForbiddenException();
         }
         var booking = await bookings.GetByIdAsync(id, ct) ?? throw new NotFoundException(nameof(Booking), id);
+        BookingMappings.EnsureMayChange(booking, user);
         if (version is { } seen && seen != booking.Version)
         {
             throw new ConflictException(ServerText.BookingChanged);

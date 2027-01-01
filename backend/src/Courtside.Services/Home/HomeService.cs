@@ -67,7 +67,7 @@ internal sealed class HomeService(
 
     private async Task<AdminHomeDto> GetAdminAsync(CurrentUser user, DateOnly today, CancellationToken ct)
     {
-        var outstanding = await paymentService.GetOutstandingAsync(ct);
+        var outstanding = await paymentService.GetOutstandingAsync(user, ct);
         var day = await utilizationReportService.GetAsync(today, today, null, ct);
         var week = await utilizationReportService.GetAsync(today, today.AddDays(UpcomingDays - 1), null, ct);
         return new AdminHomeDto(

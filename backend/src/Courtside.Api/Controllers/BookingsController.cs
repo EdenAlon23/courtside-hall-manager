@@ -104,7 +104,8 @@ public sealed class ReportsController(IPaymentService paymentService, IUtilizati
 {
     /// <summary>Bookings whose price is not fully paid (including late cancellations).</summary>
     [HttpGet("outstanding-payments")]
-    public Task<OutstandingPaymentsReportDto> OutstandingPayments(CancellationToken ct) => paymentService.GetOutstandingAsync(ct);
+    public Task<OutstandingPaymentsReportDto> OutstandingPayments(CancellationToken ct) =>
+        paymentService.GetOutstandingAsync(User.ToCurrentUser(), ct);
 
     /// <summary>B8: booked vs. available hours by court, weekday and hour, for a hall-local date range (at most 92 days).</summary>
     [HttpGet("utilization")]

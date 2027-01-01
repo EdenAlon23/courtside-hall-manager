@@ -35,6 +35,17 @@ public sealed class BookingRulesTests
         Assert.True(errors.ContainsKey(field));
     }
 
+    [Theory]
+    [InlineData(1)] // one tick
+    [InlineData(9 * TimeSpan.TicksPerMillisecond / 10)] // 0.0009 s: less than a millisecond, so Millisecond is 0
+    [InlineData(TimeSpan.TicksPerSecond)]
+    public void AStartThatIsNotAWholeMinute_IsRejected(long ticks)
+    {
+        var errors = BookingRules.ValidateWindow(new DateTime(2027, 1, 11, 20, 0, 0).AddTicks(ticks), 60, Settings(), Now, Israel);
+
+        Assert.True(errors.ContainsKey("startLocal"));
+    }
+
     [Fact]
     public void PastStart_IsRejected_UnlessPastCheckIsOff()
     {

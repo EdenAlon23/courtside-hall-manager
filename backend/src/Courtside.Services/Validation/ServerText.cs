@@ -10,6 +10,10 @@ namespace Courtside.Services.Validation;
 public static class ServerText
 {
     public const string DemoReadOnly = "Demo accounts are shared and cannot be changed.";
+    public const string DemoOthersBooking = "The demo account can't change bookings made by other people.";
+
+    /// <summary>Shown to the demo accounts instead of a real person's name.</summary>
+    public const string Guest = "Guest";
     public const string BookingTooFarAhead = "Bookings can be made at most a year ahead.";
     public const string BirthDateInFuture = "Birth date can't be in the future.";
     public const string PointsExceedScore = "Players' points add up to more than the team score.";
@@ -93,6 +97,8 @@ public static class ServerText
         ["This court can only be booked as a whole."] = "את המגרש הזה אפשר להזמין רק בשלמותו.",
         ["Bookings cannot start in the past."] = "אי אפשר להזמין לשעה שכבר עברה.",
         [DemoReadOnly] = "חשבונות הדמו משותפים לכל המבקרים ולכן אי אפשר לשנות אותם.",
+        [DemoOthersBooking] = "חשבון הדמו לא יכול לשנות הזמנות של אנשים אחרים.",
+        [Guest] = "אורח",
         [BookingTooFarAhead] = "אפשר להזמין עד שנה מראש.",
         [BirthDateInFuture] = "תאריך הלידה לא יכול להיות בעתיד.",
         [PointsExceedScore] = "סכום הנקודות של השחקנים גבוה מהתוצאה של הקבוצה.",

@@ -106,6 +106,8 @@ internal sealed class PrivacyService(
         }
 
         // An account that no longer exists must not hold a court. Only private bookings: a team's belong to the team.
+        // Their free text goes from all of them, the past ones included.
+        await privacy.ClearPrivateBookingTextAsync(user.Id, now, ct);
         var settings = await hallSettings.GetAsync(ct);
         foreach (var booking in await bookings.ListUpcomingPrivateForUpdateAsync(user.Id, now, ct))
         {
