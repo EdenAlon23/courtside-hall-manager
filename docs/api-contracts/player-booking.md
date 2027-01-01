@@ -47,6 +47,28 @@ free hours as plain text. `backend-developer` and `frontend-developer` build fro
 This is the existing `BookingPreviewDto`. `400` has the same keys as creating.
 A taken slot is `200` with `isAvailable: false` and `alternatives`, not `409`. The limit in rule 3 is checked only when creating.
 
+## Added after the review
+
+**Privacy from the demo accounts.** The demo admin's password is public, and now anyone can register and book. So for a demo account
+(the `cs_demo` claim), a booking made by someone who is not a demo account:
+
+- is returned everywhere with `bookedByName` "אורח" / "Guest" (by `Accept-Language`), `bookedByUserId` all zeros, and `notes` and
+  `cancellationReason` null. The same goes for personal names in the outstanding-payments report and in every other reply that names
+  the booker. Court, times, status and amounts stay.
+- cannot be changed: move, cancel, approve, reject and payments give `403` with the message "The demo account can't change bookings
+  made by other people." (Hebrew by `Accept-Language`).
+
+**The shared demo player.** All visitors share `player@courtside.demo` and its 5 bookings. The demo schedule refresh cancels its
+private bookings that were made more than 2 hours ago and have not started, so that the next visitor can try booking.
+
+**Whole minutes.** `startLocal` must be a whole minute exactly; any fraction of a second is `400`, as a fraction would block the next
+slot.
+
+**Free text and deletion.** Deleting an account clears `notes` and `cancellationReason` on all of that person's private bookings, and the
+personal data export includes both.
+
+**Private series** lock and re-check the person's account like a single private booking, so that none is left on a deleted account.
+
 ## Screens
 
 **Choosing hours** (day view of `/calendar`, and the court window below). The same for players, coaches, admins and visitors:
