@@ -14,8 +14,13 @@ public static class BookingRules
 {
     public const int MaxBookingMinutes = 8 * 60;
 
+    /// <summary>The number is also in <see cref="ServerText.TooManyUpcomingBookings"/>.</summary>
+    public const int MaxUpcomingPerPlayer = 5;
+
     /// <summary>How far ahead a booking may start. Keeps typos like 2099 out of the calendar and the reports.</summary>
     public static readonly TimeSpan MaxBookingHorizon = TimeSpan.FromDays(366);
+
+    public static bool IsBeyondHorizon(DateTimeOffset startUtc, DateTimeOffset nowUtc) => startUtc > nowUtc.Add(MaxBookingHorizon);
 
     /// <summary>Converts a hall-local wall-clock time to UTC. Returns null for a time that does not exist (spring-forward gap).</summary>
     public static DateTimeOffset? TryToUtc(DateTime local, TimeZoneInfo hallTimeZone)
@@ -84,7 +89,7 @@ public static class BookingRules
         {
             errors["startLocal"] = [ServerText.Localize("Bookings cannot start in the past.")];
         }
-        else if (checkPast && startUtc > nowUtc.Add(MaxBookingHorizon))
+        else if (checkPast && IsBeyondHorizon(startUtc, nowUtc))
         {
             errors["startLocal"] = [ServerText.Localize(ServerText.BookingTooFarAhead)];
         }
@@ -145,6 +150,16 @@ public static class BookingRules
         var shifted = (StartUtc: practice.StartUtc + shift, EndUtc: practice.EndUtc + shift);
         return practice != oldBooking && shifted.StartUtc >= newBooking.StartUtc && shifted.EndUtc <= newBooking.EndUtc ? shifted : newBooking;
     }
+
+    /// <summary>
+    /// Registration is open to everyone, so one player can't fill the hall. Coaches and admins have no limit.
+    /// </summary>
+    public static bool IsAtUpcomingLimit(UserRole role, int upcomingBookings) =>
+        role == UserRole.Player && upcomingBookings >= MaxUpcomingPerPlayer;
+
+    /// <summary>BR-07 for a booking: a pending request was never confirmed, so withdrawing it is never "late".</summary>
+    public static bool IsLateCancellation(Booking booking, DateTimeOffset nowUtc, int cancellationHours) =>
+        booking.Status == BookingStatus.Confirmed && IsLateCancellation(booking.StartUtc, nowUtc, cancellationHours);
 
     /// <summary>BR-07: cancelling less than CancellationHours before the start is "late".</summary>
     public static bool IsLateCancellation(DateTimeOffset startUtc, DateTimeOffset nowUtc, int cancellationHours) =>

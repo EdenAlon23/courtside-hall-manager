@@ -18,6 +18,8 @@ public static class ServerText
 
     public const string MoveTooLate = "Too close to the start to move this booking. Ask the hall manager.";
 
+    public const string TooManyUpcomingBookings = "You already have 5 upcoming bookings. Cancel one, or wait until one has passed.";
+
     public const string BookingChanged = "This booking changed since you opened it. Check it again.";
     public const string RejectHasPayments = "This booking has payments. Approve it, or move it to another time.";
     public const string EventTimeChanged = "The time of this event has changed. Check the new time and answer again.";
@@ -92,6 +94,9 @@ public static class ServerText
         [DuplicateMessage] = "ההודעה הזו נשלחה הרגע. יש להמתין כמה שניות לפני שליחה חוזרת.",
         [HalvesInUse] = "למגרש יש הזמנות עתידיות של חצי מגרש. יש לבטל או להזיז אותן לפני ביטול האפשרות.",
         [MoveTooLate] = "קרוב מדי לתחילת ההזמנה בשביל להזיז אותה. אפשר לפנות למנהל האולם.",
+        ["'to' must be after 'from' and the range can be at most {0} days."] = "תאריך הסיום חייב להיות אחרי תאריך ההתחלה, והטווח יכול להיות עד {0} ימים.",
+        ["Amount exceeds the outstanding balance ({0:0.00})."] = "הסכום גבוה מהיתרה לתשלום ({0:0.00}).",
+        [TooManyUpcomingBookings] = "כבר יש לך 5 הזמנות עתידיות. אפשר לבטל אחת מהן, או לחכות שאחת תעבור.",
         [BookingChanged] = "ההזמנה השתנתה מאז שפתחת אותה. יש לבדוק אותה שוב.",
         [RejectHasPayments] = "להזמנה הזו יש תשלומים. אפשר לאשר אותה או להעביר אותה למועד אחר.",
         [EventTimeChanged] = "מועד האירוע השתנה. יש לבדוק את המועד החדש ולענות שוב.",

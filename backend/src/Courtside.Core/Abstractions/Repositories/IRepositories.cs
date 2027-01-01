@@ -16,6 +16,14 @@ public interface IUserRepository
     Task<User?> GetByIdForUpdateAsync(Guid id, CancellationToken ct);
 
     /// <summary>
+    /// Makes this person's private bookings queue up until the ambient transaction ends, and returns the account as it is
+    /// now (null when it is gone). Waits for an account deletion and the other way round, but not for rows that only
+    /// refer to the user, so a booking write that already holds a court can't deadlock with it. Only inside
+    /// <see cref="IUnitOfWork.ExecuteSeriallyAsync"/>, and before any court lock: user first, then courts.
+    /// </summary>
+    Task<(bool IsActive, Enums.UserRole Role)?> LockBookerAsync(Guid id, CancellationToken ct);
+
+    /// <summary>
     /// Queues every change that can remove a hall admin (role, status, account deletion) behind one lock until the
     /// ambient transaction ends, so two of them at once can't leave the hall without an admin. Call it first, inside
     /// <see cref="IUnitOfWork.ExecuteSeriallyAsync"/>.
@@ -83,7 +91,13 @@ public interface IUnitOfWork
     Task ExecuteSeriallyAsync(Func<CancellationToken, Task> operation, CancellationToken ct);
 }
 
-public sealed record BookingQuery(DateTimeOffset FromUtc, DateTimeOffset ToUtc, Guid? CourtId, Guid? TeamId, Guid? VisibleToCoachId);
+/// <param name="VisibleToUserId">Null for every booking; otherwise only what this person may see (BR-05).</param>
+/// <param name="IncludeCoachedTeams">
+/// Also the bookings of teams that name this person as their coach. False for a player: a team keeps naming its coach
+/// after an admin takes the coach role away.
+/// </param>
+public sealed record BookingQuery(
+    DateTimeOffset FromUtc, DateTimeOffset ToUtc, Guid? CourtId, Guid? TeamId, Guid? VisibleToUserId, bool IncludeCoachedTeams);
 
 public interface IBookingRepository
 {
@@ -97,6 +111,15 @@ public interface IBookingRepository
     /// filters and visibility as <see cref="ListAsync"/>.
     /// </summary>
     Task<int> CountActiveStartingAsync(BookingQuery query, CancellationToken ct);
+
+    /// <summary>Active (Pending/Confirmed) bookings without a team that this person made and that have not started.</summary>
+    Task<int> CountUpcomingPrivateAsync(Guid userId, DateTimeOffset nowUtc, CancellationToken ct);
+
+    /// <summary>
+    /// The bookings of <see cref="CountUpcomingPrivateAsync"/>, tracked and with their rows locked until the ambient
+    /// transaction ends. Only inside <see cref="IUnitOfWork.ExecuteSeriallyAsync"/>.
+    /// </summary>
+    Task<IReadOnlyList<Booking>> ListUpcomingPrivateForUpdateAsync(Guid userId, DateTimeOffset nowUtc, CancellationToken ct);
 
     /// <summary>Requests still waiting for the hall manager: Pending bookings that have not started.</summary>
     Task<int> CountPendingAsync(DateTimeOffset nowUtc, CancellationToken ct);

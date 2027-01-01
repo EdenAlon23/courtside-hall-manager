@@ -4,6 +4,7 @@ using Courtside.Core.Dtos;
 using Courtside.Core.Entities;
 using Courtside.Core.Enums;
 using Courtside.Core.Exceptions;
+using Courtside.Services.Teams;
 using Courtside.Services.Time;
 using Courtside.Services.Validation;
 
@@ -35,6 +36,7 @@ public interface IBookingService
 }
 
 internal sealed class BookingService(
+    IUserRepository users,
     IBookingRepository bookings,
     ICourtRepository courts,
     ITeamRepository teams,
@@ -56,12 +58,6 @@ internal sealed class BookingService(
     public async Task<IReadOnlyList<BookingDto>> ListAsync(
         CurrentUser user, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, Guid? courtId, Guid? teamId, CancellationToken ct)
     {
-        // Players see only the anonymous availability grid until team membership arrives (S3).
-        if (user.Role == UserRole.Player)
-        {
-            return [];
-        }
-
         var now = clock.UtcNow;
         // Npgsql only accepts UTC values, and callers may send times with any offset ("...+02:00").
         var from = (fromUtc ?? now.AddDays(-1)).ToUniversalTime();
@@ -72,24 +68,23 @@ internal sealed class BookingService(
         {
             throw new RequestValidationException(new Dictionary<string, string[]>
             {
-                ["to"] = [$"'to' must be after 'from' and the range can be at most {MaxRangeDays} days."],
+                ["to"] = [ServerText.Localize("'to' must be after 'from' and the range can be at most {0} days.", MaxRangeDays)],
             });
         }
 
-        var query = new BookingQuery(from, to, courtId, teamId, VisibleTo(user));
+        var query = VisibleTo(user, from, to, courtId, teamId);
         return [.. (await bookings.ListAsync(query, ct)).Select(b => b.ToDto(user, now, Tz))];
     }
 
     public async Task<int> CountUpcomingAsync(CurrentUser user, DateTimeOffset untilUtc, CancellationToken ct) =>
-        user.Role == UserRole.Player
-            ? 0
-            : await bookings.CountActiveStartingAsync(new BookingQuery(clock.UtcNow, untilUtc, null, null, VisibleTo(user)), ct);
+        await bookings.CountActiveStartingAsync(VisibleTo(user, clock.UtcNow, untilUtc, null, null), ct);
 
     public Task<int> CountPendingApprovalsAsync(CurrentUser user, CancellationToken ct) =>
         user.IsAdmin ? bookings.CountPendingAsync(clock.UtcNow, ct) : throw new ForbiddenException();
 
-    /// <summary>Null means "every booking" (admin); otherwise only what this coach may see (BR-05).</summary>
-    private static Guid? VisibleTo(CurrentUser user) => user.IsAdmin ? null : user.UserId;
+    /// <summary>BR-05: every booking for an admin; a coach's own and their teams'; only their own for a player.</summary>
+    private static BookingQuery VisibleTo(CurrentUser user, DateTimeOffset fromUtc, DateTimeOffset toUtc, Guid? courtId, Guid? teamId) =>
+        new(fromUtc, toUtc, courtId, teamId, user.IsAdmin ? null : user.UserId, IncludeCoachedTeams: user.Role == UserRole.Coach);
 
     public async Task<BookingDetailsDto> GetAsync(CurrentUser user, Guid id, CancellationToken ct)
     {
@@ -111,47 +106,70 @@ internal sealed class BookingService(
         var team = request.TeamId is { } teamId ? await GetTeamForAsync(user, teamId, ct) : null;
         var (startUtc, endUtc) = ToUtcRange(request.StartLocal, request.DurationMinutes);
 
-        await EnsureFreeAsync(court.Id, request.Area, startUtc, endUtc, null, settings, request.StartLocal, request.DurationMinutes, ct);
+        var bookingId = Guid.CreateVersion7();
 
-        var booking = new Booking
+        await unitOfWork.ExecuteSeriallyAsync(async opCt =>
         {
-            Id = Guid.CreateVersion7(),
-            CourtId = court.Id,
-            Court = court,
-            Area = request.Area,
-            TeamId = team?.Id,
-            Team = team,
-            BookedByUserId = user.UserId,
-            StartUtc = startUtc,
-            EndUtc = endUtc,
-            Status = InitialStatus(user, settings),
-            Price = BookingRules.CalculatePrice(court, settings, request.StartLocal, request.DurationMinutes, request.Area),
-            Notes = Clean(request.Notes),
-            CreatedAt = now,
-            UpdatedAt = now,
-        };
-        bookings.Add(booking);
-
-        if (request.CreateTeamEvent && team is not null)
-        {
-            // D2: the practice shows up in the team's schedule, so players can RSVP. Same transaction as the booking.
-            teamEvents.Add(new TeamEvent
+            // Lock order: the person, then the court. Whoever waited sees the slot as taken here and gets alternatives.
+            if (team is null)
             {
-                Id = Guid.CreateVersion7(),
-                TeamId = team.Id,
-                BookingId = booking.Id,
-                Type = TeamEventType.Practice,
-                Title = "אימון",
+                await EnsureMayBookPrivatelyAsync(user, now, opCt);
+            }
+            await bookings.LockCourtsAsync([court.Id], opCt);
+            await EnsureFreeAsync(court.Id, request.Area, startUtc, endUtc, null, settings, request.StartLocal, request.DurationMinutes, opCt);
+
+            // Ids only: the court and the team were read before this transaction and are not tracked in it.
+            bookings.Add(new Booking
+            {
+                Id = bookingId,
+                CourtId = court.Id,
+                Area = request.Area,
+                TeamId = team?.Id,
+                BookedByUserId = user.UserId,
                 StartUtc = startUtc,
                 EndUtc = endUtc,
-                Location = court.Name,
-                CreatedByUserId = user.UserId,
+                Status = InitialStatus(user, settings),
+                Price = BookingRules.CalculatePrice(court, settings, request.StartLocal, request.DurationMinutes, request.Area),
+                Notes = Clean(request.Notes),
                 CreatedAt = now,
+                UpdatedAt = now,
             });
-        }
 
-        await unitOfWork.SaveChangesAsync(ct);
-        return await ReloadDtoAsync(user, booking.Id, ct);
+            if (request.CreateTeamEvent && team is not null)
+            {
+                // D2: the practice shows up in the team's schedule, so players can RSVP. Same transaction as the booking.
+                teamEvents.Add(new TeamEvent
+                {
+                    Id = Guid.CreateVersion7(),
+                    TeamId = team.Id,
+                    BookingId = bookingId,
+                    Type = TeamEventType.Practice,
+                    Title = "אימון",
+                    StartUtc = startUtc,
+                    EndUtc = endUtc,
+                    Location = court.Name,
+                    CreatedByUserId = user.UserId,
+                    CreatedAt = now,
+                });
+            }
+        }, ct);
+        return await ReloadDtoAsync(user, bookingId, ct);
+    }
+
+    /// <summary>
+    /// One private booking at a time per person, so requests sent together can't pass the limit together, and a booking
+    /// can't slip in while the account is being deleted (which cancels the private bookings it finds).
+    /// </summary>
+    private async Task EnsureMayBookPrivatelyAsync(CurrentUser user, DateTimeOffset now, CancellationToken ct)
+    {
+        if (await users.LockBookerAsync(user.UserId, ct) is not { IsActive: true } account)
+        {
+            throw new AuthenticationFailedException();
+        }
+        if (BookingRules.IsAtUpcomingLimit(account.Role, await bookings.CountUpcomingPrivateAsync(user.UserId, now, ct)))
+        {
+            throw new ConflictException(ServerText.TooManyUpcomingBookings);
+        }
     }
 
     public async Task<BookingPreviewDto> PreviewAsync(CurrentUser user, CreateBookingRequest request, CancellationToken ct)
@@ -208,7 +226,15 @@ internal sealed class BookingService(
         ThrowIfInvalid(BookingRules.ValidateWindow(firstStart, request.DurationMinutes, settings, now, Tz, checkPast: false));
 
         var spanStart = ToUtcRange(firstStart, request.DurationMinutes).StartUtc;
-        var spanEnd = ToUtcRange(dates[^1].ToDateTime(request.StartTime), request.DurationMinutes).EndUtc;
+        var (lastStart, spanEnd) = ToUtcRange(dates[^1].ToDateTime(request.StartTime), request.DurationMinutes);
+        if (BookingRules.IsBeyondHorizon(lastStart, now))
+        {
+            // checkPast: false skips this rule too, and it has to hold for the last date, not only the first.
+            throw new RequestValidationException(new Dictionary<string, string[]>
+            {
+                [BookingRules.IsBeyondHorizon(spanStart, now) ? "fromDate" : "toDate"] = [ServerText.Localize(ServerText.BookingTooFarAhead)],
+            });
+        }
         var busy = await bookings.GetBusyRangesAsync([court.Id], spanStart, spanEnd, null, ct);
 
         var occurrences = new List<(SeriesOccurrenceDto Dto, DateTimeOffset StartUtc, DateTimeOffset EndUtc)>();
@@ -321,8 +347,7 @@ internal sealed class BookingService(
         }
 
         var settings = await hallSettings.GetAsync(ct);
-        if (!user.IsAdmin && booking.Status == BookingStatus.Confirmed
-            && BookingRules.IsLateCancellation(booking.StartUtc, now, settings.CancellationHours))
+        if (!user.IsAdmin && BookingRules.IsLateCancellation(booking, now, settings.CancellationHours))
         {
             // Otherwise a coach could move a booking away instead of paying for a late cancellation (BR-07).
             throw new ConflictException(ServerText.MoveTooLate);
@@ -392,13 +417,7 @@ internal sealed class BookingService(
         }
 
         var settings = await hallSettings.GetAsync(ct);
-        // A pending request was never confirmed, so withdrawing it is never "late".
-        booking.IsLateCancellation = booking.Status == BookingStatus.Confirmed
-            && BookingRules.IsLateCancellation(booking.StartUtc, now, settings.CancellationHours);
-        booking.Status = BookingStatus.Cancelled;
-        booking.CancellationReason = Clean(request.Reason);
-        booking.CancelledAt = now;
-        booking.UpdatedAt = now;
+        booking.Cancel(Clean(request.Reason), BookingRules.IsLateCancellation(booking, now, settings.CancellationHours), now);
         await CancelLinkedEventsAsync(booking.Id, ct);
         await unitOfWork.SaveChangesAsync(ct);
         return booking.ToDto(user, now, Tz);
@@ -495,11 +514,11 @@ internal sealed class BookingService(
         return court;
     }
 
-    /// <summary>BR-05: a coach may book only for teams they coach; admins for any active team.</summary>
+    /// <summary>BR-05: a coach may book only for teams they coach; admins for any active team; a player for none.</summary>
     private async Task<Team> GetTeamForAsync(CurrentUser user, Guid teamId, CancellationToken ct)
     {
         var team = await teams.GetByIdAsync(teamId, ct);
-        if (team is null || !team.IsActive || (!user.IsAdmin && team.CoachUserId != user.UserId))
+        if (team is null || !team.IsActive || !user.CanManage(team))
         {
             throw new RequestValidationException(new Dictionary<string, string[]> { ["teamId"] = [ServerText.Localize("Team not found or not yours.")] });
         }
@@ -525,7 +544,7 @@ internal sealed class BookingService(
 
     /// <summary>
     /// Friendly pre-check that returns the clashing ranges and concrete alternatives. It is not the guarantee:
-    /// two requests can both pass it, and then the exclusion constraint rejects the second one on insert.
+    /// a series does not wait for the court before checking, and then the exclusion constraint rejects the second writer.
     /// </summary>
     private async Task EnsureFreeAsync(
         Guid courtId, CourtArea area, DateTimeOffset startUtc, DateTimeOffset endUtc, Guid? excludeBookingId,

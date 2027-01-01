@@ -51,7 +51,7 @@ internal sealed class PaymentService(
         {
             throw new RequestValidationException(new Dictionary<string, string[]>
             {
-                ["amount"] = [$"Amount exceeds the outstanding balance ({outstanding:0.00})."],
+                ["amount"] = [ServerText.Localize("Amount exceeds the outstanding balance ({0:0.00}).", outstanding)],
             });
         }
 

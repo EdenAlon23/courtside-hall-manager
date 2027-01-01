@@ -40,4 +40,13 @@ public sealed class Booking
     public ICollection<Payment> Payments { get; } = [];
 
     public bool IsActive => Status is BookingStatus.Pending or BookingStatus.Confirmed;
+
+    public void Cancel(string? reason, bool isLate, DateTimeOffset now)
+    {
+        Status = BookingStatus.Cancelled;
+        IsLateCancellation = isLate;
+        CancellationReason = reason;
+        CancelledAt = now;
+        UpdatedAt = now;
+    }
 }

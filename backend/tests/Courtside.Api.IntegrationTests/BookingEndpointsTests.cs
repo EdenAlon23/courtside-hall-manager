@@ -71,16 +71,12 @@ public sealed class BookingEndpointsTests(CourtsideApiFactory factory)
         Assert.True(booking.CanEdit);
     }
 
-    [Theory]
-    [InlineData(null, HttpStatusCode.Unauthorized)]
-    [InlineData("Player", HttpStatusCode.Forbidden)]
-    public async Task CreateBooking_WithoutCoachOrAdminRole_IsRejected(string? role, HttpStatusCode expected)
+    [Fact]
+    public async Task CreateBooking_WithoutSigningIn_IsRejected()
     {
-        var client = role is null ? factory.CreateClient() : await factory.LoginAsAsync(role);
+        var response = await factory.CreateClient().PostAsJsonAsync("/api/v1/bookings", Booking(Guid.NewGuid(), FutureDay(), 10));
 
-        var response = await client.PostAsJsonAsync("/api/v1/bookings", Booking(Guid.NewGuid(), FutureDay(), 10));
-
-        Assert.Equal(expected, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]
@@ -339,6 +335,29 @@ public sealed class BookingEndpointsTests(CourtsideApiFactory factory)
         var created = await real.Content.ReadFromJsonAsync<SeriesBody>();
         Assert.NotNull(created!.SeriesId);
         Assert.Equal(3, created.Created.Count);
+    }
+
+    /// <summary>A series follows the same "at most a year ahead" rule as a single booking, up to its last date.</summary>
+    [Theory]
+    [InlineData(800, 821, "fromDate")]
+    [InlineData(350, 378, "toDate")] // starts inside the year, ends after it
+    public async Task Series_BeyondTheBookingHorizon_Returns400_AndSavesNothing(int fromDays, int toDays, string key)
+    {
+        var admin = await factory.LoginAsAsync("Admin");
+        var courtId = await NewCourtAsync(admin);
+        var (from, to) = (FutureDay(fromDays), FutureDay(toDays));
+        var series = new { courtId, dayOfWeek = from.DayOfWeek.ToString(), startTime = "19:00", durationMinutes = 120, fromDate = from, toDate = to };
+
+        foreach (var url in new[] { "/api/v1/bookings/series?dryRun=true", "/api/v1/bookings/series" })
+        {
+            var response = await admin.PostAsJsonAsync(url, series);
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.True(problem.RootElement.GetProperty("errors").TryGetProperty(key, out _));
+        }
+        await using var scope = factory.Services.CreateAsyncScope();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<CourtsideDbContext>().Bookings.AnyAsync(b => b.CourtId == courtId));
     }
 
     [Fact]

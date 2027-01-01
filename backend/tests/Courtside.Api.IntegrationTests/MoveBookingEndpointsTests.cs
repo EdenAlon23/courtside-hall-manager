@@ -313,7 +313,7 @@ public sealed class MoveBookingEndpointsTests(CourtsideApiFactory factory)
 
         Assert.Equal(HttpStatusCode.NotFound, (await MoveAsync(otherCoach, booking.Id, court.Id, At(113, 12))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await MoveAsync(admin, Guid.NewGuid(), court.Id, At(113, 12))).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await MoveAsync(await factory.LoginAsAsync("Player"), booking.Id, court.Id, At(113, 12))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await MoveAsync(await factory.LoginAsAsync("Player"), booking.Id, court.Id, At(113, 12))).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await MoveAsync(factory.CreateClient(), booking.Id, court.Id, At(113, 12))).StatusCode);
     }
 
