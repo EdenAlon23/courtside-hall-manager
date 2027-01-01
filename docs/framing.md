@@ -16,20 +16,20 @@ These pains come from our own description of the domain, not from interviews or 
 
 ## Definition of done
 
-Each line can be checked by someone who did not build the project. Status is from 2026-12-28.
+Each line can be checked by someone who did not build the project. Status is from 2027-01-01.
 
 | # | Done when | How to check | Status |
 |---|---|---|---|
 | 1 | Two active bookings can never overlap on the same part of a court, even in parallel | `ConcurrentRequestsForTheSameSlot_ExactlyOneSucceeds_OthersGet409` and `ExclusionConstraint_RejectsOverlapWrittenDirectlyToTheDatabase` | ✅ |
-| 2 | The AI assistant understands at least 24 of 30 Hebrew booking sentences | [Live run](https://github.com/EdenAlon23/courtside-hall-manager/actions/runs/49743342127) of `ai-eval.yml` | ✅ 30/30 |
+| 2 | The AI assistant understands at least 24 of 30 Hebrew booking sentences | Live runs of `ai-eval.yml`: [2026-12-16](https://github.com/EdenAlon23/courtside-hall-manager/actions/runs/49743342127), [2026-12-31](https://github.com/EdenAlon23/courtside-hall-manager/actions/runs/52927848110) | ✅ 30/30, then 29/30: Claude left the hour empty for "מחר בצהריים" (tomorrow at noon) |
 | 3 | The AI never saves a booking by itself | `POST /ai/booking/parse` returns a proposal; only `POST /bookings`, sent by the user's form, writes | ✅ |
 | 4 | A coach cannot reach another coach's team | `OtherCoach…` integration tests expect 403 or 404 | ✅ |
 | 5 | A message to a team gives a delivery status per player, and SMS/WhatsApp is never sent without consent | `TeamMessage_SkipsWithoutConsent_DeliversThroughOutbox_AndReachesPlayerInbox` | ✅ with a simulated SMS/WhatsApp provider |
 | 6 | Every **Must** story in the [PRD](system-spec/04-prd.md) works on a phone and a desktop | The 5-minute [demo scenario](system-spec/05-mvp-prep.md), then the PRD line by line | ✅ The last two, the week view (B2, D1) and the user roles screen (A2), were added on 2026-12-22 |
 | 7 | Test coverage of the services layer is at least 70% | `dotnet test --collect "XPlat Code Coverage"` | ✅ 82.5% of lines |
 | 8 | Lighthouse mobile scores above 90 | Lighthouse on a production build | ✅ 91–100 on 2026-12-30 |
-| 9 | `main` is ready to merge into: build, format, lint, types and all tests pass | [CI](../.github/workflows/ci.yml) on every pull request | ✅ |
-| 10 | No open High or Critical security finding | Security tab (CodeQL, Trivy, Dependabot) | ⏳ no open Dependabot alert on 2026-12-28 and all scans pass; the Security tab is checked by hand before submission |
+| 9 | `main` is ready to merge into: build, format, lint, types and all tests pass | [CI](../.github/workflows/ci.yml) on every pull request | ✅ Since 2027-01-01 a branch rule blocks a merge until the backend and frontend jobs pass |
+| 10 | No open High or Critical security finding | Security tab (CodeQL, Trivy, Dependabot) | ✅ none open on 2027-01-01. The repository owner checked the code scanning tab by hand |
 | 11 | The live demo runs the code on `main` | [courtside-hall-manager.vercel.app](https://courtside-hall-manager.vercel.app) | ✅ since 2026-12-23. The site and the API deploy on every merge; [`live-smoke.yml`](../.github/workflows/live-smoke.yml) signs in, books and cancels on the live site |
 | 12 | A coach books a court in under 30 seconds | Timed run with a person who does not know the app | ❌ not measured yet |
 
