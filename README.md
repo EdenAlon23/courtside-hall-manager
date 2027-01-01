@@ -68,7 +68,7 @@ Built by **Eden Alon** · [eden-alon.com](https://eden-alon.com/) ([עברית](
 | Claude (`claude-haiku-5-5`, tool use + structured output) | `Ai__AnthropicApiKey` is set on the API | Small, cheap model: the task is extraction, not reasoning. |
 | Rule-based Hebrew parser | No key (local dev, CI) | Deterministic regex parser for dates, times, durations, court and team names. |
 
-`backend/tests/Courtside.Services.Tests/Ai/booking-eval-he.json` holds 30 Hebrew booking sentences with the expected fields (relative dates, "שעה וחצי", "בשמונה בערב", missing court, ...). Run it with `dotnet run --project backend/tools/Courtside.AiEval -- rules` or, with a key in `Ai__AnthropicApiKey`, against Claude. The live Claude run is also a manual GitHub Actions workflow, [AI eval (Claude)](.github/workflows/ai-eval.yml), which prints the per-sentence results in the job summary. **Result against Claude (`claude-haiku-5-5`, 2026-12-16): 30/30 fully correct** (target: 24/30), about 42K input and 10K output tokens for the whole set, roughly one US cent. See the [workflow run](https://github.com/EdenAlon23/courtside-hall-manager/actions/runs/49743342127) for each sentence. The rule-based fallback also scores 30/30, but it was written against these same sentences, so that number only shows the plumbing works; the Claude score is the meaningful one.
+`backend/tests/Courtside.Services.Tests/Ai/booking-eval-he.json` holds 30 Hebrew booking sentences with the expected fields (relative dates, "שעה וחצי", "בשמונה בערב", missing court, ...). Run it with `dotnet run --project backend/tools/Courtside.AiEval -- rules` or, with a key in `Ai__AnthropicApiKey`, against Claude. The live Claude run is also a manual GitHub Actions workflow, [AI eval (Claude)](.github/workflows/ai-eval.yml), which prints the per-sentence results in the job summary. **Result against Claude (`claude-haiku-5-5`, 2026-12-16): 30/30 fully correct** (target: 24/30), about 42K input and 10K output tokens for the whole set, roughly one US cent. See the [workflow run](https://github.com/EdenAlon23/courtside-hall-manager/actions/runs/49743342127) for each sentence. A [repeat on 2026-12-31](https://github.com/EdenAlon23/courtside-hall-manager/actions/runs/52927848110) scored 29/30: the model left the hour empty for "מחר בצהריים" (tomorrow at noon), and the app asks for the hour in that case. The rule-based fallback also scores 30/30, but it was written against these same sentences, so that number only shows the plumbing works; the Claude score is the meaningful one.
 
 ## Quality and security
 
@@ -184,7 +184,7 @@ frontend/   React + TypeScript (Vite) — components · pages · services · hoo
 docs/       System specification, API contracts, QA and privacy documents
 .claude/    Claude Code subagents (two developers, four reviewers)
 CLAUDE.md   Instructions for Claude Code: how work is split between subagents
-.github/    CI, CodeQL, Trivy, ZAP baseline, Dependency Review, Dependabot, keep-alive
+.github/    CI, CodeQL, Trivy, ZAP baseline, Dependency Review, Dependabot, AI evaluation, live smoke test, encrypted DB backup, uptime check
 docs/screenshots/  README images (generated with Playwright)
 ```
 
@@ -200,7 +200,7 @@ The free API host sleeps when idle, so the first request can take up to a minute
 | Coach | `coach@courtside.demo` | `Demo!Coach2026` |
 | Player | `player@courtside.demo` | `Demo!Player2026` |
 
-The login page also has one-click demo buttons. These accounts are public on purpose and hold fictional data only. Because anyone can use them, the demo admin can view but not change users, courts or hall settings, the demo logins can't be locked out, deactivated or demoted, and their profiles are read-only (see the [QA audit](docs/qa/2026-12-19-edge-case-audit.md)).
+The login page also has one-click demo buttons. These accounts are public on purpose, and the demo teams are fictional. Real people's teams, contact details and names on bookings are hidden from them ([contract](docs/api-contracts/demo-privacy.md)). Because anyone can use them, the demo admin can view but not change users, courts or hall settings, the demo logins can't be locked out, deactivated or demoted, and their profiles are read-only (see the [QA audit](docs/qa/2026-12-19-edge-case-audit.md)).
 
 ## License
 
