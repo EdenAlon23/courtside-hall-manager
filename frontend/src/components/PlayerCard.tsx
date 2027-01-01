@@ -14,8 +14,13 @@ interface PlayerCardProps {
 
 const linkClass = 'inline-flex min-h-9 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold ring-1 ring-slate-300 hover:bg-slate-50'
 
-/** One roster row: tap-to-call and WhatsApp links are plain URLs, so they work on any phone without integration. */
+/**
+ * One roster row: tap-to-call and WhatsApp links are plain URLs, so they work on any phone without integration.
+ * With `contactHidden` the number is masked, so there is nothing to call, message or edit.
+ */
 export function PlayerCard({ player, canManage, onEdit, onRemove }: PlayerCardProps) {
+  const contactHidden = player.contactHidden ?? false
+
   return (
     <li className="card flex flex-wrap items-center gap-3 rounded-2xl p-3 shadow-sm ring-1 ring-slate-200 sm:flex-nowrap">
       <span
@@ -37,6 +42,7 @@ export function PlayerCard({ player, canManage, onEdit, onRemove }: PlayerCardPr
           {/* The number reads left-to-right in both languages; the paragraph keeps the page's alignment. */}
           <span dir="ltr">{formatPhone(player.phoneE164)}</span>
         </p>
+        {contactHidden ? <p className="text-xs text-slate-600">{t('פרטי הקשר מוסתרים בחשבון הדמו')}</p> : null}
         <p className="flex flex-wrap gap-1.5 text-xs">
           {!player.consentMessaging ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">{t('ללא הסכמה ל-SMS')}</span> : null}
           {player.hasAppAccount ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800">{t('מחובר לאפליקציה')}</span> : null}
@@ -49,25 +55,31 @@ export function PlayerCard({ player, canManage, onEdit, onRemove }: PlayerCardPr
         </p>
       </div>
       <div className="flex w-full flex-wrap gap-1.5 sm:w-auto">
-        <a className={linkClass} href={telHref(player.phoneE164)} aria-label={t('חיוג ל{name}', { name: player.fullName })}>
-          <Icon name="phone" className="size-4" />
-          {t('חיוג')}
-        </a>
-        <a
-          className={linkClass}
-          href={whatsAppHref(player.phoneE164)}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={t('WhatsApp ל{name}', { name: player.fullName })}
-        >
-          <Icon name="chat" className="size-4" />
-          WhatsApp
-        </a>
+        {contactHidden ? null : (
+          <>
+            <a className={linkClass} href={telHref(player.phoneE164)} aria-label={t('חיוג ל{name}', { name: player.fullName })}>
+              <Icon name="phone" className="size-4" />
+              {t('חיוג')}
+            </a>
+            <a
+              className={linkClass}
+              href={whatsAppHref(player.phoneE164)}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t('WhatsApp ל{name}', { name: player.fullName })}
+            >
+              <Icon name="chat" className="size-4" />
+              WhatsApp
+            </a>
+          </>
+        )}
         {canManage ? (
           <>
-            <Button variant="secondary" size="sm" onClick={() => onEdit(player)}>
-              {t('עריכה')}
-            </Button>
+            {contactHidden ? null : (
+              <Button variant="secondary" size="sm" onClick={() => onEdit(player)}>
+                {t('עריכה')}
+              </Button>
+            )}
             <Button variant="quietDanger" size="sm" className="ms-auto sm:ms-0" onClick={() => onRemove(player)}>
               {t('הסרה')}
             </Button>

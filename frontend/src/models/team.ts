@@ -59,6 +59,8 @@ export interface RosterEntry {
   otherTeams: string[]
   /** Who agreed to SMS/WhatsApp (null while there is no consent). */
   consentGivenBy: ConsentGivenBy | null
+  /** True when `phoneE164` is masked ("+97250***4567") and must not be linked or edited. An old server does not send it. */
+  contactHidden?: boolean
 }
 
 /** Mirrors Courtside.Core.Enums.ConsentGivenBy. */

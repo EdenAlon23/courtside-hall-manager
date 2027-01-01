@@ -28,6 +28,10 @@ describe('team schemas', () => {
     expect(playerSchema.safeParse({ ...validPlayer, jerseyNumber: '100' }).success).toBe(false)
   })
 
+  it.each(['+97250***4567', '+97235***1234'])('rejects the masked phone %s, so it is never saved over the real one', (phone) => {
+    expect(playerSchema.safeParse({ ...validPlayer, phone }).success).toBe(false)
+  })
+
   it('requires a hex team color', () => {
     const team = { name: 'הפועל', ageGroup: '', color: '#F97316', isActive: true, coachUserId: '' }
     expect(teamSchema.safeParse(team).success).toBe(true)
