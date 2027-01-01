@@ -126,6 +126,12 @@ export function minutesBetween(start: string, end: string): number {
   return toMinutes(end) - toMinutes(start)
 }
 
+/** "18:00" + 90 -> "19:30"; midnight is "00:00". */
+export function addMinutes(time: string, minutes: number): string {
+  const total = (minutesBetween('00:00', time) + minutes) % (24 * 60)
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+}
+
 /** Start times on the slot grid that still leave room for the minimum booking before closing. */
 export function buildStartTimes(openTime: string, closeTime: string, slotMinutes: number, minBookingMinutes: number): string[] {
   const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))

@@ -8,6 +8,8 @@ const sources = import.meta.glob(['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts
   import: 'default',
   eager: true,
 }) as Record<string, string>
+// The rest of i18n/ holds translations, not UI text.
+Object.assign(sources, import.meta.glob('./index.ts', { query: '?raw', import: 'default', eager: true }))
 
 /** Labeled in their own language on purpose (see LanguageToggle). */
 const ALLOWED_UNTRANSLATED = new Set(['../components/LanguageToggle.tsx'])
@@ -72,6 +74,17 @@ describe('t()', () => {
     expect(t('עד {time}', { time: '20:00' })).toBe('until 20:00')
     expect(document.documentElement.dir).toBe('ltr')
     expect(intlLocale()).toBe('en-GB')
+  })
+
+  it('translates the page description', () => {
+    const meta = document.createElement('meta')
+    meta.name = 'description'
+    document.head.append(meta)
+    applyLang('en')
+    expect(meta.content).toMatch(/^Courtside: basketball hall/)
+    applyLang('he')
+    expect(meta.content).toContain('ניהול אולם כדורסל')
+    meta.remove()
   })
 
   it('falls back to the source text for an unknown string, never a blank', () => {

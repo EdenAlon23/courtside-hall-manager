@@ -106,7 +106,7 @@ export function HallSettingsFormDialog({ settings, isSaving, error, onSave, onCl
         />
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" className="size-5 accent-brand-600" {...register('requiresApproval')} />
-          {t('הזמנות של מאמנים דורשות אישור מנהל')}
+          {t('הזמנות של מאמנים ושחקנים דורשות אישור מנהל')}
         </label>
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="ghost" onClick={() => dialogRef.current?.close()}>

@@ -1,19 +1,21 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { Button } from '../components/Button'
 import { FormAlert } from '../components/FormAlert'
 import { FormField } from '../components/FormField'
 import { useAuth } from '../hooks/useAuth'
 import { registerSchema, type RegisterForm } from '../schemas/authSchemas'
 import { ApiError } from '../services/apiClient'
+import { returnPath } from '../utils/returnPath'
 import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n'
 
 export function RegisterPage() {
   const { register: registerUser } = useAuth()
   const navigate = useNavigate()
+  const from = returnPath(useLocation().state)
   const [error, setError] = useState<unknown>(null)
   const { register, handleSubmit, formState, setError: setFieldError } = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
@@ -24,7 +26,7 @@ export function RegisterPage() {
     setError(null)
     try {
       await registerUser({ ...values, phone: values.phone || undefined })
-      await navigate('/', { replace: true })
+      await navigate(from, { replace: true })
     } catch (e) {
       // Surface server-side field errors next to the matching inputs.
       if (e instanceof ApiError && Object.keys(e.fieldErrors).length > 0) {
@@ -82,11 +84,11 @@ export function RegisterPage() {
         <Button type="submit" className="w-full" isLoading={formState.isSubmitting}>
           {t('יצירת חשבון')}
         </Button>
-        <p className="text-xs text-slate-500">{t('חשבון חדש נפתח כשחקן. מנהל האולם יכול לשדרג למאמן.')}</p>
+        <p className="text-xs text-slate-500">{t('חשבון חדש נפתח כשחקן, ואפשר להזמין איתו מגרש מיד. מנהל האולם יכול לשדרג למאמן.')}</p>
       </form>
       <p className="text-center text-sm">
         {t('כבר רשום?')}{' '}
-        <Link to="/login" className="font-semibold text-brand-700 underline">
+        <Link to="/login" state={{ from }} className="font-semibold text-brand-700 underline">
           {t('כניסה')}
         </Link>
       </p>

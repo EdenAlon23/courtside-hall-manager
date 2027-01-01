@@ -1,3 +1,4 @@
+import type { BookingPreview } from '../models/ai'
 import type {
   Availability,
   Booking,
@@ -25,6 +26,8 @@ export const bookingService = {
     apiRequest<Booking[]>('GET', `/bookings?from=${encodeURIComponent(fromUtc)}&to=${encodeURIComponent(toUtc)}`),
   get: (id: string) => apiRequest<BookingDetails>('GET', byId(id)),
   create: (request: CreateBookingRequest) => apiRequest<Booking>('POST', '/bookings', { body: request }),
+  /** What the booking would cost and whether the time is free. Saves nothing. */
+  preview: (request: CreateBookingRequest) => apiRequest<BookingPreview>('POST', '/bookings/preview', { body: request }),
   move: (id: string, request: MoveBookingRequest) => apiRequest<Booking>('PATCH', byId(id), { body: request }),
   createSeries: (request: CreateSeriesRequest, dryRun: boolean) =>
     apiRequest<SeriesResult>('POST', `/bookings/series?dryRun=${dryRun}`, { body: request }),

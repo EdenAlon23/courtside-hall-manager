@@ -1,6 +1,9 @@
 import type { UserRole } from '../models/auth'
 import { t } from '../i18n'
 
+/** Coaches and admins: they book for teams, in series and with the AI box. */
+export const isStaff = (role: UserRole | undefined): boolean => role === 'Admin' || role === 'Coach'
+
 export const ROLE_LABELS: Record<UserRole, string> = {
   Admin: t('מנהל אולם'),
   Coach: t('מאמן'),

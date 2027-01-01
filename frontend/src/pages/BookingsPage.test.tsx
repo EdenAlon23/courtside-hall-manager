@@ -84,6 +84,19 @@ const notice = async (text: RegExp) => (await screen.findByText(text)).closest('
 
 afterEach(() => vi.resetAllMocks())
 
+describe('for a player', () => {
+  it('shows everything ahead under "my bookings", with a way to book, cancel and move', async () => {
+    const far = addDays(todayInHall(), 200)
+    renderPage('Player', [onDay({ startLocal: `${far}T20:00:00`, endLocal: `${far}T22:00:00`, startUtc: `${far}T18:00:00Z`, teamId: null, teamName: null })])
+    expect(screen.getByRole('heading', { level: 1, name: 'ההזמנות שלי' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'הזמנת מגרש' })).toHaveAttribute('href', '/calendar?book=new')
+    expect(await screen.findByRole('button', { name: 'שינוי מועד' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'ביטול' })).toBeInTheDocument()
+    // The server refuses more than 62 days in one request.
+    for (const [from, to] of service.list.mock.calls) expect(Date.parse(to) - Date.parse(from)).toBeLessThanOrEqual(62 * 86_400_000)
+  })
+})
+
 describe('moving a booking', () => {
   it('is offered only for an active booking that has not started and that the caller may edit', async () => {
     renderPage('Coach', [

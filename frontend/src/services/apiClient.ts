@@ -108,7 +108,8 @@ function send(method: HttpMethod, path: string, { body, signal }: RequestOptions
 
 async function parse<T>(response: Response, asBlob = false): Promise<T> {
   if (!response.ok) {
-    const problem = (await response.json().catch(() => ({}))) as ProblemDetails
+    // Localized like any other answer: a conflict carries the names of free courts.
+    const problem = localizeData((await response.json().catch(() => ({}))) as ProblemDetails)
     throw new ApiError(
       response.status,
       problem.title ?? problem.detail ?? response.statusText,

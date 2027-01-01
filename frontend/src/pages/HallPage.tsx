@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react'
 import { BallIcon, BallLoader } from '../components/BallLoader'
+import { BookingFlowDialog, BookingNotice } from '../components/booking/BookingFlowViews'
+import { CourtWindow } from '../components/booking/CourtWindow'
+import { Icon } from '../components/Icon'
 import { CourtDiagram } from '../components/CourtDiagram'
 import { useAuth } from '../hooks/useAuth'
+import { useBookingFlow } from '../hooks/useBookingFlow'
 import { useAvailability, useBookingsInRange } from '../hooks/useBookings'
 import type { CourtAvailability } from '../models/booking'
-import { COURT_AREA_LABELS } from '../utils/bookingLabels'
+import { COURT_AREA_LABELS, bookingName } from '../utils/bookingLabels'
 import { nowTimeInHall, occupancyAt, type CourtOccupancy, type HalfOccupant } from '../utils/hallLive'
 import { formatDayHeading, timeOf, todayInHall, utcRangeAround } from '../utils/hallTime'
 import { PageHeader } from '../components/PageHeader'
@@ -16,11 +20,14 @@ const TAKEN_FILL = 'rgba(148, 163, 184, 0.35)'
 /**
  * "The hall right now": every court drawn from above, with the team on each half (or the whole court).
  * Live mode follows the clock; the slider shows any other time today. Visitors see free/taken only,
- * coaches see their own teams, the hall admin sees everyone (the same rules as the calendar).
+ * players their own bookings, coaches their own teams, the hall admin everyone (the same rules as the calendar).
+ * Pressing a court opens its free hours.
  */
 export function HallPage() {
   const { user } = useAuth()
-  const canSeeTeams = user?.role === 'Admin' || user?.role === 'Coach'
+  const isPlayer = user?.role === 'Player'
+  const flow = useBookingFlow()
+  const [openCourt, setOpenCourt] = useState<CourtAvailability | null>(null)
   const [now, setNow] = useState(() => new Date())
   const [pickedTime, setPickedTime] = useState<string | null>(null)
 
@@ -66,6 +73,8 @@ export function HallPage() {
         }
       />
 
+      <BookingNotice flow={flow} />
+
       {slotTimes.length > 0 ? (
         <label className="block space-y-1">
           <span className="text-sm font-medium">{t('שעה ביום')}</span>
@@ -96,7 +105,7 @@ export function HallPage() {
       <ul className="grid gap-4 sm:grid-cols-2">
         {occupancies.map(({ court, occupancy }) => (
           <li key={court.courtId}>
-            <CourtLiveCard court={court} occupancy={occupancy} />
+            <CourtLiveCard court={court} occupancy={occupancy} isPlayer={isPlayer} onOpen={() => setOpenCourt(court)} />
           </li>
         ))}
       </ul>
@@ -104,21 +113,47 @@ export function HallPage() {
       <p className="flex flex-wrap gap-4 text-xs text-slate-500">
         <Legend swatch="bg-transparent ring-1 ring-orange-300/70" label={t('פנוי')} />
         <Legend swatch="bg-slate-400/40" label={t('תפוס')} />
-        <Legend swatch="bg-brand-500" label={canSeeTeams ? t('בצבע הקבוצה') : t('התחברו כמאמן כדי לראות את הקבוצות שלכם')} />
+        <Legend swatch="bg-brand-500" label={isPlayer ? t('ההזמנה שלי') : user ? t('בצבע הקבוצה') : t('התחברו כדי לראות את ההזמנות שלכם')} />
       </p>
+
+      {openCourt ? (
+        <CourtWindow
+          court={{ id: openCourt.courtId, name: openCourt.courtName }}
+          date={date}
+          flow={flow}
+          onClose={() => setOpenCourt(null)}
+        />
+      ) : null}
+      <BookingFlowDialog flow={flow} />
     </div>
   )
 }
 
-function CourtLiveCard({ court, occupancy }: { court: CourtAvailability; occupancy: CourtOccupancy }) {
+interface CourtLiveCardProps {
+  court: CourtAvailability
+  occupancy: CourtOccupancy
+  isPlayer: boolean
+  onOpen: () => void
+}
+
+function CourtLiveCard({ court, occupancy, isPlayer, onOpen }: CourtLiveCardProps) {
   const fill = (half: HalfOccupant) =>
-    half.kind === 'booking' ? withAlpha(half.booking.teamColor ?? '#64748B', 0.55) : half.kind === 'taken' ? TAKEN_FILL : 'transparent'
-  const summary = describe(court, occupancy)
+    half.kind === 'booking' ? withAlpha(half.booking.teamColor ?? (isPlayer ? '#F97316' : '#64748B'), 0.55) : half.kind === 'taken' ? TAKEN_FILL : 'transparent'
+  const summary = describe(court, occupancy, isPlayer)
 
   return (
-    <section aria-label={`${court.courtName}: ${summary}`} className="card space-y-2 rounded-2xl p-3 ring-1 ring-slate-200">
+    <section aria-label={`${court.courtName}: ${summary}`} className="card relative space-y-2 rounded-2xl p-3 ring-1 ring-slate-200 transition hover:ring-brand-500/60">
       <h2 className="flex items-center justify-between font-bold">
-        {court.courtName}
+        {/* The button covers the whole card. */}
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={onOpen}
+          className="text-start outline-none after:absolute after:inset-0 after:z-1 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-brand-500"
+        >
+          {court.courtName}
+          <span className="sr-only">: {t('שעות פנויות והזמנה')}</span>
+        </button>
         {occupancy.isClosed ? <span className="text-xs font-normal text-slate-500">{t('סגור בשעה הזו')}</span> : null}
       </h2>
       <CourtDiagram
@@ -128,25 +163,29 @@ function CourtLiveCard({ court, occupancy }: { court: CourtAvailability; occupan
       >
         {occupancy.isClosed ? null : occupancy.isFullCourt ? (
           <div className="absolute inset-0 flex items-center justify-center p-2">
-            <Occupant half={occupancy.halfA} />
+            <Occupant half={occupancy.halfA} isPlayer={isPlayer} />
           </div>
         ) : (
           // dir=ltr + row-reverse: half A (right) is drawn on the right in every locale.
           <div className="absolute inset-0 flex flex-row-reverse" dir="ltr">
             {[occupancy.halfA, occupancy.halfB].map((half, i) => (
               <div key={i} className="flex flex-1 items-center justify-center p-2" dir={dirOf(getLang())}>
-                <Occupant half={half} />
+                <Occupant half={half} isPlayer={isPlayer} />
               </div>
             ))}
           </div>
         )}
       </CourtDiagram>
       <p className="sr-only">{summary}</p>
+      <p aria-hidden="true" className="flex items-center gap-1 text-sm font-semibold text-brand-700">
+        {t('שעות פנויות והזמנה')}
+        <Icon name="chevronEnd" className="size-4 rtl:rotate-180" />
+      </p>
     </section>
   )
 }
 
-function Occupant({ half }: { half: HalfOccupant }) {
+function Occupant({ half, isPlayer }: { half: HalfOccupant; isPlayer: boolean }) {
   if (half.kind === 'free')
     return <span className="rounded-full bg-night/75 px-2 py-0.5 text-xs font-semibold text-emerald-300">{t('פנוי')}</span>
   if (half.kind === 'taken')
@@ -156,7 +195,7 @@ function Occupant({ half }: { half: HalfOccupant }) {
     <span className="flex max-w-full animate-pop flex-col items-center gap-1 text-center">
       <BallIcon className="size-10 drop-shadow-[0_4px_6px_rgb(0_0_0/0.55)] sm:size-12" />
       <span className="max-w-full truncate rounded-full bg-night/70 px-2 py-0.5 text-xs font-bold text-snow">
-        {booking.teamName ?? booking.notes ?? t('הזמנה פרטית')}
+        {bookingName(booking, isPlayer)}
       </span>
       <span className="rounded-full bg-night/60 px-2 text-[0.65rem] text-snow/80" dir="ltr">
         {t('עד {time}', { time: timeOf(booking.endLocal) })}
@@ -175,10 +214,10 @@ function Legend({ swatch, label }: { swatch: string; label: string }) {
 }
 
 /** One sentence per court for screen readers, since the drawing itself is decorative. */
-function describe(court: CourtAvailability, o: CourtOccupancy): string {
+function describe(court: CourtAvailability, o: CourtOccupancy, isPlayer: boolean): string {
   if (o.isClosed) return t('סגור')
   const name = (h: HalfOccupant) =>
-    h.kind === 'booking' ? (h.booking.teamName ?? t('הזמנה פרטית')) : h.kind === 'taken' ? t('תפוס') : t('פנוי')
+    h.kind === 'booking' ? bookingName(h.booking, isPlayer) : h.kind === 'taken' ? t('תפוס') : t('פנוי')
   if (o.isFullCourt) return court.allowsHalfBooking ? t('מגרש מלא: {name}', { name: name(o.halfA) }) : name(o.halfA)
   return `${COURT_AREA_LABELS.HalfA}: ${name(o.halfA)}. ${COURT_AREA_LABELS.HalfB}: ${name(o.halfB)}.`
 }

@@ -1,34 +1,26 @@
 import { useBookingForm } from '../hooks/useBookingForm'
-import type { BookingAlternative, CourtArea, CourtAvailability, CreateBookingRequest, IsoDate, TeamSummary } from '../models/booking'
+import { useAvailability } from '../hooks/useBookings'
+import type { BookingAlternative, CreateBookingRequest, TeamSummary } from '../models/booking'
 import type { Court } from '../models/court'
-import type { BookingForm } from '../schemas/bookingSchemas'
-import { toLocalDateTime } from '../utils/hallTime'
+import { bookingSchema, type BookingForm } from '../schemas/bookingSchemas'
+import type { BookingDraft } from '../utils/bookingDraft'
+import { isIsoDate, toLocalDateTime } from '../utils/hallTime'
+import { BookingPrice } from './booking/BookingPrice'
 import { BookingErrorAlert } from './BookingErrorAlert'
-import { BookingSlotFields, PriceNote } from './BookingSlotFields'
+import { BookingSlotFields } from './BookingSlotFields'
 import { Button } from './Button'
 import { FormField } from './FormField'
 import { Modal } from './Modal'
 import { SelectField } from './SelectField'
 import { t } from '../i18n'
 
-export interface BookingDraft {
-  courtId: string
-  date: IsoDate
-  startTime: string
-  /** Set when the draft comes from the AI proposal; undefined means "use the form defaults". */
-  durationMinutes?: number | undefined
-  teamId?: string | null | undefined
-  area?: CourtArea | undefined
-}
-
 interface BookingFormDialogProps {
   draft: BookingDraft
   courts: Court[]
-  teams: TeamSummary[]
+  /** Null for a player, who books only privately: no team field and no team practice. */
+  teams: TeamSummary[] | null
   startTimes: string[]
   durations: number[]
-  /** Availability of the day on screen; used to grey out halves that are already taken. */
-  availability?: { date: IsoDate; courts: CourtAvailability[] } | undefined
   isSaving: boolean
   error: unknown
   onSubmit: (request: CreateBookingRequest) => void
@@ -45,17 +37,16 @@ export function BookingFormDialog({
   teams,
   startTimes,
   durations,
-  availability,
   isSaving,
   error,
   onSubmit,
   onClose,
 }: BookingFormDialogProps) {
   const state = useBookingForm({
-    courtId: draft.courtId,
-    teamId: draft.teamId !== undefined ? (draft.teamId ?? '') : (teams[0]?.id ?? ''),
+    courtId: draft.courtId || (courts[0]?.id ?? ''),
+    teamId: !teams ? '' : draft.teamId !== undefined ? (draft.teamId ?? '') : (teams[0]?.id ?? ''),
     date: draft.date,
-    startTime: draft.startTime,
+    startTime: draft.startTime || (startTimes.find((time) => time >= '18:00') ?? startTimes[0] ?? ''),
     durationMinutes:
       draft.durationMinutes && durations.includes(draft.durationMinutes)
         ? draft.durationMinutes
@@ -67,9 +58,11 @@ export function BookingFormDialog({
     area: draft.area ?? 'Full',
   })
   const { register, handleSubmit, formState } = state.form
+  const { date } = state.values
+  // A hint of what is taken on the form's own day, which may not be the day on the page.
+  const availability = useAvailability(date, isIsoDate(date))
 
-  const submit = (values: BookingForm) =>
-    onSubmit({
+  const toRequest = (values: BookingForm): CreateBookingRequest => ({
       courtId: values.courtId,
       teamId: values.teamId || null,
       startLocal: toLocalDateTime(values.date, values.startTime),
@@ -77,7 +70,12 @@ export function BookingFormDialog({
       notes: values.notes.trim() || null,
       createTeamEvent: Boolean(values.teamId) && values.createTeamEvent,
       area: courts.find((c) => c.id === values.courtId)?.allowsHalfBooking ? values.area : 'Full',
-    })
+  })
+  const submit = (values: BookingForm) => onSubmit(toRequest(values))
+
+  // Without the notes and the practice: they do not change the price, and every letter typed would ask again.
+  const forPreview = bookingSchema.safeParse({ ...state.values, notes: '', createTeamEvent: false })
+  const previewRequest = forPreview.success && isIsoDate(date) ? toRequest(forPreview.data) : null
 
   const pickAlternative = (alternative: BookingAlternative) => {
     state.applyAlternative(alternative)
@@ -88,12 +86,14 @@ export function BookingFormDialog({
     <Modal title={t('הזמנת מגרש')} onClose={onClose}>
       <form noValidate onSubmit={(e) => void handleSubmit(submit)(e)} className="space-y-4">
         <BookingErrorAlert error={error} onPickAlternative={pickAlternative} />
-        <BookingSlotFields state={state} courts={courts} startTimes={startTimes} durations={durations} availability={availability}>
-          <SelectField
-            label={t('קבוצה')}
-            options={[...teams.map((team) => ({ value: team.id, label: team.name })), { value: '', label: t('הזמנה פרטית (בלי קבוצה)') }]}
-            {...register('teamId')}
-          />
+        <BookingSlotFields state={state} courts={courts} startTimes={startTimes} durations={durations} availability={availability.data}>
+          {teams ? (
+            <SelectField
+              label={t('קבוצה')}
+              options={[...teams.map((team) => ({ value: team.id, label: team.name })), { value: '', label: t('הזמנה פרטית (בלי קבוצה)') }]}
+              {...register('teamId')}
+            />
+          ) : null}
         </BookingSlotFields>
         <FormField label={t('הערות')} maxLength={500} error={formState.errors.notes?.message} {...register('notes')} />
         {state.values.teamId ? (
@@ -105,7 +105,7 @@ export function BookingFormDialog({
             </span>
           </label>
         ) : null}
-        <PriceNote />
+        <BookingPrice request={previewRequest} hasError={Boolean(error)} />
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="ghost" onClick={onClose}>
             {t('ביטול')}

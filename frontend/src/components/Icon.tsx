@@ -26,6 +26,7 @@ const PATHS = {
   chevronEnd: 'M9.5 5.5 16 12l-6.5 6.5',
   chevronDown: 'M5.5 9.5 12 16l6.5-6.5',
   alert: 'M12 4 2.5 20h19zM12 10v4.5M12 17.2v.1',
+  plus: 'M12 5v14M5 12h14',
   check: 'M5 12.5l4.5 4.5L19 7.5',
 } as const
 

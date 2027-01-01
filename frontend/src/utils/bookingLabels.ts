@@ -46,6 +46,18 @@ export const courtWithArea = (courtName: string, area: CourtArea | undefined): s
 export const describeBooking = (booking: Booking): string =>
   [courtWithArea(booking.courtName, booking.area), formatDayHeading(dateOf(booking.startLocal)), timeRangeOf(booking.startLocal, booking.endLocal)].join(', ')
 
+/** Whose booking it is, in a few words. All that a player sees is their own bookings. */
+export const bookingName = (booking: Booking, isPlayer = false): string =>
+  booking.teamName ?? (isPlayer ? t('ההזמנה שלי') : (booking.notes ?? t('הזמנה פרטית')))
+
+/** Confirms a new booking, with its date: the form may have been on another day than the page. */
+export const describeCreated = (booking: Booking): string =>
+  t('ההזמנה נקלטה{status}: {booking}, {price}.', {
+    status: booking.status === 'Pending' ? ` (${STATUS_LABELS.Pending})` : '',
+    booking: describeBooking(booking),
+    price: formatShekels(booking.price),
+  })
+
 /** Confirms a move with everything that may have changed: date, time, court, price and whether it waits for approval again. */
 export function describeMoved(booking: Booking): string {
   const details = { booking: describeBooking(booking), price: formatShekels(booking.price) }

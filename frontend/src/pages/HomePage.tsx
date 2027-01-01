@@ -11,12 +11,12 @@ const FEATURES = [
   { icon: '📅', title: t('השכרת מגרשים'), text: t('יומן זמינות לכל מגרש, הזמנות חד-פעמיות וקבועות, ואפס הזמנות כפולות גם תחת עומס.') },
   { icon: '👥', title: t('קבוצות ושחקנים'), text: t('סגל עם טלפונים, חיוג ו-WhatsApp בלחיצה, ושחקן אחד בכמה קבוצות.') },
   { icon: '✅', title: t('יומן ואישורי הגעה'), text: t('אימונים ומשחקים בלו״ז של כל שחקן, אישור הגעה בלחיצה ותזכורת רק למי שלא ענה.') },
-  { icon: '✨', title: t('עוזר AI בעברית'), text: t('"מגרש 2 ביום שלישי ב-20:00 לשעתיים" והופ: הצעה עם מחיר וזמינות, ואתם מאשרים.') },
+  { icon: '✨', title: t('עוזר AI בעברית ובאנגלית'), text: t('"מגרש 2 ביום שלישי ב-20:00 לשעתיים" והופ: הצעה עם מחיר וזמינות, ואתם מאשרים.') },
 ] as const
 
 const STATS = [
   { value: '0', label: t('הזמנות כפולות') },
-  { value: 'AI', label: t('הזמנה בעברית חופשית') },
+  { value: 'AI', label: t('הזמנה במילים שלכם') },
   { value: '4', label: t('ערוצי הודעה') },
 ] as const
 
@@ -55,7 +55,7 @@ function MarketingPage() {
               {t('בלי WhatsApp')} <span className="whitespace-nowrap">{t('ו-Excel')}</span>
             </span>
           </h1>
-          <p className="max-w-xl text-lg text-slate-600">{t('מגרשים, קבוצות, שחקנים, יומן והודעות במקום אחד, עם עוזר AI שמבין עברית.')}</p>
+          <p className="max-w-xl text-lg text-slate-600">{t('מגרשים, קבוצות, שחקנים, יומן והודעות במקום אחד, עם עוזר AI שמבין עברית ואנגלית.')}</p>
           <ApiStatusBadge />
           <DirectionsLinks />
           <div className="flex flex-wrap gap-3">

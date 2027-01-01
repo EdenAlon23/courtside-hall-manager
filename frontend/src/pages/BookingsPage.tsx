@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { BookCourtLink } from '../components/booking/BookCourtLink'
 import { BookingCard } from '../components/BookingCard'
 import { CancelBookingDialog } from '../components/CancelBookingDialog'
 import { MoveBookingDialog } from '../components/MoveBookingDialog'
@@ -7,7 +7,7 @@ import { PaymentDialog } from '../components/PaymentDialog'
 import { useAuth } from '../hooks/useAuth'
 import {
   useApproveBooking,
-  useBookingsInRange,
+  useBookingsInDays,
   useCancelBooking,
   useMoveBooking,
   useRecordPayment,
@@ -15,7 +15,7 @@ import {
 } from '../hooks/useBookings'
 import { useCourts, useHallSettings } from '../hooks/useCourts'
 import type { Booking, IsoDate } from '../models/booking'
-import { addDays, dateOf, formatDayHeading, todayInHall, utcRangeAround } from '../utils/hallTime'
+import { addDays, dateOf, formatDayHeading, todayInHall } from '../utils/hallTime'
 import { BallLoader } from '../components/BallLoader'
 import { PageHeader } from '../components/PageHeader'
 import { SuccessNotice } from '../components/SuccessNotice'
@@ -26,23 +26,23 @@ import { t } from '../i18n'
 
 type Action = { kind: 'move' | 'cancel' | 'reject' | 'pay'; booking: Booking }
 
-const RANGES = [
-  { key: 'upcoming', label: t('30 הימים הקרובים'), from: 0, days: 30 },
-  { key: 'past', label: t('30 הימים האחרונים'), from: -30, days: 30 },
-] as const
+const PAST = { key: 'past', label: t('30 הימים האחרונים'), from: -30, days: 30 } as const
+const STAFF_RANGES = [{ key: 'upcoming', label: t('30 הימים הקרובים'), from: 0, days: 30 }, PAST] as const
+/** Everything ahead (the server takes bookings up to 366 days ahead): a player at the limit must find all of them here. */
+const PLAYER_RANGES = [{ key: 'upcoming', label: t('ההזמנות הבאות'), from: 0, days: 368 }, PAST] as const
 
-/** Coach: own and own-team bookings. Admin: everything, plus approve/reject and payments. */
+/** Player: their own bookings. Coach: own and own-team bookings. Admin: everything, plus approve/reject and payments. */
 export function BookingsPage() {
   const { user } = useAuth()
   const isAdmin = user?.role === 'Admin'
-  const [rangeKey, setRangeKey] = useState<(typeof RANGES)[number]['key']>('upcoming')
+  const ranges = user?.role === 'Player' ? PLAYER_RANGES : STAFF_RANGES
+  const [rangeKey, setRangeKey] = useState<'upcoming' | 'past'>('upcoming')
   const [action, setAction] = useState<Action | null>(null)
   const [showCancelled, setShowCancelled] = useState(false)
 
-  const range = RANGES.find((r) => r.key === rangeKey) ?? RANGES[0]
+  const range = ranges.find((r) => r.key === rangeKey) ?? ranges[0]
   const from = addDays(todayInHall(), range.from)
-  const { fromUtc, toUtc } = utcRangeAround(from, range.days)
-  const bookings = useBookingsInRange(fromUtc, toUtc)
+  const bookings = useBookingsInDays(from, range.days)
   const settings = useHallSettings()
   const cancel = useCancelBooking()
   const reject = useRejectBooking()
@@ -95,11 +95,7 @@ export function BookingsPage() {
     <div className="space-y-3 sm:space-y-5">
       <PageHeader
         title={isAdmin ? t('כל ההזמנות') : t('ההזמנות שלי')}
-        actions={
-          <Link to="/calendar" className="inline-flex min-h-10 items-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-snow hover:bg-brand-800">
-            {t('הזמנה ביומן')}
-          </Link>
-        }
+        actions={<BookCourtLink />}
       />
 
       {/* Sticky: the action is usually on a card far down the list. */}
@@ -110,7 +106,7 @@ export function BookingsPage() {
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        {RANGES.map((r) => (
+        {ranges.map((r) => (
           <button
             key={r.key}
             type="button"
