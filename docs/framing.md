@@ -31,7 +31,7 @@ Each line can be checked by someone who did not build the project. Status is fro
 | 9 | `main` is ready to merge into: build, format, lint, types and all tests pass | [CI](../.github/workflows/ci.yml) on every pull request | ✅ Since 2027-01-01 a branch rule blocks a merge until the backend and frontend jobs pass |
 | 10 | No open High or Critical security finding | Security tab (CodeQL, Trivy, Dependabot) | ✅ none open on 2027-01-01. The repository owner checked the code scanning tab by hand |
 | 11 | The live demo runs the code on `main` | [courtside-hall-manager.vercel.app](https://courtside-hall-manager.vercel.app) | ✅ since 2026-12-23. The site and the API deploy on every merge; [`live-smoke.yml`](../.github/workflows/live-smoke.yml) signs in, books and cancels on the live site |
-| 12 | A coach books a court in under 30 seconds | Timed run with a person who does not know the app | ⚠️ borderline: about 30 seconds on 2027-01-01, timed by the repository owner and not to the second. That is at the target, not clearly under it |
+| 12 | A coach books a court in under 30 seconds | Timed run with a person who does not know the app | ⚠️ borderline: about 30 seconds on 2027-01-01, as reported by the repository owner, not to the second. That is at the target, not clearly under it |
 
 ## Out of scope
 
