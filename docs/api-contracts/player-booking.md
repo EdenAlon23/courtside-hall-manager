@@ -40,11 +40,11 @@ free hours as plain text. `backend-developer` and `frontend-developer` build fro
 {
   "courtId": "…", "courtName": "מגרש 1", "area": "Full", "teamId": null, "teamName": null,
   "startLocal": "2027-01-05T18:00:00", "endLocal": "2027-01-05T20:00:00", "durationMinutes": 120,
-  "price": 440.00, "status": "Confirmed", "isAvailable": true, "alternatives": []
+  "price": 440.00, "initialStatus": "Confirmed", "isAvailable": true, "alternatives": []
 }
 ```
 
-This is the existing `BookingPreviewDto`. If its JSON names differ from the example, the DTO wins. `400` has the same keys as creating.
+This is the existing `BookingPreviewDto`. `400` has the same keys as creating.
 A taken slot is `200` with `isAvailable: false` and `alternatives`, not `409`. The limit in rule 3 is checked only when creating.
 
 ## Screens
