@@ -74,7 +74,7 @@ public sealed class DemoPrivacyEndpointsTests(CourtsideApiFactory factory)
         string.Create(CultureInfo.InvariantCulture, $"{Bookings}?from={around.AddHours(-3).UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}&to={around.AddHours(3).UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}");
 
     private static JsonElement Row(string json, string key, Guid id) =>
-        JsonDocument.Parse(json).RootElement is var root && root.ValueKind == JsonValueKind.Array
+        JsonElement.Parse(json) is var root && root.ValueKind == JsonValueKind.Array
             ? root.EnumerateArray().Single(r => r.GetProperty(key).GetGuid() == id)
             : root.GetProperty(key == "id" ? "todayBookings" : "rows").EnumerateArray().Single(r => r.GetProperty(key).GetGuid() == id);
 
@@ -93,7 +93,7 @@ public sealed class DemoPrivacyEndpointsTests(CourtsideApiFactory factory)
         var list = await GetTextAsync(demo, ListUrl(start), language);
         var details = await GetTextAsync(demo, $"{Bookings}/{guest.BookingId}", language);
 
-        foreach (var (text, row) in new[] { (list, Row(list, "id", guest.BookingId)), (details, JsonDocument.Parse(details).RootElement.GetProperty("booking")) })
+        foreach (var (text, row) in new[] { (list, Row(list, "id", guest.BookingId)), (details, JsonElement.Parse(details).GetProperty("booking")) })
         {
             Assert.DoesNotContain(guest.Marker, text, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain(guest.UserId.ToString(), text, StringComparison.OrdinalIgnoreCase);
@@ -218,7 +218,7 @@ public sealed class DemoPrivacyEndpointsTests(CourtsideApiFactory factory)
         var create = await client.PostAsJsonAsync(Bookings, Move(courtId, start));
         Assert.Equal(HttpStatusCode.Created, create.StatusCode);
         var id = (await create.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-        var seen = JsonDocument.Parse(await GetTextAsync(demoAdmin, $"{Bookings}/{id}")).RootElement.GetProperty("booking");
+        var seen = JsonElement.Parse(await GetTextAsync(demoAdmin, $"{Bookings}/{id}")).GetProperty("booking");
         var move = await client.PatchAsJsonAsync($"{Bookings}/{id}", Move(courtId, start.AddHours(2)));
         var pay = await demoAdmin.PostAsJsonAsync($"{Bookings}/{id}/payments", new { amount = 5m, method = "Cash" });
         var cancel = await client.PostAsJsonAsync($"{Bookings}/{id}/cancel", new { reason = "live smoke test" });
