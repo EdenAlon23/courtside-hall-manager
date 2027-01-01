@@ -46,7 +46,7 @@ export function CourtColumn({ court, bookings, hiddenOnMobile, scrollToTime, isP
       aria-label={court.courtName}
       className={`card scroll-mt-2 rounded-2xl p-3 shadow-sm ring-1 ring-slate-200 ${hiddenOnMobile ? 'hidden sm:block' : ''}`}
     >
-      <h3 className="mb-2 hidden font-bold sm:block">{court.courtName}</h3>
+      <h3 className="mb-2 font-bold">{court.courtName}</h3>
       <div
         ref={listRef}
         className="relative max-h-[60vh] overflow-y-auto p-0.5"

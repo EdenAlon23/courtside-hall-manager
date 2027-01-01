@@ -2,7 +2,7 @@ import type { MouseEvent } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../../hooks/useAuth'
 import type { SlotPicker } from '../../hooks/useSlotSelection'
-import { selectionPath } from '../../utils/bookingDraft'
+import { draftFromSelection, draftPath } from '../../utils/bookingDraft'
 import { courtWithArea } from '../../utils/bookingLabels'
 import { addMinutes, formatDuration, timeRange } from '../../utils/hallTime'
 import type { SlotSelection } from '../../utils/slotSelection'
@@ -61,7 +61,7 @@ export function SelectionBar({ picker, placement, onBook }: SelectionBarProps) {
             ) : (
               <Link
                 to="/login"
-                state={{ from: selectionPath(selection) }}
+                state={{ from: draftPath(draftFromSelection(selection)) }}
                 className="inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-4 font-semibold text-snow shadow-glow hover:bg-brand-800"
               >
                 {t('התחברו כדי להזמין')}

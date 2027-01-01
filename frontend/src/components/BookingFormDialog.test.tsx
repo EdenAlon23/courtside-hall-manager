@@ -70,7 +70,7 @@ const conflict = new ApiError(
   },
 )
 
-function renderDialog(error: unknown, teams: TeamSummary[] | null = []) {
+function renderDialog(error: unknown, teams: TeamSummary[] | null = [], isSaving = false) {
   const onSubmit = vi.fn()
   render(
     <TestProviders auth={authValue(userWith('Player'))}>
@@ -80,7 +80,7 @@ function renderDialog(error: unknown, teams: TeamSummary[] | null = []) {
       teams={teams}
       startTimes={['19:00', '20:00', '21:00']}
       durations={[60, 90, 120]}
-      isSaving={false}
+      isSaving={isSaving}
       error={error}
       onSubmit={onSubmit}
       onClose={vi.fn()}
@@ -154,6 +154,13 @@ describe('BookingFormDialog', () => {
     preview.mockResolvedValue(priced({ isAvailable: false }))
     renderDialog(null)
     expect(await screen.findByText('המגרש תפוס בזמן הזה.')).toBeInTheDocument()
+  })
+
+  it('does not call the hours taken while they are being saved', async () => {
+    preview.mockResolvedValue(priced({ isAvailable: false }))
+    renderDialog(null, null, true)
+    expect(await screen.findByText(/^מחיר:/)).toBeInTheDocument()
+    expect(screen.queryByText('המגרש תפוס בזמן הזה.')).not.toBeInTheDocument()
   })
 
   it('has no team field for a player', () => {

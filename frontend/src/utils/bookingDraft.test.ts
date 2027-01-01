@@ -1,4 +1,4 @@
-import { draftFromLink, hasBookingParams, readBookingLink, selectionPath, withoutBookingParams } from './bookingDraft'
+import { draftFromLink, hasBookingParams, readBookingLink, draftPath, withoutBookingParams } from './bookingDraft'
 import { returnPath } from './returnPath'
 
 const day = {
@@ -18,7 +18,7 @@ const day = {
 
 describe('a booking in the address', () => {
   it('survives the way there and back', () => {
-    const path = selectionPath({ courtId: 'c1', courtName: 'x', date: '2027-01-05', startTime: '19:00', minutes: 120, area: 'HalfA' })
+    const path = draftPath({ courtId: 'c1', date: '2027-01-05', startTime: '19:00', durationMinutes: 120, area: 'HalfA' })
     const params = new URL(path, 'https://x.test').searchParams
     expect([params.get('court'), params.get('date')]).toEqual(['c1', '2027-01-05'])
     expect(readBookingLink(params)).toEqual({ book: '19:00', minutes: 120, area: 'HalfA' })

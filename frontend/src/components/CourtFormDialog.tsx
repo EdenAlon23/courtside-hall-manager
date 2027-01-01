@@ -1,11 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import type { Court, UpsertCourtRequest } from '../models/court'
 import { courtSchema, type CourtForm, type CourtFormInput } from '../schemas/courtSchemas'
 import { Button } from './Button'
 import { FormAlert } from './FormAlert'
 import { FormField } from './FormField'
+import { Modal } from './Modal'
 import { t } from '../i18n'
 
 interface CourtFormDialogProps {
@@ -16,9 +16,7 @@ interface CourtFormDialogProps {
   onClose: () => void
 }
 
-/** Native <dialog>: focus trapping, Esc-to-close and the backdrop come from the browser for free. */
 export function CourtFormDialog({ court, isSaving, error, onSave, onClose }: CourtFormDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
   const { register, handleSubmit, formState } = useForm<CourtFormInput, unknown, CourtForm>({
     resolver: zodResolver(courtSchema),
     defaultValues: {
@@ -32,10 +30,6 @@ export function CourtFormDialog({ court, isSaving, error, onSave, onClose }: Cou
     },
   })
 
-  useEffect(() => {
-    dialogRef.current?.showModal()
-  }, [])
-
   const submit = (values: CourtForm) =>
     onSave({
       name: values.name,
@@ -48,16 +42,8 @@ export function CourtFormDialog({ court, isSaving, error, onSave, onClose }: Cou
     })
 
   return (
-    <dialog
-      ref={dialogRef}
-      onClose={onClose}
-      aria-labelledby="court-dialog-title"
-      className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-2xl bg-white p-0 text-ink shadow-xl ring-1 ring-slate-200 backdrop:bg-night/70 backdrop:backdrop-blur-sm animate-pop"
-    >
-      <form noValidate onSubmit={(e) => void handleSubmit(submit)(e)} className="space-y-4 p-5">
-        <h2 id="court-dialog-title" className="text-lg font-bold">
-          {court ? t('עריכת {name}', { name: court.name }) : t('מגרש חדש')}
-        </h2>
+    <Modal title={court ? t('עריכת {name}', { name: court.name }) : t('מגרש חדש')} onClose={onClose}>
+      <form noValidate onSubmit={(e) => void handleSubmit(submit)(e)} className="space-y-4">
         <FormAlert error={error} />
         <FormField label={t('שם')} error={formState.errors.name?.message} {...register('name')} />
         <FormField label={t('תיאור')} error={formState.errors.description?.message} {...register('description')} />
@@ -98,7 +84,7 @@ export function CourtFormDialog({ court, isSaving, error, onSave, onClose }: Cou
           </span>
         </label>
         <div className="flex justify-end gap-2 pt-2">
-          <Button variant="ghost" onClick={() => dialogRef.current?.close()}>
+          <Button variant="ghost" onClick={onClose}>
             {t('ביטול')}
           </Button>
           <Button type="submit" isLoading={isSaving}>
@@ -106,6 +92,6 @@ export function CourtFormDialog({ court, isSaving, error, onSave, onClose }: Cou
           </Button>
         </div>
       </form>
-    </dialog>
+    </Modal>
   )
 }

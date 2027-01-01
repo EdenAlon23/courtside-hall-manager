@@ -7,6 +7,7 @@ import { seriesSchema, type SeriesForm, type SeriesFormInput } from '../schemas/
 import { OCCURRENCE_LABELS } from '../utils/bookingLabels'
 import { formatShekels } from '../utils/currency'
 import { addDays, DAY_LABELS, dayOfWeek, formatDayHeading, formatDuration } from '../utils/hallTime'
+import { refusalMessage } from '../utils/apiErrors'
 import { Button } from './Button'
 import { FormAlert } from './FormAlert'
 import { FormField } from './FormField'
@@ -73,7 +74,7 @@ export function SeriesDialog(props: SeriesDialogProps) {
   return (
     <Modal title={t('הזמנה קבועה (סדרה שבועית)')} onClose={onClose}>
       <form noValidate onSubmit={(e) => void handleSubmit(check)(e)} className="space-y-4">
-        <FormAlert error={error} />
+        <FormAlert error={error} message={refusalMessage(error)} />
         <SelectField label={t('מגרש')} options={courts.map((c) => ({ value: c.id, label: c.name }))} {...register('courtId')} />
         <SelectField
           label={t('קבוצה')}

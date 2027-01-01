@@ -74,6 +74,14 @@
   --animate-swish: swish 700ms cubic-bezier(0.45, 0, 0.55, 1) both;
   --animate-pulse-ring: pulse-ring 900ms ease-out 450ms both;
 
+  /* Moving things stop by themselves within 5 seconds (WCAG 2.2.2). */
+  --animate-pulse-brief: pulse-brief 2s cubic-bezier(0.4, 0, 0.6, 1) 2;
+  @keyframes pulse-brief {
+    50% {
+      opacity: 0.5;
+    }
+  }
+
   @keyframes rise {
     from {
       opacity: 0;
@@ -248,7 +256,7 @@ h3 {
 }
 
 /* Court picker: a ball dribbles across each court that still has room, the floor catches a light sweep on hover,
-   and the "how open" meter fills in. The ball moves on two axes from two wrappers so each axis keeps its own timing. */
+   and the "how open" meter fills in. The ball crosses the court and back once (under 5 seconds), then rests. The ball moves on two axes from two wrappers so each axis keeps its own timing. */
 @keyframes dribble-x {
   0% {
     inset-inline-start: 0%;
@@ -282,10 +290,10 @@ h3 {
   }
 }
 .court-dribble-x {
-  animation: dribble-x 2.6s ease-in-out infinite alternate;
+  animation: dribble-x 2.3s ease-in-out 2 alternate;
 }
 .court-dribble-y {
-  animation: dribble-y 0.65s infinite;
+  animation: dribble-y 0.65s 7;
 }
 .court-sweep {
   overflow: hidden;

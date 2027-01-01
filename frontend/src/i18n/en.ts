@@ -856,4 +856,7 @@ export const en: Record<string, string> = {
   "ההזמנות הבאות שלך": "Your next bookings",
   "ההזמנות הבאות": "Upcoming",
   "אין הזמנות ב-{days} הימים הקרובים.": "No bookings in the next {days} days.",
+  "החיבור הסתיים והפרטים לא נשמרו.": "Your session ended and the details were not saved.",
+  "התחברו שוב כדי להמשיך": "Sign in again to continue",
+  "זמן פנוי ביום הזה: {duration}": "Free time on this day: {duration}",
 }

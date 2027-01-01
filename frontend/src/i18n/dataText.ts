@@ -81,12 +81,18 @@ export function localizeData<T>(value: T): T {
   return walk(value) as T
 }
 
+/** What people typed about a booking. Kept as it is, because moving a booking sends its notes back. See `seedText`. */
+const TYPED_FIELDS = new Set(['notes', 'cancellationReason'])
+
+/** For showing typed text: only the demo's own sentences have English. */
+export const seedText = (value: string): string => (getLang() === 'he' ? value : (DATA_EN[value] ?? value))
+
 function walk(value: unknown): unknown {
   if (typeof value === 'string') return dataText(value)
   if (Array.isArray(value)) return value.map(walk)
   if (value !== null && typeof value === 'object') {
     const out: Record<string, unknown> = {}
-    for (const [key, inner] of Object.entries(value)) out[key] = walk(inner)
+    for (const [key, inner] of Object.entries(value)) out[key] = TYPED_FIELDS.has(key) ? inner : walk(inner)
     return out
   }
   return value

@@ -17,6 +17,7 @@ import {
   timeRangeOf,
   toLocalDateTime,
 } from '../utils/hallTime'
+import { MAX_BOOKING_MINUTES } from '../utils/slotSelection'
 import { BookingErrorAlert } from './BookingErrorAlert'
 import { BookingSlotFields, PriceNote } from './BookingSlotFields'
 import { Button } from './Button'
@@ -85,7 +86,7 @@ export function MoveBookingDialog({ booking, courts, settings, isAdmin, isSaving
         {isTooLate ? (
           <Note>{t('נשארו פחות מ-{hours} שעות עד תחילת ההזמנה, ולכן רק מנהל האולם יכול להעביר אותה.', { hours: settings.cancellationHours })}</Note>
         ) : null}
-        <BookingErrorAlert error={error} onPickAlternative={pickAlternative} />
+        <BookingErrorAlert error={error} loginFrom="/bookings" onPickAlternative={pickAlternative} />
         <BookingSlotFields
           state={state}
           courts={courtOptions}
@@ -93,7 +94,7 @@ export function MoveBookingDialog({ booking, courts, settings, isAdmin, isSaving
             buildStartTimes(settings.openTime, settings.closeTime, settings.slotMinutes, settings.minBookingMinutes),
             currentTime,
           )}
-          durations={withCurrent(buildDurations(settings.slotMinutes, settings.minBookingMinutes), currentDuration)}
+          durations={withCurrent(buildDurations(settings.slotMinutes, settings.minBookingMinutes, MAX_BOOKING_MINUTES), currentDuration)}
           availability={availability.data && { date: availability.data.date, courts: withoutBooking(availability.data.courts, booking) }}
         />
         {booking.teamId ? (

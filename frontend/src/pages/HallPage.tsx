@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BallIcon, BallLoader } from '../components/BallLoader'
 import { BookingFlowDialog, BookingNotice } from '../components/booking/BookingFlowViews'
 import { CourtWindow } from '../components/booking/CourtWindow'
@@ -27,6 +27,7 @@ export function HallPage() {
   const { user } = useAuth()
   const isPlayer = user?.role === 'Player'
   const flow = useBookingFlow()
+  const timeRef = useRef<HTMLInputElement>(null)
   const [openCourt, setOpenCourt] = useState<CourtAvailability | null>(null)
   const [now, setNow] = useState(() => new Date())
   const [pickedTime, setPickedTime] = useState<string | null>(null)
@@ -59,14 +60,18 @@ export function HallPage() {
           pickedTime ? (
             <button
               type="button"
-              onClick={() => setPickedTime(null)}
+              onClick={() => {
+                // This button is about to disappear.
+                timeRef.current?.focus()
+                setPickedTime(null)
+              }}
               className="rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-snow"
             >
               {t('חזרה לזמן אמת')}
             </button>
           ) : (
             <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-700 ring-1 ring-emerald-200">
-              <span className="size-2 animate-pulse rounded-full bg-emerald-500 motion-reduce:animate-none" aria-hidden="true" />
+              <span className="size-2 animate-pulse-brief rounded-full bg-emerald-500" aria-hidden="true" />
               {t('בזמן אמת ·')} <span dir="ltr">{time}</span>
             </span>
           )
@@ -79,6 +84,7 @@ export function HallPage() {
         <label className="block space-y-1">
           <span className="text-sm font-medium">{t('שעה ביום')}</span>
           <input
+            ref={timeRef}
             type="range"
             min={0}
             max={slotTimes.length - 1}

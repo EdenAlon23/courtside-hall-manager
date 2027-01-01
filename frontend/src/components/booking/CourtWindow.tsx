@@ -7,7 +7,7 @@ import type { CourtAvailability, IsoDate } from '../../models/booking'
 import { draftFromSelection } from '../../utils/bookingDraft'
 import { courtAreaLabel } from '../../utils/bookingLabels'
 import { summarizeCourtDay, type FreeStart } from '../../utils/courtSummary'
-import { formatDayHeading, timeRange, todayInHall } from '../../utils/hallTime'
+import { formatDayHeading, formatDuration, timeRange, todayInHall } from '../../utils/hallTime'
 import { BallLoader } from '../BallLoader'
 import { Button } from '../Button'
 import { DatePickerButton } from '../DatePickerButton'
@@ -53,6 +53,10 @@ export function CourtWindow({ court, date: initialDate, flow, onShowInCalendar, 
         <DayStrip date={date} today={todayInHall()} onChange={setDate} />
       </div>
 
+      {/* Always mounted, so that the result of changing the day is announced. */}
+      <p role="status" className="sr-only">
+        {availability.data ? dayResult(day, availability.data.slotMinutes) : ''}
+      </p>
       {availability.isPending ? <BallLoader label={t('טוען זמינות…')} /> : null}
       {availability.isError ? (
         <p role="alert" className="text-red-700">
@@ -63,10 +67,10 @@ export function CourtWindow({ court, date: initialDate, flow, onShowInCalendar, 
       {day ? <FreeHours day={day} picker={picker} /> : null}
 
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>
+        <Button variant="ghost" className="scroll-mb-32" onClick={onClose}>
           {t('סגירה')}
         </Button>
-        <Button variant="secondary" onClick={showInCalendar}>
+        <Button variant="secondary" className="scroll-mb-32" onClick={showInCalendar}>
           {t('הצגה ביומן')}
         </Button>
       </div>
@@ -80,6 +84,13 @@ export function CourtWindow({ court, date: initialDate, flow, onShowInCalendar, 
       />
     </Modal>
   )
+}
+
+function dayResult(day: CourtAvailability | undefined, slotMinutes: number): string {
+  if (!day) return t('המגרש הזה לא פתוח להזמנות.')
+  const { fullFree, halfFree } = summarizeCourtDay(day)
+  const count = fullFree + halfFree
+  return count === 0 ? t('אין שעות פנויות ביום הזה. נסו יום אחר או מגרש אחר.') : t('זמן פנוי ביום הזה: {duration}', { duration: formatDuration(count * slotMinutes) })
 }
 
 /** The free windows of the day, each with its hours as buttons. */

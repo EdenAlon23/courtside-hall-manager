@@ -85,7 +85,17 @@ function useInvalidatingMutation<TVariables, TResult>(mutationFn: (variables: TV
   })
 }
 
-export const useCreateBooking = () => useInvalidatingMutation((request: CreateBookingRequest) => bookingService.create(request))
+/** Does not wait for the refresh: the form closes at once, before its own hours come back as taken. */
+export function useCreateBooking() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (request: CreateBookingRequest) => bookingService.create(request),
+    onSuccess: () => void refreshAfterBookingChange(queryClient),
+    onError: (error) => {
+      if (isConflict(error)) void refreshAfterBookingChange(queryClient)
+    },
+  })
+}
 
 export const useMoveBooking = () =>
   useInvalidatingMutation(({ id, request }: { id: string; request: MoveBookingRequest }) => bookingService.move(id, request))

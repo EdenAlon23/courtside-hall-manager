@@ -19,7 +19,7 @@ import { addDays, dateOf, formatDayHeading, todayInHall } from '../utils/hallTim
 import { BallLoader } from '../components/BallLoader'
 import { PageHeader } from '../components/PageHeader'
 import { SuccessNotice } from '../components/SuccessNotice'
-import { conflictMessage } from '../utils/apiErrors'
+import { refusalMessage } from '../utils/apiErrors'
 import { describeBooking, describeMoved } from '../utils/bookingLabels'
 import { formatShekels } from '../utils/currency'
 import { t } from '../i18n'
@@ -130,7 +130,7 @@ export function BookingsPage() {
 
       {approve.error ? (
         <p role="alert" className="text-sm text-red-700">
-          {conflictMessage(approve.error) ?? t('האישור נכשל. ייתכן שההזמנה כבר טופלה.')}
+          {refusalMessage(approve.error) ?? t('האישור נכשל. ייתכן שההזמנה כבר טופלה.')}
         </p>
       ) : null}
       {bookings.isPending ? <BallLoader label={t('טוען הזמנות…')} /> : null}

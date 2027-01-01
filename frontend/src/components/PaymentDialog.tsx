@@ -4,6 +4,7 @@ import type { PaymentMethod, RecordPaymentRequest } from '../models/booking'
 import { paymentSchema, type PaymentForm, type PaymentFormInput } from '../schemas/bookingSchemas'
 import { PAYMENT_METHOD_LABELS } from '../utils/bookingLabels'
 import { formatShekels } from '../utils/currency'
+import { refusalMessage } from '../utils/apiErrors'
 import { Button } from './Button'
 import { FormAlert } from './FormAlert'
 import { FormField } from './FormField'
@@ -35,7 +36,7 @@ export function PaymentDialog({ title, outstanding, isSaving, error, onSubmit, o
     <Modal title={title} onClose={onClose}>
       <form noValidate onSubmit={(e) => void handleSubmit(submit)(e)} className="space-y-4">
         <p className="text-sm text-slate-600">{t('יתרה לתשלום: {amount}', { amount: formatShekels(outstanding) })}</p>
-        <FormAlert error={error} />
+        <FormAlert error={error} message={refusalMessage(error)} />
         <FormField
           label={t('סכום (₪)')}
           type="number"

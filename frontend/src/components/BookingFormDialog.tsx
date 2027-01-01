@@ -1,16 +1,17 @@
+import { useEffect, useRef } from 'react'
 import { useBookingForm } from '../hooks/useBookingForm'
 import { useAvailability } from '../hooks/useBookings'
 import type { BookingAlternative, CreateBookingRequest, TeamSummary } from '../models/booking'
 import type { Court } from '../models/court'
 import { bookingSchema, type BookingForm } from '../schemas/bookingSchemas'
-import type { BookingDraft } from '../utils/bookingDraft'
+import { draftPath, type BookingDraft } from '../utils/bookingDraft'
 import { isIsoDate, toLocalDateTime } from '../utils/hallTime'
 import { BookingPrice } from './booking/BookingPrice'
 import { BookingErrorAlert } from './BookingErrorAlert'
 import { BookingSlotFields } from './BookingSlotFields'
 import { Button } from './Button'
 import { FormField } from './FormField'
-import { Modal } from './Modal'
+import { DialogFooter, Modal } from './Modal'
 import { SelectField } from './SelectField'
 import { t } from '../i18n'
 
@@ -77,6 +78,12 @@ export function BookingFormDialog({
   const forPreview = bookingSchema.safeParse({ ...state.values, notes: '', createTeamEvent: false })
   const previewRequest = forPreview.success && isIsoDate(date) ? toRequest(forPreview.data) : null
 
+  // The button that sends is always on the screen, the message above the form may not be.
+  const errorRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: 'center' })
+  }, [error])
+
   const pickAlternative = (alternative: BookingAlternative) => {
     state.applyAlternative(alternative)
     if (!isSaving) void handleSubmit(submit)()
@@ -85,7 +92,9 @@ export function BookingFormDialog({
   return (
     <Modal title={t('הזמנת מגרש')} onClose={onClose}>
       <form noValidate onSubmit={(e) => void handleSubmit(submit)(e)} className="space-y-4">
-        <BookingErrorAlert error={error} onPickAlternative={pickAlternative} />
+        <div ref={errorRef} className="empty:hidden">
+          <BookingErrorAlert error={error} loginFrom={draftPath(state.values)} onPickAlternative={pickAlternative} />
+        </div>
         <BookingSlotFields state={state} courts={courts} startTimes={startTimes} durations={durations} availability={availability.data}>
           {teams ? (
             <SelectField
@@ -105,15 +114,15 @@ export function BookingFormDialog({
             </span>
           </label>
         ) : null}
-        <BookingPrice request={previewRequest} hasError={Boolean(error)} />
-        <div className="flex justify-end gap-2 pt-2">
-          <Button variant="ghost" onClick={onClose}>
+        <DialogFooter>
+          <BookingPrice request={previewRequest} hidesTaken={isSaving || Boolean(error)} />
+          <Button variant="ghost" className="ms-auto" onClick={onClose}>
             {t('ביטול')}
           </Button>
           <Button type="submit" isLoading={isSaving}>
             {t('הזמנה')}
           </Button>
-        </div>
+        </DialogFooter>
       </form>
     </Modal>
   )

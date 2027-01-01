@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Booking } from '../models/booking'
 import { dateOf, formatDayHeading, timeRangeOf } from '../utils/hallTime'
+import { refusalMessage } from '../utils/apiErrors'
 import { Button } from './Button'
 import { FormAlert } from './FormAlert'
 import { FormField } from './FormField'
@@ -40,7 +41,7 @@ export function CancelBookingDialog(props: CancelBookingDialogProps) {
             {t('נשארו פחות מ-{hours} שעות עד תחילת ההזמנה, ולכן הביטול יסומן כביטול מאוחר והתשלום עדיין יידרש.', { hours: cancellationHours })}
           </p>
         ) : null}
-        <FormAlert error={error} />
+        <FormAlert error={error} message={refusalMessage(error)} />
         <FormField label={t('סיבה (לא חובה)')} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>

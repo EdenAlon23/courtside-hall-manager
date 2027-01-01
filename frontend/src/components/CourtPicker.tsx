@@ -90,7 +90,7 @@ function CourtCard({ court, index, isActive, onOpen }: { court: CourtAvailabilit
         <div className="mt-1.5 flex items-center justify-between gap-2 sm:mt-2.5">
           <span className="truncate font-bold">{court.courtName}</span>
           <span className={`flex shrink-0 items-center gap-1.5 text-xs font-semibold ${look.text}`}>
-            <span className={`size-2 rounded-full ${look.bar} ${isOpen ? 'animate-pulse' : ''}`} aria-hidden="true" />
+            <span className={`size-2 rounded-full ${look.bar} ${isOpen ? 'animate-pulse-brief' : ''}`} aria-hidden="true" />
             {look.label}
           </span>
         </div>

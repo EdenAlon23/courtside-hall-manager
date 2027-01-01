@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
+import { StrictMode, useState } from 'react'
 import { Modal } from './Modal'
 
 // The dialog is unmounted (not `.close()`d) when a "Cancel"/"Close" button calls `onClose`, so the browser's own
@@ -39,6 +39,45 @@ describe('Modal focus restoration', () => {
     await user.click(screen.getByRole('button', { name: 'סגירה' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(openButton).toHaveFocus()
+  })
+
+  it('closes the dialog before returning focus, as the page is inert until then, and calls onClose only once', async () => {
+    const onClose = vi.fn()
+    const order: string[] = []
+    const close = vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function (this: HTMLDialogElement) {
+      order.push('close')
+      this.removeAttribute('open')
+      this.dispatchEvent(new Event('close'))
+    })
+    const opener = document.createElement('button')
+    document.body.append(opener)
+    opener.focus()
+    const { unmount } = render(
+      <Modal title="כותרת" onClose={onClose}>
+        תוכן
+      </Modal>,
+    )
+    opener.blur()
+    opener.addEventListener('focus', () => order.push('focus'))
+    unmount()
+    expect(order).toEqual(['close', 'focus'])
+    expect(onClose).not.toHaveBeenCalled()
+    close.mockRestore()
+    opener.remove()
+  })
+
+  it('stays open through the double mount of development mode', async () => {
+    const onClose = vi.fn()
+    render(
+      <StrictMode>
+        <Modal title="כותרת" onClose={onClose}>
+          תוכן
+        </Modal>
+      </StrictMode>,
+    )
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('falls back to the page heading when the opener no longer exists in the DOM', async () => {

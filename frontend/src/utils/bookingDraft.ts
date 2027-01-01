@@ -51,14 +51,13 @@ export const NEW_BOOKING_PATH = '/calendar?book=new'
 export const newBookingPath = (date: IsoDate, courtId: string | null): string =>
   `/calendar?${new URLSearchParams({ ...(courtId ? { court: courtId } : {}), date, book: 'new' })}`
 
-export const selectionPath = (selection: SlotSelection): string =>
-  `/calendar?${new URLSearchParams({
-    court: selection.courtId,
-    date: selection.date,
-    book: selection.startTime,
-    minutes: String(selection.minutes),
-    area: selection.area,
-  })}`
+/** The calendar with this booking in the address. What is missing is left out, and the calendar fills it in. */
+export function draftPath({ courtId, date, startTime, durationMinutes, area }: BookingDraft): string {
+  const params = new URLSearchParams({ court: courtId, date, book: startTime || 'new' })
+  if (durationMinutes) params.set('minutes', String(durationMinutes))
+  if (area) params.set('area', area)
+  return `/calendar?${params}`
+}
 
 export const hasBookingParams = (params: URLSearchParams): boolean => LINK_PARAMS.some((name) => params.has(name))
 

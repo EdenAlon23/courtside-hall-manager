@@ -1,5 +1,6 @@
 import type { Booking, BookingStatus, CourtArea, PaymentMethod, SeriesOccurrenceState } from '../models/booking'
 import { t } from '../i18n'
+import { seedText } from '../i18n/dataText'
 import { formatShekels } from './currency'
 import { dateOf, formatDayHeading, timeRangeOf } from './hallTime'
 
@@ -48,7 +49,7 @@ export const describeBooking = (booking: Booking): string =>
 
 /** Whose booking it is, in a few words. All that a player sees is their own bookings. */
 export const bookingName = (booking: Booking, isPlayer = false): string =>
-  booking.teamName ?? (isPlayer ? t('ההזמנה שלי') : (booking.notes ?? t('הזמנה פרטית')))
+  booking.teamName ?? (isPlayer ? t('ההזמנה שלי') : (booking.notes ? seedText(booking.notes) : t('הזמנה פרטית')))
 
 /** Confirms a new booking, with its date: the form may have been on another day than the page. */
 export const describeCreated = (booking: Booking): string =>
