@@ -268,6 +268,13 @@ public interface ITeamEventRepository
     Task<int> CountMissingAnswersAsync(Guid coachUserId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct);
 
     /// <summary>
+    /// Marks the player's answers to this team's events that start after <paramref name="afterUtc"/> for deletion, in the
+    /// same SaveChanges as leaving the team. Locks those events first, like answering does, so it runs only inside
+    /// <see cref="IUnitOfWork.ExecuteSeriallyAsync"/>. Answers to events that already started stay as history.
+    /// </summary>
+    Task RemoveUpcomingAnswersAsync(Guid teamId, Guid playerId, DateTimeOffset afterUtc, CancellationToken ct);
+
+    /// <summary>
     /// Non-cancelled events of one team whose start falls in [fromUtc, toUtc), with their RSVPs. For the RSVP
     /// report (rule 1): the caller passes a toUtc already capped at "now", so an event that hasn't started yet
     /// never counts.
@@ -315,6 +322,9 @@ public interface IGameRepository
 {
     /// <summary>A team's games, newest first, with each line's player. Read-only.</summary>
     Task<IReadOnlyList<TeamGame>> ListByTeamAsync(Guid teamId, int take, CancellationToken ct);
+
+    /// <summary>The team's games on one day with their stat lines. Read-only.</summary>
+    Task<IReadOnlyList<TeamGame>> ListOnDayAsync(Guid teamId, DateOnly playedOn, CancellationToken ct);
 
     Task<TeamGame?> GetAsync(Guid teamId, Guid gameId, CancellationToken ct);
 

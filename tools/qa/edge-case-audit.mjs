@@ -189,7 +189,8 @@ const pb = (await bk({ startLocal: `${futureDay()}T09:00:00` })).j
 for (const [name, amount] of [['negative', -50], ['zero', 0], ['10x the price', pb.price * 10], ['1e308', 1e308], ['0.001', 0.001]])
   check(`reject ${name}`, ok4xx((await req('POST', `/bookings/${pb.id}/payments`, { token: admin, body: { amount, method: 'Cash' } })).s))
 const pays = await Promise.all([1, 2].map(() => req('POST', `/bookings/${pb.id}/payments`, { token: admin, body: { amount: pb.price, method: 'Cash' } })))
-check('two parallel full payments: one 201, one 409', pays.map((x) => x.s).sort().join() === '201,409', pays.map((x) => x.s))
+// The loser gets 409 when both passed the balance check, or 400 when the winner was already saved: both are right.
+check('two parallel full payments: exactly one is saved', pays.filter((x) => x.s === 201).length === 1 && pays.every((x) => [201, 400, 409].includes(x.s)), pays.map((x) => x.s))
 
 // ---------- teams, players, games, images ----------
 section = 'teams'
@@ -392,6 +393,114 @@ check('CORS refuses a foreign origin', !cors.headers.get('access-control-allow-o
 const sec = await fetch(`${API}/courts`)
 check('security headers present', sec.headers.get('x-content-type-options') === 'nosniff' && sec.headers.get('x-frame-options') === 'DENY', Object.fromEntries(sec.headers))
 check('demo profile is read-only', (await req('PUT', '/auth/me', { token: demo.player, body: { fullName: 'hacked', phone: '0500000003' } })).s === 403)
+
+// ---------- features added 30.12.2026 (home page, moving a booking, versioned approval) and double submits never covered before ----------
+section = 'home'
+for (const [who, token] of [['admin', admin], ['coach', coach2], ['player', plainToken]]) {
+  r = await req('GET', '/me/home', { token })
+  check(`${who}: home answers with only their own block`, r.s === 200 && Boolean(r.j.admin) === (who === 'admin') && Boolean(r.j.coach) === (who === 'coach'), [r.s, r.j])
+}
+check('anonymous: home -> 401', (r = await req('GET', '/me/home')).s === 401, r.s)
+
+section = 'moves'
+const book = async (token, o) => (await req('POST', '/bookings', { token, body: { courtId: C1, startLocal: `${futureDay()}T10:00:00`, durationMinutes: 60, area: 'Full', ...o } })).j
+const moveTo = (b, token, o) => req('PATCH', `/bookings/${b.id}`, { token, body: { courtId: b.courtId, startLocal: b.startLocal, durationMinutes: 60, area: b.area, notes: null, ...o } })
+const [mv, mv2] = [await book(coach2, { teamId: T2, createTeamEvent: true }), await book(coach2, { teamId: T2 })]
+check("IDOR: moving another coach's booking -> 404", (r = await moveTo(mv, demo.coach, {})).s === 404, r.s)
+check('moving onto a taken slot -> 409 with alternatives', (r = await moveTo(mv, coach2, { courtId: mv2.courtId, startLocal: mv2.startLocal })).s === 409 && r.j.alternatives?.length > 0, [r.s, r.j])
+check('moving by half a slot keeps its own slot free', (r = await moveTo(mv, coach2, { startLocal: mv.startLocal.replace('T10:00', 'T10:30') })).s === 200, [r.s, r.j])
+const target = futureDay()
+let moveRace = await Promise.all([mv, mv2].map((b) => moveTo(b, coach2, { courtId: C1, startLocal: `${target}T12:00:00` })))
+check('two bookings race to one slot: one 200, one 409', moveRace.map((x) => x.s).sort().join() === '200,409', moveRace.map((x) => x.s))
+moveRace = await Promise.all([moveTo(mv, coach2, { startLocal: `${futureDay()}T14:00:00` }), req('POST', `/bookings/${mv.id}/cancel`, { token: coach2, body: { reason: 'x' } })])
+r = (await req('GET', `/bookings/${mv.id}`, { token: coach2 })).j.booking
+const mvEvents = (await req('GET', `/teams/${T2}/events?from=${encodeURIComponent(r.startUtc)}&to=${encodeURIComponent(r.endUtc)}`, { token: coach2 })).j.filter((e) => e.bookingId === mv.id)
+check('move and cancel at once: no 500, and booking and practice agree', moveRace.every((x) => x.s < 500) && mvEvents.every((e) => e.isCancelled === (r.status === 'Cancelled') && e.startUtc === r.startUtc), [moveRace.map((x) => x.s), r.status, mvEvents])
+for (const v of ['-1', '99999999999', 'abc']) check(`approve?version=${v} -> 400`, (r = await req('POST', `/bookings/${mv2.id}/approve?version=${v}`, { token: admin })).s === 400, r.s)
+
+section = 'double-submit'
+const gameLines = [{ playerId: pid, minutes: 20, points: 11 }]
+const sameGame = { playedOn: '2026-11-11', opponent: `Twice ${run}`, teamScore: 60, opponentScore: 50, lines: gameLines }
+let sent = await Promise.all([1, 2, 3].map(() => req('POST', `/teams/${T2}/games`, { token: coach2, body: sameGame })))
+saved = (await req('GET', `/teams/${T2}/games`, { token: coach2 })).j.filter((x) => x.opponent === sameGame.opponent).length
+check('a game sent three times at once is saved once', saved === 1 && !sent.some((x) => x.s >= 500), { saved, statuses: sent.map((x) => x.s) })
+check('a second, different game on the same day is saved', (r = await req('POST', `/teams/${T2}/games`, { token: coach2, body: { ...sameGame, teamScore: 61 } })).s === 201, r.s)
+const sameEvent = { type: 'Practice', title: `Twice ${run}`, startLocal: `${futureDay()}T18:00:00`, durationMinutes: 60 }
+const dayOf = (local, title) => { const t = Date.parse(local + 'Z'); return req('GET', `/teams/${T2}/events?from=${new Date(t - 864e5).toISOString()}&to=${new Date(t + 864e5).toISOString()}`, { token: coach2 }).then((x) => x.j.filter((e) => e.title === title)) }
+sent = await Promise.all([1, 2, 3].map(() => req('POST', `/teams/${T2}/events`, { token: coach2, body: sameEvent })))
+saved = (await dayOf(sameEvent.startLocal, sameEvent.title)).length
+check('an event sent three times at once is saved once', saved === 1 && !sent.some((x) => x.s >= 500), { saved, statuses: sent.map((x) => x.s) })
+sent = await Promise.all([1, 2, 3].map(() => req('POST', '/teams', { token: coach2, body: { name: `Dbl ${run}`, ageGroup: 'U18', color: '#00FF00', isActive: true } })))
+check('a team created three times at once: one 201, the rest 409', sent.map((x) => x.s).sort().join() === '201,409,409', sent.map((x) => x.s))
+sent = await Promise.all([1, 2, 3].map(() => req('POST', '/courts', { token: admin, body: { name: `Dbl ${run}`, hourlyRate: 100, isActive: false, sortOrder: 9, allowsHalfBooking: false } })))
+check('a court created three times at once: one 201, the rest 409', sent.map((x) => x.s).sort().join() === '201,409,409', sent.map((x) => x.s))
+sent = await Promise.all([1, 2, 3].map(() => req('POST', '/auth/register', { body: { fullName: 'QA', email: `dbl_${run}@qa.test`, password: 'Qa!Passw0rd123', acceptedPrivacyPolicy: true } })))
+check('three sign-ups with one e-mail at once: one 201, the rest 409', sent.map((x) => x.s).sort().join() === '201,409,409', sent.map((x) => x.s))
+sent = await Promise.all([1, 2, 3].map((i) => ap({ jerseyNumber: 44, phone: `050888888${i}` })))
+check('three players race for one jersey: one 201, the rest 409', sent.map((x) => x.s).sort().join() === '201,409,409', sent.map((x) => x.s))
+const extra = [(await ap({ phone: '0509999991' })).j.playerId, (await ap({ phone: '0509999992' })).j.playerId]
+sent = await Promise.all(extra.map((id) => req('PATCH', `/teams/${T2}/players/${id}/membership`, { token: coach2, body: { jerseyNumber: 55, role: 'Player' } })))
+check('two players change to one jersey at once: one 200, one 409', sent.map((x) => x.s).sort().join() === '200,409', sent.map((x) => x.s))
+sent = await Promise.all([1, 2, 3].map(() => req('DELETE', `/teams/${T2}/players/${extra[0]}`, { token: coach2 })))
+check('a player removed three times at once: no 500', sent.filter((x) => x.s === 204).length >= 1 && !sent.some((x) => x.s >= 500), sent.map((x) => x.s))
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+const uploads = await Promise.all([1, 2, 3].map(() => upload(png, 'image/png', 'a.png')))
+check('a team image uploaded three times at once: no 500', uploads.includes(200) && !uploads.some((s) => s >= 500), uploads)
+const gid = (await req('GET', `/teams/${T2}/games`, { token: coach2 })).j[0].id
+sent = await Promise.all([1, 2, 3].map(() => req('DELETE', `/teams/${T2}/games/${gid}`, { token: coach2 })))
+check('a game deleted three times at once: no 500', sent.some((x) => x.s === 204) && !sent.some((x) => x.s >= 500), sent.map((x) => x.s))
+
+section = 'answers'
+// A card on two teams, connected to an account: answers must follow the event's time and the current roster.
+const rv = await register('rsvp')
+const rvToken = await login(rv.email, rv.password)
+const card = (await ap({ fullName: `Rsvp ${run}`, phone: '0507777111' })).j.playerId
+const T3 = (await req('POST', '/teams', { token: coach2, body: { name: `QA Two ${run}`, ageGroup: 'U18', color: '#00FF00', isActive: true } })).j.id
+await req('POST', `/teams/${T3}/players`, { token: coach2, body: { playerId: card, role: 'Player' } })
+await connect(rv.id, card)
+const ev = (await req('POST', `/teams/${T2}/events`, { token: coach2, body: { type: 'Practice', title: `Ans ${run}`, startLocal: `${futureDay()}T18:00:00`, durationMinutes: 60 } })).j
+const answer = (o = {}) => req('PUT', `/events/${ev.id}/rsvp`, { token: rvToken, body: { status: 'Going', startUtc: ev.startUtc, ...o } })
+check('answering with the time on screen -> 200', (r = await answer()).s === 200 && r.j.goingCount === 1, [r.s, r.j])
+check('the same time written with an offset still matches', (r = await answer({ startUtc: new Date(Date.parse(ev.startUtc) + 72e5).toISOString().replace('Z', '+02:00') })).s === 200, r.s)
+check('answering an old time -> 409', (r = await answer({ startUtc: '2027-01-01T00:00:00Z' })).s === 409, r.s)
+const edit = (o) => req('PUT', `/events/${ev.id}`, { token: coach2, body: { type: 'Practice', title: ev.title, startLocal: ev.startLocal, durationMinutes: 60, ...o } })
+r = await edit({ location: 'Gym B' })
+check('editing only the place keeps the answers', r.s === 200 && r.j.goingCount === 1, [r.s, r.j])
+r = await edit({ startLocal: `${futureDay()}T18:00:00` })
+check('moving an event asks the players again', r.s === 200 && r.j.goingCount === 0, [r.s, r.j?.goingCount])
+ev.startUtc = r.j.startUtc; ev.startLocal = r.j.startLocal
+const raced = await Promise.all([answer(), edit({ startLocal: `${futureDay()}T18:00:00` })])
+const after = (await dayOf(raced[1].j.startLocal, ev.title))[0]
+check('an answer racing with a move never lands on the new time', raced.every((x) => x.s < 500) && after.goingCount === 0, [raced.map((x) => x.s), after.goingCount])
+ev.startUtc = after.startUtc; ev.startLocal = after.startLocal
+await answer()
+await req('DELETE', `/teams/${T2}/players/${card}`, { token: coach2 })
+r = (await dayOf(ev.startLocal, ev.title))[0]
+check('the answer of a player who left the team is not counted', r.goingCount === 0, r)
+await req('POST', `/events/${ev.id}/cancel`, { token: coach2 })
+check('a cancelled event cannot be edited (409)', (r = await edit({ title: 'back' })).s === 409, r.s)
+
+section = 'text'
+r = await fetch(`${API}/teams/${T2}/events`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${coach2}` }, body: `{"type":"Practice","title":"a\\ud800b","startLocal":"${futureDay()}T18:00:00","durationMinutes":60}` })
+check('half an emoji (lone surrogate) in a title: no 500', r.status < 500, r.status)
+// Eden's rule: a Hebrew screen shows only Hebrew. FluentValidation and our own 400s must both follow the language.
+const he = (m, path, token, body) => req(m, path, { token, body, headers: { 'accept-language': 'he' } })
+const spanQuery = 'from=2027-01-01T00:00:00Z&to=2028-01-01T00:00:00Z'
+const hebrew400 = [
+  ['event in the past', 'POST', `/teams/${T2}/events`, coach2, { ...sameEvent, startLocal: '2026-01-01T10:00:00' }],
+  ['events over a year', 'GET', `/teams/${T2}/events?${spanQuery}`, coach2],
+  ['message to a stranger', 'POST', '/messages', coach2, { teamId: T2, body: 'hi', channels: ['Sms'], playerIds: [roster[0].playerId] }],
+  ['message to an empty team', 'POST', '/messages', coach2, { teamId: (await req('GET', '/teams', { token: coach2 })).j.find((t) => t.name === `Dbl ${run}`).id, body: 'hi', channels: ['Sms'] }],
+  ['jersey 500', 'PATCH', `/teams/${T2}/players/${pid}/membership`, coach2, { jerseyNumber: 500, role: 'Player' }],
+  ['coach who is a player', 'POST', '/teams', admin, { name: `H ${run}`, color: '#00FF00', isActive: true, coachUserId: plain.id }],
+  ['rsvp report backwards', 'GET', `/teams/${T2}/rsvp-report?from=2026-12-02&to=2026-12-01`, coach2],
+  ['utilization backwards', 'GET', '/reports/utilization?from=2026-12-02&to=2026-12-01', admin],
+]
+for (const [name, m, path, token, body] of hebrew400) {
+  r = await he(m, path, token, body)
+  const texts = Object.values(r.j?.errors ?? {}).flat()
+  check(`Hebrew message: ${name}`, r.s === 400 && texts.length > 0 && texts.every((x) => /[\u0590-\u05ff]/.test(x)), [r.s, r.j?.errors ?? r.j])
+}
 
 // ---------- the hall always keeps a real admin (last: it takes the role away from every other QA admin) ----------
 section = 'last-admin'

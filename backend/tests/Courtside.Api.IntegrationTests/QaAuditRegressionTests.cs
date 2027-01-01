@@ -566,4 +566,256 @@ public sealed class QaAuditRegressionTests(CourtsideApiFactory factory)
         }
         Assert.Equal(6, ids.Distinct().Count());
     }
+
+    // ==== Audit of 1.1.2027 ====
+
+    private sealed record EventBody(Guid Id, string Title, DateTimeOffset StartUtc, int GoingCount, bool IsCancelled);
+
+    private sealed record GameBody(Guid Id, string? Opponent);
+
+    private sealed record ErrorsBody(Dictionary<string, string[]> Errors);
+
+    private static object Practice(DateOnly day, string title = "QA practice", string? location = null) =>
+        new { type = "Practice", title, startLocal = Local(day, 18), durationMinutes = 60, location };
+
+    private static async Task<T> ReadAsync<T>(HttpResponseMessage response)
+    {
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        return (await response.Content.ReadFromJsonAsync<T>())!;
+    }
+
+    private static async Task<Guid> AddPlayerAsync(HttpClient coach, Guid teamId) =>
+        (await ReadAsync<RosterBody>(await coach.PostAsJsonAsync($"/api/v1/teams/{teamId}/players",
+            new { fullName = $"QA {Guid.NewGuid():N}"[..14], phone = "0507654321", role = "Player", privacyNoticeGiven = true }))).PlayerId;
+
+    /// <summary>A new account, connected to a roster card by the hall admin.</summary>
+    private async Task<HttpClient> LoginForCardAsync(Guid playerId)
+    {
+        var email = $"card-{Guid.NewGuid():N}@courtside.test";
+        const string password = "Another!Player2026";
+        (await factory.CreateClient().PostAsJsonAsync("/api/v1/auth/register", new { fullName = "QA Player", email, password, acceptedPrivacyPolicy = true }))
+            .EnsureSuccessStatusCode();
+        var player = await StaffHelpers.LoginAsync(factory.CreateClient(), email, password);
+        var admin = await factory.LoginAsAsync("Admin");
+        (await admin.PutAsJsonAsync($"/api/v1/users/{await UserIdAsync(player)}/player", new { playerId })).EnsureSuccessStatusCode();
+        return player;
+    }
+
+    private static async Task<EventBody> EventOnAsync(HttpClient coach, Guid teamId, Guid eventId, DateTimeOffset startUtc) =>
+        (await coach.GetFromJsonAsync<List<EventBody>>(
+            $"/api/v1/teams/{teamId}/events?from={startUtc.AddHours(-1):yyyy-MM-ddTHH:mm:ssZ}&to={startUtc.AddHours(2):yyyy-MM-ddTHH:mm:ssZ}"))!.Single(e => e.Id == eventId);
+
+    // ---- Findings 1-2: a double click saved the same game or event more than once ----
+
+    [Fact]
+    public async Task SameGameTwice_InParallel_IsSavedOnce_ButASecondGameThatDayIsKept()
+    {
+        var coach = await factory.NewCoachAsync();
+        var teamId = await NewTeamAsync(coach);
+        var playerId = await AddPlayerAsync(coach, teamId);
+        object Game(int points, string opponent = "Rivals", int teamScore = 60) => new
+        {
+            playedOn = FutureDay(-3).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            opponent,
+            teamScore,
+            opponentScore = 50,
+            lines = new[] { new { playerId, minutes = 20, points } },
+        };
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => coach.PostAsJsonAsync($"/api/v1/teams/{teamId}/games", Game(11))));
+
+        Assert.Single(results, r => r.StatusCode == HttpStatusCode.Created);
+        Assert.Equal(2, results.Count(r => r.StatusCode == HttpStatusCode.Conflict));
+        foreach (var different in new[] { Game(12), Game(11, opponent: "Others"), Game(11, teamScore: 61) })
+        {
+            Assert.Equal(HttpStatusCode.Created, (await coach.PostAsJsonAsync($"/api/v1/teams/{teamId}/games", different)).StatusCode);
+        }
+        Assert.Equal(4, (await coach.GetFromJsonAsync<List<GameBody>>($"/api/v1/teams/{teamId}/games"))!.Count);
+    }
+
+    [Fact]
+    public async Task SameEventTwice_InParallel_IsSavedOnce_AndCanBeCreatedAgainAfterACancellation()
+    {
+        var coach = await factory.NewCoachAsync();
+        var teamId = await NewTeamAsync(coach);
+        var practice = Practice(FutureDay(20));
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => coach.PostAsJsonAsync($"/api/v1/teams/{teamId}/events", practice)));
+
+        var created = Assert.Single(results, r => r.StatusCode == HttpStatusCode.Created);
+        Assert.Equal(2, results.Count(r => r.StatusCode == HttpStatusCode.Conflict));
+        var startLocal = Local(FutureDay(20), 18);
+        foreach (var different in new object[]
+        {
+            Practice(FutureDay(20), "Another"),
+            new { type = "Practice", title = "QA practice", startLocal, durationMinutes = 90 },
+            new { type = "Game", title = "QA practice", startLocal, durationMinutes = 60 },
+        })
+        {
+            Assert.Equal(HttpStatusCode.Created, (await coach.PostAsJsonAsync($"/api/v1/teams/{teamId}/events", different)).StatusCode);
+        }
+
+        var id = (await ReadAsync<EventBody>(created)).Id;
+        (await coach.PostAsync(new Uri($"/api/v1/events/{id}/cancel", UriKind.Relative), null)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Created, (await coach.PostAsJsonAsync($"/api/v1/teams/{teamId}/events", practice)).StatusCode);
+    }
+
+    // ---- Finding 3: changing an event's time kept answers that were given for the old time ----
+
+    [Fact]
+    public async Task ChangingAnEventsStart_ClearsItsAnswers_ButOtherEditsKeepThem()
+    {
+        var coach = await factory.NewCoachAsync();
+        var teamId = await NewTeamAsync(coach);
+        var player = await LoginForCardAsync(await AddPlayerAsync(coach, teamId));
+        var created = await ReadAsync<EventBody>(await coach.PostAsJsonAsync($"/api/v1/teams/{teamId}/events", Practice(FutureDay(20))));
+        (await player.PutAsJsonAsync($"/api/v1/events/{created.Id}/rsvp", new { status = "Going", startUtc = created.StartUtc })).EnsureSuccessStatusCode();
+
+        var renamed = await ReadAsync<EventBody>(await coach.PutAsJsonAsync($"/api/v1/events/{created.Id}", Practice(FutureDay(20), "Renamed", "Gym B")));
+        Assert.Equal(1, renamed.GoingCount);
+
+        var moved = await ReadAsync<EventBody>(await coach.PutAsJsonAsync($"/api/v1/events/{created.Id}", Practice(FutureDay(22))));
+        Assert.Equal(0, moved.GoingCount);
+        Assert.Equal(0, (await EventOnAsync(coach, teamId, created.Id, moved.StartUtc)).GoingCount);
+    }
+
+    [Fact]
+    public async Task AnswerRacingWithATimeChange_NeverCountsForTheNewTime()
+    {
+        var coach = await factory.NewCoachAsync();
+        var teamId = await NewTeamAsync(coach);
+        var player = await LoginForCardAsync(await AddPlayerAsync(coach, teamId));
+        var current = await ReadAsync<EventBody>(await coach.PostAsJsonAsync($"/api/v1/teams/{teamId}/events", Practice(FutureDay(20))));
+
+        for (var day = 21; day < 27; day++)
+        {
+            var answer = player.PutAsJsonAsync($"/api/v1/events/{current.Id}/rsvp", new { status = "Going", startUtc = current.StartUtc });
+            var move = coach.PutAsJsonAsync($"/api/v1/events/{current.Id}", Practice(FutureDay(day)));
+            await Task.WhenAll(answer, move);
+
+            Assert.True((await answer).StatusCode is HttpStatusCode.OK or HttpStatusCode.Conflict);
+            current = await ReadAsync<EventBody>(await move);
+            Assert.Equal(0, (await EventOnAsync(coach, teamId, current.Id, current.StartUtc)).GoingCount);
+        }
+    }
+
+    // ---- Finding 4: a player who left the team was still counted as coming ----
+
+    [Fact]
+    public async Task LeavingATeam_RemovesTheUpcomingAnswers_ButKeepsThoseOfOtherTeams()
+    {
+        var coach = await factory.NewCoachAsync();
+        var (left, stays) = (await NewTeamAsync(coach), await NewTeamAsync(coach));
+        var playerId = await AddPlayerAsync(coach, left);
+        (await coach.PostAsJsonAsync($"/api/v1/teams/{stays}/players", new { playerId, role = "Player" })).EnsureSuccessStatusCode();
+        var player = await LoginForCardAsync(playerId);
+        var events = new Dictionary<Guid, EventBody>();
+        foreach (var teamId in new[] { left, stays })
+        {
+            events[teamId] = await ReadAsync<EventBody>(await coach.PostAsJsonAsync($"/api/v1/teams/{teamId}/events", Practice(FutureDay(20))));
+            (await player.PutAsJsonAsync($"/api/v1/events/{events[teamId].Id}/rsvp", new { status = "Going" })).EnsureSuccessStatusCode();
+        }
+
+        (await coach.DeleteAsync(new Uri($"/api/v1/teams/{left}/players/{playerId}", UriKind.Relative))).EnsureSuccessStatusCode();
+
+        Assert.Equal(0, (await EventOnAsync(coach, left, events[left].Id, events[left].StartUtc)).GoingCount);
+        Assert.Equal(1, (await EventOnAsync(coach, stays, events[stays].Id, events[stays].StartUtc)).GoingCount);
+    }
+
+    /// <summary>Answers to events that already took place are history: leaving the team or correcting the time keeps them.</summary>
+    [Fact]
+    public async Task AnswersToPastEvents_AreKept()
+    {
+        var coach = await factory.NewCoachAsync();
+        var teamId = await NewTeamAsync(coach);
+        var playerId = await AddPlayerAsync(coach, teamId);
+        var player = await LoginForCardAsync(playerId);
+        var created = await ReadAsync<EventBody>(await coach.PostAsJsonAsync($"/api/v1/teams/{teamId}/events", Practice(FutureDay(20))));
+        (await player.PutAsJsonAsync($"/api/v1/events/{created.Id}/rsvp", new { status = "Going" })).EnsureSuccessStatusCode();
+        using (var scope = factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<CourtsideDbContext>().TeamEvents.Where(e => e.Id == created.Id)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(e => e.StartUtc, e => e.StartUtc.AddDays(-25))
+                    .SetProperty(e => e.EndUtc, e => e.EndUtc.AddDays(-25)));
+        }
+
+        var corrected = await ReadAsync<EventBody>(await coach.PutAsJsonAsync($"/api/v1/events/{created.Id}", Practice(FutureDay(-4))));
+        Assert.Equal(1, corrected.GoingCount);
+
+        (await coach.DeleteAsync(new Uri($"/api/v1/teams/{teamId}/players/{playerId}", UriKind.Relative))).EnsureSuccessStatusCode();
+        Assert.Equal(1, (await EventOnAsync(coach, teamId, created.Id, corrected.StartUtc)).GoingCount);
+    }
+
+    [Fact]
+    public async Task AnswerRacingWithLeavingTheTeam_IsNeverCounted()
+    {
+        var coach = await factory.NewCoachAsync();
+        var teamId = await NewTeamAsync(coach);
+        var playerId = await AddPlayerAsync(coach, teamId);
+        var player = await LoginForCardAsync(playerId);
+        var created = await ReadAsync<EventBody>(await coach.PostAsJsonAsync($"/api/v1/teams/{teamId}/events", Practice(FutureDay(20))));
+
+        for (var round = 0; round < 6; round++)
+        {
+            var answer = player.PutAsJsonAsync($"/api/v1/events/{created.Id}/rsvp", new { status = "Going" });
+            var leave = coach.DeleteAsync(new Uri($"/api/v1/teams/{teamId}/players/{playerId}", UriKind.Relative));
+            await Task.WhenAll(answer, leave);
+
+            Assert.True((await answer).StatusCode is HttpStatusCode.OK or HttpStatusCode.NotFound);
+            Assert.Equal(HttpStatusCode.NoContent, (await leave).StatusCode);
+            Assert.Equal(0, (await EventOnAsync(coach, teamId, created.Id, created.StartUtc)).GoingCount);
+            var admin = await factory.LoginAsAsync("Admin");
+            (await admin.PostAsJsonAsync($"/api/v1/teams/{teamId}/players", new { playerId, role = "Player" })).EnsureSuccessStatusCode();
+        }
+    }
+
+    [Fact]
+    public async Task AnotherCoachsEvent_CannotBeEdited()
+    {
+        var coach = await factory.NewCoachAsync();
+        var created = await ReadAsync<EventBody>(await coach.PostAsJsonAsync($"/api/v1/teams/{await NewTeamAsync(coach)}/events", Practice(FutureDay(20))));
+        var other = await factory.NewCoachAsync();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PutAsJsonAsync($"/api/v1/events/{created.Id}", Practice(FutureDay(21)))).StatusCode);
+    }
+
+    // ---- Finding 5: a cancelled event could still be edited ----
+
+    [Fact]
+    public async Task CancelledEvent_CannotBeEdited()
+    {
+        var coach = await factory.NewCoachAsync();
+        var teamId = await NewTeamAsync(coach);
+        var created = await ReadAsync<EventBody>(await coach.PostAsJsonAsync($"/api/v1/teams/{teamId}/events", Practice(FutureDay(20))));
+        (await coach.PostAsync(new Uri($"/api/v1/events/{created.Id}/cancel", UriKind.Relative), null)).EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.Conflict, (await coach.PutAsJsonAsync($"/api/v1/events/{created.Id}", Practice(FutureDay(21)))).StatusCode);
+    }
+
+    // ---- Finding 6: some validation messages were English on a Hebrew screen ----
+
+    [Fact]
+    public async Task ValidationMessages_AreHebrewInHebrew()
+    {
+        var coach = await factory.NewCoachAsync();
+        var teamId = await NewTeamAsync(coach);
+        coach.DefaultRequestHeaders.AcceptLanguage.ParseAdd("he");
+
+        string[] sms = ["Sms"];
+        var responses = new[]
+        {
+            await coach.PostAsJsonAsync($"/api/v1/teams/{teamId}/events", Practice(FutureDay(-5))),
+            await coach.GetAsync($"/api/v1/teams/{teamId}/events?from=2027-01-01T00:00:00Z&to=2028-01-01T00:00:00Z"),
+            await coach.GetAsync($"/api/v1/teams/{teamId}/rsvp-report?from=2026-12-02&to=2026-12-01"),
+            await coach.PostAsJsonAsync("/api/v1/messages", new { teamId, body = "hi", channels = sms }),
+        };
+        foreach (var response in responses)
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            var messages = (await response.Content.ReadFromJsonAsync<ErrorsBody>())!.Errors.Values.SelectMany(m => m).ToList();
+            Assert.NotEmpty(messages);
+            Assert.All(messages, m => Assert.DoesNotMatch("[A-Za-z{}]", m));
+        }
+    }
 }

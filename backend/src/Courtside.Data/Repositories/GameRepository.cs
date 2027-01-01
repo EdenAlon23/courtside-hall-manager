@@ -17,6 +17,9 @@ internal sealed class GameRepository(CourtsideDbContext db) : IGameRepository
             .AsSplitQuery()
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<TeamGame>> ListOnDayAsync(Guid teamId, DateOnly playedOn, CancellationToken ct) =>
+        await db.TeamGames.AsNoTracking().Include(g => g.Lines).Where(g => g.TeamId == teamId && g.PlayedOn == playedOn).ToListAsync(ct);
+
     public Task<TeamGame?> GetAsync(Guid teamId, Guid gameId, CancellationToken ct) =>
         db.TeamGames.FirstOrDefaultAsync(g => g.Id == gameId && g.TeamId == teamId, ct);
 

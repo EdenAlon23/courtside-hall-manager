@@ -89,6 +89,23 @@ public sealed partial class ServerTextTests
         Assert.DoesNotContain(messages, m => !ServerText.Hebrew.ContainsKey(m));
     }
 
+    private static readonly string[] RequestProjects = ["Courtside.Services", "Courtside.Api"];
+
+    /// <summary>The exception handler translates the fixed texts of a 400, so each one needs Hebrew too.</summary>
+    [Fact]
+    public void EveryFixedValidationMessageInTheSource_HasHebrew()
+    {
+        var src = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src"));
+        var messages = RequestProjects
+            .SelectMany(project => Directory.EnumerateFiles(Path.Combine(src, project), "*.cs", SearchOption.AllDirectories))
+            .SelectMany(f => FixedValidationMessage().Matches(File.ReadAllText(f)).Select(m => m.Groups[1].Value))
+            .Distinct()
+            .ToList();
+
+        Assert.NotEmpty(messages);
+        Assert.DoesNotContain(messages, m => !ServerText.Hebrew.ContainsKey(m));
+    }
+
     /// <summary>The scans above only see literals, and most newer messages are constants.</summary>
     [Fact]
     public void EveryMessageConstant_HasHebrew()
@@ -101,6 +118,9 @@ public sealed partial class ServerTextTests
 
     [GeneratedRegex("""new ConflictException\("([^"]+)"\)""")]
     private static partial Regex ConflictMessage();
+
+    [GeneratedRegex("""(?:\["\w+"\] = \[|throw Invalid\()"([^"]+)"[\])]""")]
+    private static partial Regex FixedValidationMessage();
 
     [GeneratedRegex("""ServerText\.Localize\("((?:[^"\\]|\\.)+)"[,)]""")]
     private static partial Regex LocalizeCall();
