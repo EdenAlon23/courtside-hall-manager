@@ -194,9 +194,9 @@ internal sealed class StatsService(
     private async Task<IReadOnlyList<Team>> ListVisibleTeamsAsync(CurrentUser user, CancellationToken ct) =>
         user.Role switch
         {
-            UserRole.Admin => await teams.ListAsync(false, null, null, ct),
-            UserRole.Coach => await teams.ListAsync(false, user.UserId, null, ct),
-            _ => await teams.ListAsync(false, null, user.UserId, ct),
+            UserRole.Admin => await teams.ListAsync(false, null, null, demoOnly: user.IsSharedDemo, ct),
+            UserRole.Coach => await teams.ListAsync(false, user.UserId, null, demoOnly: user.IsSharedDemo, ct),
+            _ => await teams.ListAsync(false, null, user.UserId, demoOnly: false, ct),
         };
 
     private async Task GetVisibleTeamAsync(CurrentUser user, Guid teamId, CancellationToken ct)

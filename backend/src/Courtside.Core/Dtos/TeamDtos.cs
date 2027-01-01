@@ -16,6 +16,7 @@ public sealed record TeamDetailsDto(
 
 public sealed record UpsertTeamRequest(string Name, string? AgeGroup, string Color, bool IsActive, Guid? CoachUserId);
 
+/// <param name="ContactHidden">A demo account is looking and the player may be real: the phone is masked, the other contact details are null.</param>
 public sealed record RosterEntryDto(
     Guid PlayerId,
     string FullName,
@@ -29,7 +30,8 @@ public sealed record RosterEntryDto(
     string? GuardianPhoneE164,
     DateOnly? BirthDate,
     IReadOnlyList<string> OtherTeams,
-    ConsentGivenBy? ConsentGivenBy = null);
+    ConsentGivenBy? ConsentGivenBy = null,
+    bool ContactHidden = false);
 
 /// <summary>Adds a new player (details) or an existing one (playerId) to a team.</summary>
 public sealed record AddPlayerToTeamRequest(

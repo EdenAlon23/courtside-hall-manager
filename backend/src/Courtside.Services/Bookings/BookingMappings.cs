@@ -50,9 +50,12 @@ internal static class BookingMappings
 
     /// <summary>
     /// The demo passwords are public, so a demo login sees a real person's booking without anything personal. A booker
-    /// that was not loaded counts as a real person. Every reply that names a booker has to go through here.
+    /// that was not loaded counts as a real person. A real team's booking is that team's, whoever made it, and a team loaded
+    /// without its coach counts as real. Every reply that names a booker has to go through here.
     /// </summary>
-    private static bool IsBookerHiddenFrom(Booking b, CurrentUser user) => user.IsSharedDemo && b.BookedBy is not { IsSharedDemo: true };
+    private static bool IsBookerHiddenFrom(Booking b, CurrentUser user) =>
+        user.IsSharedDemo
+        && (b.BookedBy is not { IsSharedDemo: true } || (b.TeamId is not null && (b.Team is null || !TeamAccess.IsDemoTeam(b.Team))));
 
     public static string BookerNameFor(Booking b, CurrentUser user) =>
         IsBookerHiddenFrom(b, user) ? ServerText.Localize(ServerText.Guest) : b.BookedBy?.FullName ?? string.Empty;

@@ -72,9 +72,10 @@ internal sealed class UserRepository(CourtsideDbContext db) : IUserRepository
         return (items, total);
     }
 
-    public async Task<IReadOnlyList<User>> ListStaffAsync(CancellationToken ct) =>
+    public async Task<IReadOnlyList<User>> ListStaffAsync(bool demoOnly, CancellationToken ct) =>
         await db.Users.AsNoTracking()
             .Where(u => u.IsActive && (u.Role == UserRole.Coach || u.Role == UserRole.Admin))
+            .Where(u => !demoOnly || u.Email.EndsWith(User.SharedDemoDomain))
             .OrderBy(u => u.FullName)
             .ToListAsync(ct);
 
@@ -143,20 +144,22 @@ internal sealed class TeamRepository(CourtsideDbContext db) : ITeamRepository
     public Task<bool> AnyActiveForCoachAsync(Guid coachUserId, CancellationToken ct) =>
         db.Teams.AnyAsync(t => t.CoachUserId == coachUserId && t.IsActive, ct);
 
-    public async Task<IReadOnlyList<Team>> ListActiveAsync(Guid? coachUserId, CancellationToken ct) =>
+    public async Task<IReadOnlyList<Team>> ListActiveAsync(Guid? coachUserId, bool demoOnly, CancellationToken ct) =>
         await db.Teams.AsNoTracking().Include(t => t.Coach)
             .Where(t => t.IsActive && (coachUserId == null || t.CoachUserId == coachUserId))
+            .Where(t => !demoOnly || t.Coach!.Email.EndsWith(User.SharedDemoDomain))
             .OrderBy(t => t.Name)
             .ToListAsync(ct);
 
     public Task<int> CountActiveForCoachAsync(Guid coachUserId, CancellationToken ct) =>
         db.Teams.CountAsync(t => t.IsActive && t.CoachUserId == coachUserId, ct);
 
-    public async Task<IReadOnlyList<Team>> ListAsync(bool includeInactive, Guid? coachUserId, Guid? memberUserId, CancellationToken ct) =>
+    public async Task<IReadOnlyList<Team>> ListAsync(bool includeInactive, Guid? coachUserId, Guid? memberUserId, bool demoOnly, CancellationToken ct) =>
         await db.Teams.AsNoTracking().Include(t => t.Coach)
             .Where(t => includeInactive || t.IsActive)
             .Where(t => coachUserId == null || t.CoachUserId == coachUserId)
             .Where(t => memberUserId == null || db.TeamMembers.Any(m => m.TeamId == t.Id && m.Player!.UserId == memberUserId))
+            .Where(t => !demoOnly || t.Coach!.Email.EndsWith(User.SharedDemoDomain))
             .OrderBy(t => t.Name)
             .ToListAsync(ct);
 
@@ -183,7 +186,7 @@ internal sealed class BookingRepository(CourtsideDbContext db) : IBookingReposit
 {
     public Task<Booking?> GetByIdAsync(Guid id, CancellationToken ct) =>
         db.Bookings
-            .Include(b => b.Court).Include(b => b.Team).Include(b => b.BookedBy).Include(b => b.Payments)
+            .Include(b => b.Court).Include(b => b.Team!.Coach).Include(b => b.BookedBy).Include(b => b.Payments)
             .AsSplitQuery()
             .FirstOrDefaultAsync(b => b.Id == id, ct);
 
@@ -284,7 +287,7 @@ internal sealed class BookingRepository(CourtsideDbContext db) : IBookingReposit
     public void AddPayment(Payment payment) => db.Payments.Add(payment);
 
     private static IQueryable<Booking> WithDetails(IQueryable<Booking> query) =>
-        query.Include(b => b.Court).Include(b => b.Team).Include(b => b.BookedBy).Include(b => b.Payments).AsSplitQuery();
+        query.Include(b => b.Court).Include(b => b.Team!.Coach).Include(b => b.BookedBy).Include(b => b.Payments).AsSplitQuery();
 }
 
 internal sealed class UnitOfWork(CourtsideDbContext db) : IUnitOfWork

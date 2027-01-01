@@ -56,7 +56,7 @@ internal sealed class EventService(
         var teamIds = new HashSet<Guid>(me?.Memberships.Select(m => m.TeamId) ?? []);
         if (user.Role != UserRole.Player)
         {
-            teamIds.UnionWith((await teams.ListActiveAsync(user.UserId, ct)).Select(t => t.Id));
+            teamIds.UnionWith((await teams.ListActiveAsync(user.UserId, demoOnly: user.IsSharedDemo, ct)).Select(t => t.Id));
         }
         return teamIds.Count == 0 ? [] : await ListAsync(teamIds, fromUtc, toUtc, me, ct);
     }

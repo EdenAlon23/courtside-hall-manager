@@ -36,10 +36,31 @@ public sealed class AuthEndpointsTests(CourtsideApiFactory factory)
     {
         var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/v1/auth/register",
-            new { fullName = "Dup", email = "ADMIN@courtside.demo", password = "Strong-Pass-2026", acceptedPrivacyPolicy = true });
+        var email = $"dup{Guid.NewGuid():N}@example.test";
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var first = await client.PostAsJsonAsync("/api/v1/auth/register", new { fullName = "Dup", email, password = "Strong-Pass-2026", acceptedPrivacyPolicy = true });
+        var response = await client.PostAsJsonAsync("/api/v1/auth/register",
+            new { fullName = "Dup", email = email.ToUpperInvariant(), password = "Strong-Pass-2026", acceptedPrivacyPolicy = true });
+
+        Assert.Equal((HttpStatusCode.Created, HttpStatusCode.Conflict), (first.StatusCode, response.StatusCode));
+    }
+
+    /// <summary>Whoever has such an address counts as a demo account, and that is decided by the seeder alone. An existing one gets the same answer.</summary>
+    [Theory]
+    [InlineData("new@courtside.demo", "en")]
+    [InlineData("New@Courtside.DEMO ", "he")]
+    [InlineData("admin@courtside.demo", "en")]
+    public async Task Register_WithADemoAddress_Returns400OnEmail(string email, string language)
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(language);
+
+        var response = await client.PostAsJsonAsync("/api/v1/auth/register",
+            new { fullName = "Fake demo", email, password = "Strong-Pass-2026", acceptedPrivacyPolicy = true });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var message = (await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("errors").GetProperty("email")[0].GetString();
+        Assert.Equal(language == "en" ? "This e-mail address can't be used to sign up." : "אי אפשר להירשם עם כתובת האימייל הזאת.", message);
     }
 
     [Fact]

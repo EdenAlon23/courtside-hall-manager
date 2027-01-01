@@ -116,21 +116,21 @@ internal sealed class MessagingService(
         {
             throw new ForbiddenException();
         }
-        var list = await messages.ListAsync(teamId, user.IsAdmin ? null : user.UserId, HistorySize, ct);
+        var list = await messages.ListAsync(teamId, user.IsAdmin ? null : user.UserId, demoOnly: user.IsSharedDemo, HistorySize, ct);
         return [.. list.Select(m => ToDto(m, m.Team?.Name, m.Sender?.FullName ?? string.Empty))];
     }
 
     public async Task<IReadOnlyList<MessageRecipientDto>> GetRecipientsAsync(CurrentUser user, Guid messageId, CancellationToken ct)
     {
-        var message = await messages.GetByIdAsync(messageId, ct);
-        if (message is null || !(user.IsAdmin || message.SenderUserId == user.UserId || message.Team?.CoachUserId == user.UserId))
+        var message = await messages.GetByIdAsync(messageId, demoRecipientsOnly: user.IsSharedDemo, ct);
+        if (message is null || !user.CanSee(message))
         {
             throw new NotFoundException(nameof(Message), messageId);
         }
         return [.. message.Recipients
             .OrderBy(r => r.Player?.FullName).ThenBy(r => r.Channel)
             .Select(r => new MessageRecipientDto(
-                r.Id, r.PlayerId, r.Player?.FullName ?? string.Empty, r.Channel, MaskDestination(r), r.Status, r.Attempts, r.Error, r.SentAt, r.ReadAt))];
+                r.Id, r.PlayerId, r.Player?.FullName ?? string.Empty, r.Channel, MaskDestination(r, user), r.Status, r.Attempts, r.Error, r.SentAt, r.ReadAt))];
     }
 
     public async Task<IReadOnlyList<InboxItemDto>> GetInboxAsync(CurrentUser user, CancellationToken ct)
@@ -191,7 +191,7 @@ internal sealed class MessagingService(
         foreach (var playerId in request.PlayerIds!.Distinct())
         {
             var player = await players.GetByIdAsync(playerId, ct);
-            if (player is null || !(user.IsAdmin || player.Memberships.Any(m => m.Team?.CoachUserId == user.UserId)))
+            if (player is null || !user.CanReach(player))
             {
                 throw new NotFoundException(nameof(Player), playerId);
             }
@@ -210,9 +210,13 @@ internal sealed class MessagingService(
         _ => (null, "Unsupported channel."),
     };
 
-    /// <summary>Delivery reports mask SMS/WhatsApp destinations (see <see cref="PhoneNumbers.Mask"/>).</summary>
-    private static string? MaskDestination(MessageRecipient r) =>
-        r.Channel is NotificationChannel.Sms or NotificationChannel.WhatsApp ? PhoneNumbers.Mask(r.Destination) : r.Destination;
+    /// <summary>Delivery reports mask SMS/WhatsApp destinations (see <see cref="PhoneNumbers.Mask"/>), and for a demo account the e-mail too.</summary>
+    private static string? MaskDestination(MessageRecipient r, CurrentUser user) => r.Channel switch
+    {
+        NotificationChannel.Sms or NotificationChannel.WhatsApp => PhoneNumbers.Mask(r.Destination),
+        NotificationChannel.Email when user.IsSharedDemo && r.Destination is { Length: > 0 } email => $"{email[0]}***@***",
+        _ => r.Destination,
+    };
 
     private static MessageDto ToDto(Message m, string? teamName, string senderName)
     {

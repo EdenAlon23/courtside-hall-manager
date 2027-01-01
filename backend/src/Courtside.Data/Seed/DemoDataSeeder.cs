@@ -23,9 +23,9 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
 
     public static readonly (string Email, string Password, string Name, UserRole Role, string Phone)[] DemoUsers =
     [
-        (AdminEmail, "Demo!Admin2026", "מנהל האולם (דמו)", UserRole.Admin, "+972500000001"),
-        (CoachEmail, "Demo!Coach2026", "מאיה המאמנת (דמו)", UserRole.Coach, "+972500000002"),
-        (PlayerEmail, "Demo!Player2026", "עומר השחקן (דמו)", UserRole.Player, "+972500000003"),
+        (AdminEmail, "Demo!Admin2026", "מנהל האולם (דמו)", UserRole.Admin, Player.FictionalPhonePrefix + "001"),
+        (CoachEmail, "Demo!Coach2026", "מאיה המאמנת (דמו)", UserRole.Coach, Player.FictionalPhonePrefix + "002"),
+        (PlayerEmail, "Demo!Player2026", "עומר השחקן (דמו)", UserRole.Player, Player.FictionalPhonePrefix + "003"),
     ];
 
     private static readonly (string Name, string Description, decimal Rate, decimal Peak, int Order)[] DemoCourts =
@@ -107,15 +107,15 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
     // the simulated SMS/WhatsApp provider never contacts any phone.
     private static readonly (int Team, string Name, string Phone, short Jersey, bool Consent, bool IsDemoLogin)[] DemoPlayers =
     [
-        (0, "עומר השחקן (דמו)", "+972500000003", 7, true, true),
-        (0, "נועם לוי (דמו)", "+972500000101", 4, true, false),
-        (0, "איתי כהן (דמו)", "+972500000102", 10, false, false),
-        (0, "יואב מזרחי (דמו)", "+972500000104", 12, true, false),
-        (0, "דניאל פרץ (דמו)", "+972500000105", 15, true, false),
-        (1, "רון אברהם (דמו)", "+972500000201", 5, true, false),
-        (1, "עידו שפירא (דמו)", "+972500000202", 8, true, false),
-        (1, "תומר ביטון (דמו)", "+972500000203", 11, false, false),
-        (1, "נועם לוי (דמו)", "+972500000101", 23, true, false), // same person on two teams (C5)
+        (0, "עומר השחקן (דמו)", Player.FictionalPhonePrefix + "003", 7, true, true),
+        (0, "נועם לוי (דמו)", Player.FictionalPhonePrefix + "101", 4, true, false),
+        (0, "איתי כהן (דמו)", Player.FictionalPhonePrefix + "102", 10, false, false),
+        (0, "יואב מזרחי (דמו)", Player.FictionalPhonePrefix + "104", 12, true, false),
+        (0, "דניאל פרץ (דמו)", Player.FictionalPhonePrefix + "105", 15, true, false),
+        (1, "רון אברהם (דמו)", Player.FictionalPhonePrefix + "201", 5, true, false),
+        (1, "עידו שפירא (דמו)", Player.FictionalPhonePrefix + "202", 8, true, false),
+        (1, "תומר ביטון (דמו)", Player.FictionalPhonePrefix + "203", 11, false, false),
+        (1, "נועם לוי (דמו)", Player.FictionalPhonePrefix + "101", 23, true, false), // same person on two teams (C5)
     ];
 
     /// <summary>One of the fictional players above, and not a real person someone added to a demo team.</summary>
@@ -155,7 +155,7 @@ public sealed class DemoDataSeeder(CourtsideDbContext db, IPasswordHasher passwo
                     ConsentGivenBy = consent ? ConsentGivenBy.Player : null,
                     PrivacyNoticeAt = now,
                     GuardianName = name.StartsWith("איתי", StringComparison.Ordinal) ? "הורה של איתי (דמו)" : null,
-                    GuardianPhoneE164 = name.StartsWith("איתי", StringComparison.Ordinal) ? "+972500000103" : null,
+                    GuardianPhoneE164 = name.StartsWith("איתי", StringComparison.Ordinal) ? Player.FictionalPhonePrefix + "103" : null,
                     CreatedAt = now,
                     UpdatedAt = now,
                 };

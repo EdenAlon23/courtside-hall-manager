@@ -52,7 +52,7 @@ internal sealed class AiService(
 
         var settings = await hallSettings.GetAsync(ct);
         var activeCourts = await courts.ListAsync(includeInactive: false, ct);
-        var myTeams = await teams.ListActiveAsync(user.IsAdmin ? null : user.UserId, ct);
+        var myTeams = await teams.ListActiveAsync(user.IsAdmin ? null : user.UserId, demoOnly: user.IsSharedDemo, ct);
         var nowLocal = BookingRules.ToLocal(clock.UtcNow, clock.HallTimeZone);
         var today = DateOnly.FromDateTime(nowLocal);
         var context = new BookingIntentContext(

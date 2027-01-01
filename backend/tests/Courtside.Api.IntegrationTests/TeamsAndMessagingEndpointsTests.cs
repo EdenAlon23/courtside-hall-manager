@@ -87,7 +87,7 @@ public sealed class TeamsAndMessagingEndpointsTests(CourtsideApiFactory factory)
     [Fact]
     public async Task Roster_NormalizesPhone_RejectsDuplicateJerseyAndBadPhone()
     {
-        var coach = await factory.LoginAsAsync("Coach");
+        var coach = await factory.NewCoachAsync();
         var team = await CreateTeamAsync(coach);
 
         var added = await AddPlayerAsync(coach, team.Id, "שחקן בדיקה", "050-123-4567", 9, consent: true);

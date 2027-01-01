@@ -99,7 +99,7 @@ public sealed class TeamsController(
 
     [HttpGet("coaches")]
     [Authorize(Policy = Policies.Admin)]
-    public Task<IReadOnlyList<CoachOptionDto>> Coaches(CancellationToken ct) => teamService.ListCoachesAsync(ct);
+    public Task<IReadOnlyList<CoachOptionDto>> Coaches(CancellationToken ct) => teamService.ListCoachesAsync(User.ToCurrentUser(), ct);
 
     [HttpGet("{id:guid}/players")]
     [Authorize(Policy = Policies.CoachOrAdmin)]

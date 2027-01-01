@@ -94,8 +94,9 @@ internal sealed class RosterImportService(
         // Rule 6: only this team's roster is consulted, so a clash never reveals a phone used on another team.
         var existingRoster = await players.GetRosterAsync(teamId, ct);
         var seenJerseys = new HashSet<short>(existingRoster.Where(m => m.JerseyNumber.HasValue).Select(m => m.JerseyNumber!.Value));
+        // A player whose phone the caller can't see is skipped: "already on the team" would confirm a guessed number.
         var seenNamePhones = new HashSet<(string Name, string Phone)>(
-            existingRoster.Select(m => (RosterImportParser.NormalizeName(m.Player!.FullName), m.Player!.PhoneE164)));
+            existingRoster.Where(m => !user.IsContactHidden(m.Player!)).Select(m => (RosterImportParser.NormalizeName(m.Player!.FullName), m.Player!.PhoneE164)));
 
         var now = clock.UtcNow;
         var rows = new List<RosterImportRowDto>();
