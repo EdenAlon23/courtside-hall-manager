@@ -22,6 +22,11 @@ public static class ServerText
     public const string RejectHasPayments = "This booking has payments. Approve it, or move it to another time.";
     public const string EventTimeChanged = "The time of this event has changed. Check the new time and answer again.";
 
+    public const string EventCancelled = "This event was cancelled and cannot be changed.";
+    public const string DuplicateEvent = "The team already has this event at this time.";
+    public const string DuplicateGame = "This game is already recorded.";
+    public const string ReportRange = "The end date can't be before the start date, and the range can cover at most {0} days.";
+
     public const string DateOutOfRange = "Date is out of range.";
     public const string PlayerAlreadyOnTeam = "A player with this name and phone is already on the team.";
 
@@ -95,6 +100,25 @@ public static class ServerText
         [BookingChanged] = "ההזמנה השתנתה מאז שפתחת אותה. יש לבדוק אותה שוב.",
         [RejectHasPayments] = "להזמנה הזו יש תשלומים. אפשר לאשר אותה או להעביר אותה למועד אחר.",
         [EventTimeChanged] = "מועד האירוע השתנה. יש לבדוק את המועד החדש ולענות שוב.",
+        [EventCancelled] = "האירוע בוטל ואי אפשר לשנות אותו.",
+        [DuplicateEvent] = "לקבוצה כבר יש אירוע כזה באותה שעה.",
+        [DuplicateGame] = "המשחק הזה כבר נרשם.",
+        [ReportRange] = "תאריך הסיום לא יכול להיות לפני תאריך ההתחלה, והטווח יכול לכלול עד {0} ימים.",
+        ["Range must be positive and at most {0} days."] = "הטווח חייב להיות חיובי, ועד {0} ימים.",
+        ["The range must be 0-{0} days."] = "הטווח חייב להיות בין 0 ל-{0} ימים.",
+        // Fixed 400 texts. The exception handler translates them.
+        ["There is no one to send to."] = "אין למי לשלוח.",
+        ["Some players are not on this team."] = "חלק מהשחקנים לא נמצאים בקבוצה הזו.",
+        ["Unknown RSVP status."] = "תשובה לא מוכרת.",
+        ["Events cannot start in the past."] = "אירוע לא יכול להתחיל בשעה שכבר עברה.",
+        ["Current password is incorrect."] = "הסיסמה הנוכחית שגויה.",
+        ["courtId is required."] = "יש לבחור מגרש.",
+        ["The selected range does not contain this day of the week."] = "היום הזה בשבוע לא נמצא בטווח התאריכים שנבחר.",
+        ["Unknown role."] = "תפקיד לא מוכר.",
+        ["Jersey number must be 0-99."] = "מספר החולצה חייב להיות בין 0 ל-99.",
+        ["The coach must be an active coach or admin."] = "המאמן חייב להיות מאמן או מנהל פעיל.",
+        ["The file must be a PNG, JPEG or WebP image."] = "הקובץ חייב להיות תמונה מסוג PNG, JPEG או WebP.",
+        ["The image must be 1 MB or smaller."] = "התמונה חייבת להיות עד 1MB.",
         [DateOutOfRange] = "התאריך מחוץ לטווח האפשרי.",
         [PlayerAlreadyOnTeam] = "שחקן עם השם והטלפון האלה כבר נמצא בקבוצה.",
         [PrivacyNotAccepted] = "יש לאשר שקראת את הודעת הפרטיות.",

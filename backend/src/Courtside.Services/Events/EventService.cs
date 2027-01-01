@@ -71,13 +71,36 @@ internal sealed class EventService(
         }
 
         var (startUtc, endUtc) = ToUtcRange(request, requireFuture: true);
+        TeamEvent teamEvent = null!;
+        await unitOfWork.ExecuteSeriallyAsync(async opCt => teamEvent = await AddUnderLockAsync(user, teamId, request, startUtc, endUtc, opCt), ct);
+        return await ToDtoAsync(teamEvent, null, ct);
+    }
+
+    /// <summary>The check and the insert under the team's lock: a double click's second request sees the first one's event.</summary>
+    private async Task<TeamEvent> AddUnderLockAsync(
+        CurrentUser user, Guid teamId, UpsertTeamEventRequest request, DateTimeOffset startUtc, DateTimeOffset endUtc, CancellationToken ct)
+    {
+        await teams.LockAsync(teamId, ct);
+        var team = await teams.GetByIdAsync(teamId, ct);
+        if (team is null || !user.CanManage(team))
+        {
+            throw new NotFoundException(nameof(Team), teamId);
+        }
+
+        var title = request.Title.Trim();
+        var sameTime = await events.ListAsync([teamId], startUtc, endUtc, ct);
+        if (sameTime.Any(e => !e.IsCancelled && e.StartUtc == startUtc && e.EndUtc == endUtc && e.Type == request.Type && e.Title == title))
+        {
+            throw new ConflictException(ServerText.DuplicateEvent);
+        }
+
         var teamEvent = new TeamEvent
         {
             Id = Guid.CreateVersion7(),
             TeamId = team.Id,
             Team = team,
             Type = request.Type,
-            Title = request.Title.Trim(),
+            Title = title,
             StartUtc = startUtc,
             EndUtc = endUtc,
             Location = Clean(request.Location),
@@ -85,22 +108,42 @@ internal sealed class EventService(
             CreatedAt = clock.UtcNow,
         };
         events.Add(teamEvent);
-        await unitOfWork.SaveChangesAsync(ct);
-        return await ToDtoAsync(teamEvent, null, ct);
+        return teamEvent;
     }
 
     public async Task<TeamEventDto> UpdateAsync(CurrentUser user, Guid eventId, UpsertTeamEventRequest request, CancellationToken ct)
     {
         await validator.EnsureValidAsync(request, ct);
-        var teamEvent = await GetManagedAsync(user, eventId, ct);
         var (startUtc, endUtc) = ToUtcRange(request, requireFuture: false);
+        TeamEvent teamEvent = null!;
+        await unitOfWork.ExecuteSeriallyAsync(async opCt => teamEvent = await UpdateUnderLockAsync(user, eventId, request, startUtc, endUtc, opCt), ct);
+        return await ToDtoAsync(teamEvent, null, ct);
+    }
+
+    /// <summary>
+    /// The event row stays locked until the commit, so an answer can't slip in while the time changes. A new start deletes
+    /// the answers, the same rule as moving a booking: "going on Monday" says nothing about Thursday.
+    /// </summary>
+    private async Task<TeamEvent> UpdateUnderLockAsync(
+        CurrentUser user, Guid eventId, UpsertTeamEventRequest request, DateTimeOffset startUtc, DateTimeOffset endUtc, CancellationToken ct)
+    {
+        var teamEvent = EnsureManaged(user, eventId, await events.GetByIdForUpdateAsync(eventId, ct));
+        if (teamEvent.IsCancelled)
+        {
+            throw new ConflictException(ServerText.EventCancelled);
+        }
+        var now = clock.UtcNow;
+        if (teamEvent.StartUtc != startUtc && (teamEvent.StartUtc > now || startUtc > now))
+        {
+            // Correcting the time of a past event keeps them: nobody can answer it again, and they feed the RSVP report.
+            teamEvent.Rsvps.Clear();
+        }
         teamEvent.Type = request.Type;
         teamEvent.Title = request.Title.Trim();
         teamEvent.StartUtc = startUtc;
         teamEvent.EndUtc = endUtc;
         teamEvent.Location = Clean(request.Location);
-        await unitOfWork.SaveChangesAsync(ct);
-        return await ToDtoAsync(teamEvent, null, ct);
+        return teamEvent;
     }
 
     public async Task<TeamEventDto> CancelAsync(CurrentUser user, Guid eventId, CancellationToken ct)
@@ -185,7 +228,7 @@ internal sealed class EventService(
         SupportedDates.EnsureSupported("to", to);
         if (to <= from || (to - from).TotalDays > MaxDays)
         {
-            throw new RequestValidationException(new Dictionary<string, string[]> { ["to"] = [$"Range must be positive and at most {MaxDays} days."] });
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["to"] = [ServerText.Localize("Range must be positive and at most {0} days.", MaxDays)] });
         }
 
         var list = await events.ListAsync(teamIds, from, to, ct);
@@ -193,9 +236,11 @@ internal sealed class EventService(
         return [.. list.Select(e => ToDto(e, counts.GetValueOrDefault(e.TeamId), me?.Id))];
     }
 
-    private async Task<TeamEvent> GetManagedAsync(CurrentUser user, Guid eventId, CancellationToken ct)
+    private async Task<TeamEvent> GetManagedAsync(CurrentUser user, Guid eventId, CancellationToken ct) =>
+        EnsureManaged(user, eventId, await events.GetByIdAsync(eventId, ct));
+
+    private static TeamEvent EnsureManaged(CurrentUser user, Guid eventId, TeamEvent? teamEvent)
     {
-        var teamEvent = await events.GetByIdAsync(eventId, ct);
         if (teamEvent?.Team is null || !user.CanManage(teamEvent.Team))
         {
             throw new NotFoundException(nameof(TeamEvent), eventId);

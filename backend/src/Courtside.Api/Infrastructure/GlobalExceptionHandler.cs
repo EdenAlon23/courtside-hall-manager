@@ -40,7 +40,8 @@ internal sealed partial class GlobalExceptionHandler(
         problem.Extensions["traceId"] = httpContext.TraceIdentifier;
         if (exception is RequestValidationException validation)
         {
-            problem.Extensions["errors"] = validation.Errors;
+            // Fixed texts are translated here; messages with values are already translated where they are built.
+            problem.Extensions["errors"] = validation.Errors.ToDictionary(e => e.Key, e => e.Value.Select(ServerText.Localize).ToArray());
         }
         if (exception is BookingConflictException bookingConflict)
         {

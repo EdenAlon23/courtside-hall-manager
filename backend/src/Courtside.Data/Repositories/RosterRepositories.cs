@@ -146,6 +146,15 @@ internal sealed class TeamEventRepository(CourtsideDbContext db) : ITeamEventRep
             .SelectMany(e => db.TeamMembers.Where(m => m.TeamId == e.TeamId && !e.Rsvps.Any(r => r.PlayerId == m.PlayerId)))
             .CountAsync(ct);
 
+    public async Task RemoveUpcomingAnswersAsync(Guid teamId, Guid playerId, DateTimeOffset afterUtc, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""SELECT 1 FROM "TeamEvents" WHERE "TeamId" = {teamId} AND "StartUtc" > {afterUtc} ORDER BY "Id" FOR UPDATE""", ct);
+        db.EventRsvps.RemoveRange(await db.EventRsvps
+            .Where(r => r.PlayerId == playerId && db.TeamEvents.Any(e => e.Id == r.EventId && e.TeamId == teamId && e.StartUtc > afterUtc))
+            .ToListAsync(ct));
+    }
+
     public async Task<IReadOnlyList<TeamEvent>> ListStartedAsync(Guid teamId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct) =>
         await db.TeamEvents.AsNoTracking().Include(e => e.Rsvps)
             .Where(e => e.TeamId == teamId && !e.IsCancelled && e.StartUtc >= fromUtc && e.StartUtc < toUtc)

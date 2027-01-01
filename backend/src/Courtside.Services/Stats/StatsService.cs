@@ -108,13 +108,28 @@ internal sealed class StatsService(
                 FreeThrowsAttempted = l.FreeThrowsAttempted,
             });
         }
-        games.Add(game);
-        await unitOfWork.SaveChangesAsync(ct);
+        await unitOfWork.ExecuteSeriallyAsync(async opCt =>
+        {
+            // Under the team's lock a double click's second request sees the first one's game.
+            await teams.LockAsync(teamId, opCt);
+            if ((await games.ListOnDayAsync(teamId, game.PlayedOn, opCt)).Any(g => IsSameGame(g, game)))
+            {
+                throw new ConflictException(ServerText.DuplicateGame);
+            }
+            games.Add(game);
+        }, ct);
 
         // The roster was read without tracking, so names come from it rather than from a navigation EF would try to insert.
         var dto = ToDto(game, roster.ToDictionary(r => r.Key, r => r.Value.JerseyNumber));
         return dto with { Lines = [.. dto.Lines.Select(l => l with { PlayerName = roster[l.PlayerId].Player!.FullName })] };
     }
+
+    /// <summary>Same opponent, score and box score on one day: the form was sent twice. Two games on a day differ somewhere.</summary>
+    private static bool IsSameGame(TeamGame a, TeamGame b) =>
+        a.Opponent == b.Opponent && a.TeamScore == b.TeamScore && a.OpponentScore == b.OpponentScore
+        && a.Lines.Count == b.Lines.Count
+        && a.Lines.ToDictionary(l => l.PlayerId, StatMath.ToInput) is var lines
+        && b.Lines.All(l => lines.TryGetValue(l.PlayerId, out var stats) && stats == StatMath.ToInput(l));
 
     public async Task DeleteGameAsync(CurrentUser user, Guid teamId, Guid gameId, CancellationToken ct)
     {
