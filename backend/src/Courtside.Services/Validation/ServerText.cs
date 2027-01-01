@@ -10,6 +10,10 @@ namespace Courtside.Services.Validation;
 public static class ServerText
 {
     public const string DemoReadOnly = "Demo accounts are shared and cannot be changed.";
+    public const string DemoOthersBooking = "The demo account can't change bookings made by other people.";
+
+    /// <summary>Shown to the demo accounts instead of a real person's name.</summary>
+    public const string Guest = "Guest";
     public const string BookingTooFarAhead = "Bookings can be made at most a year ahead.";
     public const string BirthDateInFuture = "Birth date can't be in the future.";
     public const string PointsExceedScore = "Players' points add up to more than the team score.";
@@ -17,6 +21,8 @@ public static class ServerText
     public const string HalvesInUse = "This court has upcoming half-court bookings. Cancel or move them before turning off half-court booking.";
 
     public const string MoveTooLate = "Too close to the start to move this booking. Ask the hall manager.";
+
+    public const string TooManyUpcomingBookings = "You already have 5 upcoming bookings. Cancel one, or wait until one has passed.";
 
     public const string BookingChanged = "This booking changed since you opened it. Check it again.";
     public const string RejectHasPayments = "This booking has payments. Approve it, or move it to another time.";
@@ -91,12 +97,17 @@ public static class ServerText
         ["This court can only be booked as a whole."] = "את המגרש הזה אפשר להזמין רק בשלמותו.",
         ["Bookings cannot start in the past."] = "אי אפשר להזמין לשעה שכבר עברה.",
         [DemoReadOnly] = "חשבונות הדמו משותפים לכל המבקרים ולכן אי אפשר לשנות אותם.",
+        [DemoOthersBooking] = "חשבון הדמו לא יכול לשנות הזמנות של אנשים אחרים.",
+        [Guest] = "אורח",
         [BookingTooFarAhead] = "אפשר להזמין עד שנה מראש.",
         [BirthDateInFuture] = "תאריך הלידה לא יכול להיות בעתיד.",
         [PointsExceedScore] = "סכום הנקודות של השחקנים גבוה מהתוצאה של הקבוצה.",
         [DuplicateMessage] = "ההודעה הזו נשלחה הרגע. יש להמתין כמה שניות לפני שליחה חוזרת.",
         [HalvesInUse] = "למגרש יש הזמנות עתידיות של חצי מגרש. יש לבטל או להזיז אותן לפני ביטול האפשרות.",
         [MoveTooLate] = "קרוב מדי לתחילת ההזמנה בשביל להזיז אותה. אפשר לפנות למנהל האולם.",
+        ["'to' must be after 'from' and the range can be at most {0} days."] = "תאריך הסיום חייב להיות אחרי תאריך ההתחלה, והטווח יכול להיות עד {0} ימים.",
+        ["Amount exceeds the outstanding balance ({0:0.00})."] = "הסכום גבוה מהיתרה לתשלום ({0:0.00}).",
+        [TooManyUpcomingBookings] = "כבר יש לך 5 הזמנות עתידיות. אפשר לבטל אחת מהן, או לחכות שאחת תעבור.",
         [BookingChanged] = "ההזמנה השתנתה מאז שפתחת אותה. יש לבדוק אותה שוב.",
         [RejectHasPayments] = "להזמנה הזו יש תשלומים. אפשר לאשר אותה או להעביר אותה למועד אחר.",
         [EventTimeChanged] = "מועד האירוע השתנה. יש לבדוק את המועד החדש ולענות שוב.",

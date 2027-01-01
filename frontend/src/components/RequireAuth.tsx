@@ -19,7 +19,7 @@ export function RequireAuth({ children, roles }: RequireAuthProps) {
     return <BallLoader label={t('טוען…')} />
   }
   if (!user) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
   }
   if (roles && !roles.includes(user.role)) {
     return (

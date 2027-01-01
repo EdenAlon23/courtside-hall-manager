@@ -39,7 +39,8 @@ public sealed record ExportPlayerCardDto(
     ConsentGivenBy? ConsentGivenBy,
     IReadOnlyList<string> Teams);
 
-public sealed record ExportBookingDto(Guid Id, string Court, string? Team, DateTimeOffset StartUtc, DateTimeOffset EndUtc, BookingStatus Status, decimal Price);
+public sealed record ExportBookingDto(
+    Guid Id, string Court, string? Team, DateTimeOffset StartUtc, DateTimeOffset EndUtc, BookingStatus Status, decimal Price, string? Notes, string? CancellationReason);
 
 public sealed record ExportMessageDto(DateTimeOffset At, string? Team, string? Subject, string Body);
 

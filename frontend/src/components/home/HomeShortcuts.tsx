@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import type { UserRole } from '../../models/auth'
+import { NEW_BOOKING_PATH } from '../../utils/bookingDraft'
 import { Icon, type IconName } from '../Icon'
 import { t } from '../../i18n'
 
@@ -10,25 +11,27 @@ interface Shortcut {
 }
 
 function shortcutsFor(role: UserRole): Shortcut[] {
-  const calendar: Shortcut = { to: '/calendar', label: t('יומן האולם'), icon: 'calendar' }
+  const book: Shortcut = { to: NEW_BOOKING_PATH, label: t('הזמנת מגרש'), icon: 'plus' }
   switch (role) {
     case 'Player':
       return [
+        book,
+        { to: '/bookings', label: t('ההזמנות שלי'), icon: 'bookings' },
         { to: '/schedule', label: t('הלו״ז שלי'), icon: 'schedule' },
         { to: '/inbox', label: t('הודעות'), icon: 'mail' },
-        calendar,
+        { to: '/calendar', label: t('יומן האולם'), icon: 'calendar' },
         { to: '/stats', label: t('סטטיסטיקה'), icon: 'stats' },
       ]
     case 'Coach':
       return [
-        { ...calendar, label: t('הזמנת מגרש') },
+        book,
         { to: '/bookings', label: t('ההזמנות שלי'), icon: 'bookings' },
         { to: '/teams', label: t('הקבוצות שלי'), icon: 'teams' },
         { to: '/stats', label: t('סטטיסטיקה'), icon: 'stats' },
       ]
     case 'Admin':
       return [
-        { ...calendar, label: t('הזמנת מגרש') },
+        book,
         { to: '/admin/users', label: t('ניהול משתמשים'), icon: 'users' },
         { to: '/admin/settings', label: t('הגדרות אולם'), icon: 'settings' },
         { to: '/admin/audit', label: t('יומן ביקורת'), icon: 'audit' },

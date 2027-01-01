@@ -7,6 +7,7 @@ import { FormAlert } from '../components/FormAlert'
 import { FormField } from '../components/FormField'
 import { useAuth } from '../hooks/useAuth'
 import { loginSchema, type LoginForm } from '../schemas/authSchemas'
+import { returnPath } from '../utils/returnPath'
 import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n'
 
@@ -22,7 +23,7 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [error, setError] = useState<unknown>(null)
-  const from = (location.state as { from?: string } | null)?.from ?? '/'
+  const from = returnPath(location.state)
 
   const { register, handleSubmit, formState } = useForm<LoginForm>({ resolver: zodResolver(loginSchema) })
 
@@ -104,7 +105,7 @@ export function LoginPage() {
 
       <p className="text-center text-sm">
         {t('אין לך חשבון?')}{' '}
-        <Link to="/register" className="font-semibold text-brand-700 underline">
+        <Link to="/register" state={{ from }} className="font-semibold text-brand-700 underline">
           {t('הרשמה')}
         </Link>
       </p>

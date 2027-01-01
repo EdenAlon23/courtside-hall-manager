@@ -24,6 +24,14 @@ internal sealed class UserRepository(CourtsideDbContext db) : IUserRepository
         return await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
     }
 
+    public async Task<(bool IsActive, UserRole Role)?> LockBookerAsync(Guid id, CancellationToken ct)
+    {
+        // NO KEY: an insert that refers to this user (a foreign key check) doesn't wait for it. A plain FOR UPDATE would
+        // deadlock with the same person's team booking, which holds the court when it gets to that check.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""SELECT 1 FROM "Users" WHERE "Id" = {id} FOR NO KEY UPDATE""", ct);
+        return await GetAuthStateAsync(id, ct);
+    }
+
     // Any constant that no other advisory lock uses; the booking locks have two keys, so they never collide with it.
     private const long AdminChangesLockKey = 0x0C0B_0002;
 
@@ -190,6 +198,21 @@ internal sealed class BookingRepository(CourtsideDbContext db) : IBookingReposit
         Filter(db.Bookings, query)
             .CountAsync(b => b.StartUtc > query.FromUtc && (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed), ct);
 
+    public Task<int> CountUpcomingPrivateAsync(Guid userId, DateTimeOffset nowUtc, CancellationToken ct) =>
+        UpcomingPrivate(userId, nowUtc).CountAsync(ct);
+
+    public async Task<IReadOnlyList<Booking>> ListUpcomingPrivateForUpdateAsync(Guid userId, DateTimeOffset nowUtc, CancellationToken ct)
+    {
+        // Lock first, read after: the read then sees what a move or a cancellation that was still running has committed.
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""SELECT 1 FROM "Bookings" WHERE "BookedByUserId" = {userId} AND "TeamId" IS NULL AND "StartUtc" > {nowUtc} ORDER BY "Id" FOR UPDATE""", ct);
+        return await UpcomingPrivate(userId, nowUtc).ToListAsync(ct);
+    }
+
+    private IQueryable<Booking> UpcomingPrivate(Guid userId, DateTimeOffset nowUtc) =>
+        db.Bookings.Where(b => b.TeamId == null && b.BookedByUserId == userId && b.StartUtc > nowUtc
+            && (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed));
+
     public Task<int> CountPendingAsync(DateTimeOffset nowUtc, CancellationToken ct) =>
         db.Bookings.CountAsync(b => b.Status == BookingStatus.Pending && b.StartUtc > nowUtc, ct);
 
@@ -205,10 +228,12 @@ internal sealed class BookingRepository(CourtsideDbContext db) : IBookingReposit
         {
             bookings = bookings.Where(b => b.TeamId == teamId);
         }
-        if (query.VisibleToCoachId is { } coachId)
+        if (query.VisibleToUserId is { } userId)
         {
             // BR-05, the same rule as BookingMappings.CanManage: a team's booking belongs to its current coach, whoever made it.
-            bookings = bookings.Where(b => b.TeamId == null ? b.BookedByUserId == coachId : b.Team!.CoachUserId == coachId);
+            bookings = query.IncludeCoachedTeams
+                ? bookings.Where(b => b.TeamId == null ? b.BookedByUserId == userId : b.Team!.CoachUserId == userId)
+                : bookings.Where(b => b.TeamId == null && b.BookedByUserId == userId);
         }
 
         return bookings;

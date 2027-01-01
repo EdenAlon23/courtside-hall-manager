@@ -1,13 +1,8 @@
 import { useMemo } from 'react'
-import { Link } from 'react-router'
-import type { CourtArea, CourtAvailability, IsoDate } from '../models/booking'
-import { courtAreaLabel } from '../utils/bookingLabels'
+import type { CourtAvailability } from '../models/booking'
 import { summarizeCourtDay, type CourtDaySummary } from '../utils/courtSummary'
-import { formatDayHeading, timeRange } from '../utils/hallTime'
 import { BallIcon } from './BallLoader'
-import { Button } from './Button'
 import { CourtDiagram } from './CourtDiagram'
-import { Modal } from './Modal'
 import { t } from '../i18n'
 
 const OPEN_FILL = 'rgba(34, 197, 94, 0.16)'
@@ -29,7 +24,7 @@ interface CourtPickerProps {
 
 /**
  * The hall's courts as pictures. Each card draws its court, shows how open the day is and, while there is room left,
- * a ball dribbling across it. Tapping a card opens that court's availability (see CourtAvailabilityDialog).
+ * a ball dribbling across it. Tapping a card opens that court's availability and lets you book it (see CourtWindow).
  */
 export function CourtPicker({ courts, activeCourtId, onOpen }: CourtPickerProps) {
   return (
@@ -95,7 +90,7 @@ function CourtCard({ court, index, isActive, onOpen }: { court: CourtAvailabilit
         <div className="mt-1.5 flex items-center justify-between gap-2 sm:mt-2.5">
           <span className="truncate font-bold">{court.courtName}</span>
           <span className={`flex shrink-0 items-center gap-1.5 text-xs font-semibold ${look.text}`}>
-            <span className={`size-2 rounded-full ${look.bar} ${isOpen ? 'animate-pulse' : ''}`} aria-hidden="true" />
+            <span className={`size-2 rounded-full ${look.bar} ${isOpen ? 'animate-pulse-brief' : ''}`} aria-hidden="true" />
             {look.label}
           </span>
         </div>
@@ -107,115 +102,5 @@ function CourtCard({ court, index, isActive, onOpen }: { court: CourtAvailabilit
         </p>
       </button>
     </div>
-  )
-}
-
-interface CourtAvailabilityDialogProps {
-  court: CourtAvailability
-  date: IsoDate
-  canBook: boolean
-  /** A signed-in player cannot book, so "log in to book" would lead nowhere. */
-  isSignedIn: boolean
-  onBook: (startTime: string, area: CourtArea) => void
-  onShowInCalendar: () => void
-  onClose: () => void
-}
-
-/** One court's day in a popup: the free windows, every bookable start time, and a way to book it. */
-export function CourtAvailabilityDialog({ court, date, canBook, isSignedIn, onBook, onShowInCalendar, onClose }: CourtAvailabilityDialogProps) {
-  const summary = useMemo(() => summarizeCourtDay(court), [court])
-  const look = tone(summary)
-  const first = summary.starts[0]
-  const halfOnly = summary.halfFree > 0
-
-  return (
-    <Modal title={court.courtName} onClose={onClose}>
-      <p className="-mt-2 text-sm text-slate-500">{formatDayHeading(date)}</p>
-
-      <CourtDiagram
-        drawLines
-        halfAFill={summary.ranges.length > 0 ? OPEN_FILL : TAKEN_FILL}
-        halfBFill={summary.ranges.length > 0 ? OPEN_FILL : TAKEN_FILL}
-        className="overflow-hidden rounded-xl ring-1 ring-slate-200"
-      >
-        <span className="absolute inset-0 flex items-center justify-center">
-          <span className={`rounded-full bg-night/80 px-3 py-1 text-sm font-bold ${look.text}`}>
-            {summary.ranges.length > 0
-              ? t('{count} משבצות פנויות', { count: summary.fullFree + summary.halfFree })
-              : t('אין משבצות פנויות')}
-          </span>
-        </span>
-      </CourtDiagram>
-
-      {summary.ranges.length > 0 ? (
-        <>
-          <section className="space-y-2">
-            <h3 className="text-sm font-semibold">{t('חלונות פנויים')}</h3>
-            <ul className="flex flex-wrap gap-2">
-              {summary.ranges.map((range) => (
-                <li
-                  key={`${range.start}-${range.area}`}
-                  className="rounded-full bg-emerald-50 px-3 py-1 text-sm text-emerald-700 ring-1 ring-emerald-200"
-                >
-                  {timeRange(range.start, range.end)}
-                  {range.area !== 'Full' ? ` · ${courtAreaLabel(range.area)}` : ''}
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="space-y-2">
-            <h3 className="text-sm font-semibold">{canBook ? t('בחרו שעת התחלה להזמנה') : t('שעות התחלה פנויות')}</h3>
-            <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6">
-              {summary.starts.map((start) =>
-                canBook ? (
-                  <button
-                    key={start.time}
-                    type="button"
-                    onClick={() => onBook(start.time, start.area)}
-                    className="min-h-10 rounded-lg text-sm tabular-nums ring-1 ring-emerald-200/70 transition hover:-translate-y-px hover:bg-emerald-50 hover:ring-emerald-700/60"
-                  >
-                    {start.area !== 'Full' ? '½ ' : ''}
-                    {start.time}
-                  </button>
-                ) : (
-                  <span
-                    key={start.time}
-                    className="flex min-h-10 items-center justify-center rounded-lg text-sm tabular-nums ring-1 ring-slate-200"
-                  >
-                    {start.area !== 'Full' ? '½ ' : ''}
-                    {start.time}
-                  </span>
-                ),
-              )}
-            </div>
-            {halfOnly ? <p className="text-xs text-slate-500">{t('½ = רק חצי מהמגרש פנוי בשעה הזו.')}</p> : null}
-          </section>
-        </>
-      ) : (
-        <p className="text-sm text-slate-600">{t('המגרש תפוס לכל היום. נסו מגרש אחר או יום אחר.')}</p>
-      )}
-
-      <div className="flex flex-wrap justify-end gap-2 pt-1">
-        <Button variant="ghost" onClick={onClose}>
-          {t('סגירה')}
-        </Button>
-        <Button variant="secondary" onClick={onShowInCalendar}>
-          {t('הצגה ביומן')}
-        </Button>
-        {canBook ? (
-          first ? (
-            <Button onClick={() => onBook(first.time, first.area)}>{t('להזמנת המגרש')}</Button>
-          ) : null
-        ) : isSignedIn ? null : (
-          <Link
-            to="/login"
-            className="inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-4 font-semibold text-snow shadow-glow hover:bg-brand-800"
-          >
-            {t('התחברו כדי להזמין')}
-          </Link>
-        )}
-      </div>
-    </Modal>
   )
 }

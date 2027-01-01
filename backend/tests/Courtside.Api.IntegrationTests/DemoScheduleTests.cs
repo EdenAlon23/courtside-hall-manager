@@ -388,4 +388,47 @@ public sealed class DemoScheduleRefresherTests(CourtsideApiFactory factory) : IC
         Assert.True(result.Answers > 0);
         Assert.Equal(0, await InDbAsync(db => db.EventRsvps.CountAsync(r => r.PlayerId == added)));
     }
+
+    /// <summary>Every visitor shares the demo player's five bookings, so old ones make room for the next visitor.</summary>
+    [Fact]
+    public async Task TheDemoPlayersOldPrivateBookings_AreReleased_AndNobodyElsesIsTouched()
+    {
+        var clock = new ShiftedClock(1100);
+        var (released, kept) = await InDbAsync(async db =>
+        {
+            var users = await db.Users.Where(u => u.Email.EndsWith("@courtside.demo")).ToDictionaryAsync(u => u.Email, u => u.Id);
+            var (player, coach, admin) = (users["player@courtside.demo"], users["coach@courtside.demo"], users["admin@courtside.demo"]);
+            var teamId = await db.Teams.Where(t => t.Name == "הפועל נוער (דמו)").Select(t => t.Id).SingleAsync();
+            var now = clock.UtcNow;
+            // A real person, with a name and an address as close to the demo player's as they can get.
+            var person = new User { Id = Guid.CreateVersion7(), FullName = "עומר השחקן (דמו)", Email = "xplayer@courtside.demo.test", PasswordHash = "x", Role = UserRole.Player, CreatedAt = now, UpdatedAt = now };
+            var court = new Court { Id = Guid.CreateVersion7(), Name = "Release", HourlyRate = 1m, SortOrder = 99, CreatedAt = now, UpdatedAt = now };
+            db.AddRange(person, court);
+            var slot = 0;
+            Guid Add(Guid userId, double createdHoursAgo, BookingStatus status = BookingStatus.Confirmed, Guid? team = null, DateTimeOffset? start = null)
+            {
+                var row = VisitorBooking(court.Id, userId, start ?? now.AddHours(1 + (2 * slot++)), 60);
+                (row.CreatedAt, row.Status, row.TeamId) = (now.AddHours(-createdHoursAgo), status, team);
+                db.Bookings.Add(row);
+                return row.Id;
+            }
+            return (
+                new[] { Add(player, 2.1), Add(player, 48, BookingStatus.Pending) },
+                new[]
+                {
+                    Add(player, 1.9), Add(player, 48, team: teamId), Add(player, 48, start: now.AddHours(-0.5)),
+                    Add(coach, 48), Add(admin, 48), Add(person.Id, 48), Add(person.Id, 48, BookingStatus.Pending),
+                });
+        });
+        Task<Dictionary<Guid, Booking>> RowsAsync(Guid[] ids) => InDbAsync(db => db.Bookings.AsNoTracking().Where(b => ids.Contains(b.Id)).ToDictionaryAsync(b => b.Id));
+        var before = await RowsAsync(kept);
+
+        var first = await RefreshAsync(clock);
+        var second = await RefreshAsync(clock);
+
+        Assert.Equal((2, 0), (first.Released, second.Released));
+        Assert.All(await RowsAsync(released), b => Assert.Equal((BookingStatus.Cancelled, false, clock.UtcNow.ToUnixTimeMilliseconds()),
+            (b.Value.Status, b.Value.IsLateCancellation, b.Value.CancelledAt!.Value.ToUnixTimeMilliseconds())));
+        Assert.All(await RowsAsync(kept), b => Assert.Equal((before[b.Key].Status, before[b.Key].Version), (b.Value.Status, b.Value.Version)));
+    }
 }

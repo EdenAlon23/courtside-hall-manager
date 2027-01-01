@@ -5,11 +5,13 @@ import { isEndpointMissing } from '../../services/apiClient'
 import { formatDayHeading, todayInHall } from '../../utils/hallTime'
 import { greetingName } from '../../utils/home'
 import { BallLoader } from '../BallLoader'
+import { BookCourtLink } from '../booking/BookCourtLink'
 import { Button } from '../Button'
 import { PageHeader } from '../PageHeader'
 import { AdminHome } from './AdminHome'
 import { CoachHome } from './CoachHome'
 import { HomeShortcuts } from './HomeShortcuts'
+import { NextBookings } from './NextBookings'
 import { PlayerHome } from './PlayerHome'
 import { t } from '../../i18n'
 
@@ -23,6 +25,7 @@ export function HomeDashboard({ user }: { user: User }) {
   return (
     <div className="space-y-6">
       <PageHeader title={t('שלום, {name}', { name: greetingName(user.fullName) })} subtitle={formatDayHeading(home.data?.date ?? todayInHall())} />
+      {user.role === 'Player' ? <BookCourtLink className="min-h-14 w-full text-lg sm:w-auto sm:px-10" /> : null}
       {home.data ? <RoleHome user={user} home={home.data} /> : null}
       {home.isPending ? <BallLoader label={t('טוען את היום שלך…')} /> : null}
       {home.isError && !home.data && !isEndpointMissing(home.error) ? (
@@ -33,6 +36,7 @@ export function HomeDashboard({ user }: { user: User }) {
           </Button>
         </div>
       ) : null}
+      {user.role === 'Player' ? <NextBookings /> : null}
       <HomeShortcuts role={user.role} />
     </div>
   )

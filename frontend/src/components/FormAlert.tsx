@@ -16,7 +16,7 @@ function messageFor(error: unknown): string {
 }
 
 /** Turns an API error into a short Hebrew message for the top of a form. */
-export function FormAlert({ error }: { error: unknown }) {
+export function FormAlert({ error, message }: { error: unknown; /** The server's own words, where they are known to fit. */ message?: string | null }) {
   if (!error) return null
   if (isEndpointMissing(error)) {
     return (
@@ -25,10 +25,9 @@ export function FormAlert({ error }: { error: unknown }) {
       </p>
     )
   }
-  const message = messageFor(error)
   return (
     <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-red-200">
-      {message}
+      {message ?? messageFor(error)}
     </p>
   )
 }

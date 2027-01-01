@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { UserRole } from '../models/auth'
 import type { HomeSummary } from '../models/home'
 import { ApiError } from '../services/apiClient'
+import { bookingService } from '../services/bookingService'
 import { courtService } from '../services/courtService'
 import { homeService } from '../services/homeService'
 import { eventService } from '../services/teamService'
@@ -14,6 +15,7 @@ import { HomePage } from './HomePage'
 
 vi.mock('../services/homeService', () => ({ homeService: { summary: vi.fn() } }))
 vi.mock('../services/teamService', () => ({ eventService: { rsvp: vi.fn(), rsvps: vi.fn() }, teamService: {}, messageService: {} }))
+vi.mock('../services/bookingService', () => ({ bookingService: { list: vi.fn() } }))
 vi.mock('../services/courtService', () => ({ courtService: { getSettings: vi.fn() } }))
 
 const summary = vi.mocked(homeService.summary)
@@ -34,6 +36,7 @@ const tile = (label: RegExp) => screen.findByRole('link', { name: label })
 
 beforeEach(() => {
   vi.mocked(courtService.getSettings).mockResolvedValue(hallSettings)
+  vi.mocked(bookingService.list).mockResolvedValue([])
 })
 afterEach(() => vi.resetAllMocks())
 
@@ -100,6 +103,36 @@ describe('HomePage for a player', () => {
   })
 })
 
+describe('HomePage for a player: booking a court', () => {
+  it('has the button even when the summary does not load, and the shortcuts to book and to my bookings', async () => {
+    renderHome('Player', new ApiError(500, 'boom'))
+    const links = await screen.findAllByRole('link', { name: 'הזמנת מגרש' })
+    expect(links.map((link) => link.getAttribute('href'))).toContain('/calendar?book=new')
+    const shortcuts = within(screen.getByRole('navigation', { name: 'קיצורי דרך' }))
+    expect(shortcuts.getByRole('link', { name: 'הזמנת מגרש' })).toHaveAttribute('href', '/calendar?book=new')
+    expect(shortcuts.getByRole('link', { name: 'ההזמנות שלי' })).toHaveAttribute('href', '/bookings')
+  })
+
+  it('lists the next three bookings that are still on, soonest first', async () => {
+    const on = (day: number, overrides = {}) =>
+      makeBooking({
+        id: `d${day}`,
+        teamId: null,
+        teamName: null,
+        startUtc: `2099-01-0${day}T18:00:00Z`,
+        endUtc: `2099-01-0${day}T20:00:00Z`,
+        startLocal: `2099-01-0${day}T20:00:00`,
+        endLocal: `2099-01-0${day}T22:00:00`,
+        ...overrides,
+      })
+    vi.mocked(bookingService.list).mockResolvedValue([on(5), on(4), on(1, { status: 'Cancelled' }), on(3), on(2, { status: 'Pending' })])
+    renderHome('Player', makeHome())
+    const section = within(await screen.findByRole('region', { name: 'ההזמנות הבאות שלך' }))
+    await waitFor(() => expect(section.getAllByRole('listitem')).toHaveLength(3))
+    expect(section.getAllByRole('listitem').map((row) => /\d+ בינואר/.exec(row.textContent ?? '')?.[0])).toEqual(['2 בינואר', '3 בינואר', '4 בינואר'])
+  })
+})
+
 describe('HomePage for a coach', () => {
   it('shows the week tiles, today in time order and the next event with who is coming', async () => {
     renderHome(
@@ -125,7 +158,7 @@ describe('HomePage for a coach', () => {
     renderHome('Coach', makeHome({ coach: { teamCount: 0, upcomingBookings: 0, missingAnswers: 0 } }))
     const today = within(await screen.findByRole('region', { name: 'ההזמנות של היום' }))
     expect(today.getByText('אין הזמנות היום.')).toBeInTheDocument()
-    expect(today.getByRole('link', { name: 'הזמנת מגרש' })).toHaveAttribute('href', '/calendar')
+    expect(today.getByRole('link', { name: 'הזמנת מגרש' })).toHaveAttribute('href', '/calendar?book=new')
   })
 })
 
@@ -163,7 +196,7 @@ describe('HomePage when the summary does not load', () => {
     await waitFor(() => expect(screen.queryByText('טוען את היום שלך…')).not.toBeInTheDocument())
     const shortcuts = within(screen.getByRole('navigation', { name: 'קיצורי דרך' }))
     expect(shortcuts.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-      '/calendar',
+      '/calendar?book=new',
       '/admin/users',
       '/admin/settings',
       '/admin/audit',

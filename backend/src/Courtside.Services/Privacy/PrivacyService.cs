@@ -5,6 +5,7 @@ using Courtside.Core.Dtos;
 using Courtside.Core.Entities;
 using Courtside.Core.Enums;
 using Courtside.Core.Exceptions;
+using Courtside.Services.Bookings;
 using Courtside.Services.Validation;
 
 using FluentValidation;
@@ -16,7 +17,7 @@ public interface IPrivacyService
 {
     Task<MyDataExportDto> ExportMyDataAsync(Guid userId, CancellationToken ct);
 
-    /// <summary>Anonymizes the account, deletes the player card it owns and every session. Asks for the password again.</summary>
+    /// <summary>Anonymizes the account, cancels its upcoming private bookings, deletes the player card it owns and every session. Asks for the password again.</summary>
     Task DeleteMyAccountAsync(Guid userId, DeleteAccountRequest request, CancellationToken ct);
 }
 
@@ -25,6 +26,8 @@ internal sealed class PrivacyService(
     IPlayerRepository players,
     IPrivacyRepository privacy,
     ITeamRepository teams,
+    IBookingRepository bookings,
+    IHallSettingsRepository hallSettings,
     IUnitOfWork unitOfWork,
     IPasswordHasher passwordHasher,
     IValidator<DeleteAccountRequest> deleteValidator,
@@ -100,6 +103,15 @@ internal sealed class PrivacyService(
                 card.UserId = null;
                 card.UpdatedAt = now;
             }
+        }
+
+        // An account that no longer exists must not hold a court. Only private bookings: a team's belong to the team.
+        // Their free text goes from all of them, the past ones included.
+        await privacy.ClearPrivateBookingTextAsync(user.Id, now, ct);
+        var settings = await hallSettings.GetAsync(ct);
+        foreach (var booking in await bookings.ListUpcomingPrivateForUpdateAsync(user.Id, now, ct))
+        {
+            booking.Cancel(reason: null, BookingRules.IsLateCancellation(booking, now, settings.CancellationHours), now);
         }
 
         // Bookings and payments stay (7-year accounting records) but now point to an anonymous row.

@@ -8,9 +8,9 @@ How Courtside meets the Israeli Privacy Protection Law (including Amendment 13, 
 | Sign-up accepts the notice | `RegisterRequest.AcceptedPrivacyPolicy` must be true; stored in `Users.PrivacyAcceptedAt` |
 | Players the coach enters (no account) | The coach confirms the player or a parent was told (`AddPlayerToTeamRequest.PrivacyNoticeGiven`, stored in `Players.PrivacyNoticeAt`) |
 | SMS/WhatsApp consent, incl. minors | `Players.ConsentMessaging`, `ConsentAt`, `ConsentGivenBy` (Player/Guardian), `ConsentRecordedByUserId` |
-| Right of access (section 13) | `GET /api/v1/me/data` → "Download my data (JSON)" on the profile page |
+| Right of access (section 13) | `GET /api/v1/me/data` → "Download my data (JSON)" on the profile page, including the notes written on bookings |
 | Right to correction (section 14) | `PUT /api/v1/auth/me` (name, phone); the coach edits player cards |
-| Deletion | `POST /api/v1/me/delete` (password required): account anonymized, sessions and AI logs deleted, own player card deleted or unlinked. Removing a player from their last team hard-deletes the card and its delivery rows |
+| Deletion | `POST /api/v1/me/delete` (password required): account anonymized, sessions and AI logs deleted, own player card deleted or unlinked, upcoming private bookings cancelled and the free text on private bookings cleared. Removing a player from their last team hard-deletes the card and its delivery rows |
 | Retention | `RetentionWorker` → `DataRetentionService`: expired refresh tokens (+ IP) after 30 days, messages after 12 months, AI usage after 90 days, orphan player cards after 30 days. Bookings/payments: 7 years, anonymized on account deletion |
 | Data minimization for AI | No phone numbers sent to Claude; prompt text never stored (`AiUsageLog` keeps counts only) |
 | Security (basic level) | Argon2id, hashed rotating refresh tokens, HTTPS + HSTS + strict CSP, role-based access (`TeamAccess.CanManage`) |

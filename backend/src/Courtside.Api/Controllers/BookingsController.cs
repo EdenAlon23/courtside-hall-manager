@@ -14,7 +14,7 @@ namespace Courtside.Api.Controllers;
 [Authorize]
 public sealed class BookingsController(IBookingService bookingService, IPaymentService paymentService) : ControllerBase
 {
-    /// <summary>Bookings in a UTC range (default: from yesterday, 7 days). Admin sees all; a coach sees their own and their teams'.</summary>
+    /// <summary>Bookings in a UTC range (default: from yesterday, 7 days). Admin sees all; a coach sees their own and their teams'; a player only their own.</summary>
     [HttpGet]
     public Task<IReadOnlyList<BookingDto>> List(
         [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, [FromQuery] Guid? courtId, [FromQuery] Guid? teamId, CancellationToken ct) =>
@@ -23,16 +23,23 @@ public sealed class BookingsController(IBookingService bookingService, IPaymentS
     [HttpGet("{id:guid}")]
     public Task<BookingDetailsDto> Get(Guid id, CancellationToken ct) => bookingService.GetAsync(User.ToCurrentUser(), id, ct);
 
-    /// <summary>Creates a booking. 409 with conflicts and alternatives when the slot is taken.</summary>
+    /// <summary>Creates a booking. 409 with conflicts and alternatives when the slot is taken; a plain 409 at a player's booking limit.</summary>
     [HttpPost]
-    [Authorize(Policy = Policies.CoachOrAdmin)]
     [ProducesResponseType<BookingDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<BookingDto>> Create(CreateBookingRequest request, CancellationToken ct)
     {
         var booking = await bookingService.CreateAsync(User.ToCurrentUser(), request, ct);
         return CreatedAtAction(nameof(Get), new { id = booking.Id }, booking);
     }
+
+    /// <summary>The price, initial status and availability of a booking, with the same checks as creating it. Saves nothing.</summary>
+    [HttpPost("preview")]
+    [ProducesResponseType<BookingPreviewDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public Task<BookingPreviewDto> Preview(CreateBookingRequest request, CancellationToken ct) =>
+        bookingService.PreviewAsync(User.ToCurrentUser(), request, ct);
 
     /// <summary>Weekly series. With dryRun=true nothing is saved and every date is returned as Available/Conflict/Past.</summary>
     [HttpPost("series")]
@@ -42,12 +49,10 @@ public sealed class BookingsController(IBookingService bookingService, IPaymentS
 
     /// <summary>Moves a booking (court, time or length) and recalculates its price.</summary>
     [HttpPatch("{id:guid}")]
-    [Authorize(Policy = Policies.CoachOrAdmin)]
     public Task<BookingDto> Update(Guid id, UpdateBookingRequest request, CancellationToken ct) =>
         bookingService.UpdateAsync(User.ToCurrentUser(), id, request, ct);
 
     [HttpPost("{id:guid}/cancel")]
-    [Authorize(Policy = Policies.CoachOrAdmin)]
     public Task<BookingDto> Cancel(Guid id, CancelBookingRequest request, CancellationToken ct) =>
         bookingService.CancelAsync(User.ToCurrentUser(), id, request, ct);
 
@@ -99,7 +104,8 @@ public sealed class ReportsController(IPaymentService paymentService, IUtilizati
 {
     /// <summary>Bookings whose price is not fully paid (including late cancellations).</summary>
     [HttpGet("outstanding-payments")]
-    public Task<OutstandingPaymentsReportDto> OutstandingPayments(CancellationToken ct) => paymentService.GetOutstandingAsync(ct);
+    public Task<OutstandingPaymentsReportDto> OutstandingPayments(CancellationToken ct) =>
+        paymentService.GetOutstandingAsync(User.ToCurrentUser(), ct);
 
     /// <summary>B8: booked vs. available hours by court, weekday and hour, for a hall-local date range (at most 92 days).</summary>
     [HttpGet("utilization")]

@@ -12,6 +12,8 @@ const HOME: NavItem = { to: '/', label: t('בית'), icon: 'home' }
 const CALENDAR: NavItem = { to: '/calendar', label: t('יומן'), icon: 'calendar' }
 const HALL: NavItem = { to: '/hall', label: t('האולם'), icon: 'hall' }
 const BOOKINGS: NavItem = { to: '/bookings', label: t('הזמנות'), icon: 'bookings' }
+/** In full where there is room; a player's desktop header is already full, so there it is the short one. */
+const MY_BOOKINGS: NavItem = { ...BOOKINGS, label: t('ההזמנות שלי') }
 const TEAMS: NavItem = { to: '/teams', label: t('קבוצות'), icon: 'teams' }
 const STATS: NavItem = { to: '/stats', label: t('סטטיסטיקה'), icon: 'stats' }
 const SCHEDULE: NavItem = { to: '/schedule', label: t('הלו״ז שלי'), icon: 'schedule' }
@@ -48,10 +50,10 @@ export function navigationFor(role: UserRole | null): Navigation {
     }
     case 'Player':
       return {
-        header: [HOME, SCHEDULE, CALENDAR, INBOX, HALL, STATS, COURTS],
+        header: [HOME, SCHEDULE, CALENDAR, BOOKINGS, INBOX, HALL, STATS, COURTS],
         management: [],
         bar: [HOME, SCHEDULE, CALENDAR, INBOX],
-        more: [HALL, COURTS, STATS, PROFILE, PRIVACY],
+        more: [MY_BOOKINGS, HALL, COURTS, STATS, PROFILE, PRIVACY],
       }
     case 'Coach':
     case 'Admin': {

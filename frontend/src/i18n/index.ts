@@ -23,10 +23,13 @@ function initialLang(): Lang {
 
 let currentLang: Lang = initialLang()
 
-// Set <html lang dir> as soon as the bundle runs, before React renders, so an English visitor never sees an RTL flash.
-if (typeof document !== 'undefined') {
+/** Everything about the page itself that depends on the language: <html lang dir> and the description in index.html. */
+function applyToDocument(): void {
   document.documentElement.lang = currentLang
-  document.documentElement.dir = currentLang === 'he' ? 'rtl' : 'ltr'
+  document.documentElement.dir = dirOf(currentLang)
+  document
+    .querySelector('meta[name="description"]')
+    ?.setAttribute('content', t('Courtside — ניהול אולם כדורסל: השכרת מגרשים, קבוצות, שחקנים ויומן'))
 }
 
 export const getLang = (): Lang => currentLang
@@ -34,7 +37,9 @@ export const getLang = (): Lang => currentLang
 /** BCP 47 locale for Intl formatting. en-GB writes "Wednesday 16 December", the order Israeli readers expect. */
 export const intlLocale = (): string => (currentLang === 'he' ? 'he-IL' : 'en-GB')
 
-export const dirOf = (lang: Lang): 'rtl' | 'ltr' => (lang === 'he' ? 'rtl' : 'ltr')
+export function dirOf(lang: Lang): 'rtl' | 'ltr' {
+  return lang === 'he' ? 'rtl' : 'ltr'
+}
 
 /** Saves the language and updates <html lang dir>; `t()` uses it from the next page load (see I18nProvider). */
 export function applyLang(lang: Lang): void {
@@ -44,8 +49,7 @@ export function applyLang(lang: Lang): void {
   } catch {
     // Not fatal: the choice just won't survive a reload.
   }
-  document.documentElement.lang = lang
-  document.documentElement.dir = dirOf(lang)
+  applyToDocument()
 }
 
 /**
@@ -57,3 +61,6 @@ export function t(source: string, vars?: Record<string, string | number>): strin
   if (!vars) return text
   return text.replace(/\{(\w+)\}/g, (match, name: string) => (name in vars ? String(vars[name]) : match))
 }
+
+// As soon as the bundle runs, before React renders, so an English visitor never sees an RTL flash.
+if (typeof document !== 'undefined') applyToDocument()

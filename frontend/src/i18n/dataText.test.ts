@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { applyLang } from './index'
-import { dataText, localizeData } from './dataText'
+import { dataText, localizeData, seedText } from './dataText'
 
 // The server files that store Hebrew data: the demo seed, the hall's seeded address and the event title bookings create.
 const serverSources = import.meta.glob(
@@ -50,6 +50,14 @@ describe('demo data in English', () => {
   it('replaces demo names inside longer text', () => {
     expect(dataText('Dear הפועל נוער players, see you on מגרש 2')).toBe('Dear Hapoel Youth players, see you on Court 2')
     expect(dataText('Hi נועם לוי (דמו)!')).toBe('Hi Noam Levi (demo)!')
+  })
+
+  it('leaves what people typed about a booking, and translates only the demo sentences when showing them', () => {
+    applyLang('en')
+    const booking = { notes: 'אימון במגרש 2 עם הפועל נוער', cancellationReason: 'מגרש 1', courtName: 'מגרש 1' }
+    expect(localizeData(booking)).toEqual({ ...booking, courtName: 'Court 1' })
+    expect(seedText('אירוע פרטי (דמו)')).toBe('Private event (demo)')
+    expect(seedText('מגרש 1')).toBe('מגרש 1')
   })
 
   it('localizes nested responses only in English', () => {

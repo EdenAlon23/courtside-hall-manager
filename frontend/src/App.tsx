@@ -45,7 +45,7 @@ export function App() {
                 <Route
                   path="/bookings"
                   element={
-                    <RequireAuth roles={['Admin', 'Coach']}>
+                    <RequireAuth>
                       <BookingsPage />
                     </RequireAuth>
                   }

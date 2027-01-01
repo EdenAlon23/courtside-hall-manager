@@ -55,7 +55,7 @@ describe('phone bottom bar', () => {
 
 describe('"more" sheet', () => {
   it.each([
-    ['Player', ['/hall', '/courts', '/stats', '/profile', '/privacy']],
+    ['Player', ['/bookings', '/hall', '/courts', '/stats', '/profile', '/privacy']],
     ['Coach', ['/hall', '/courts', '/stats', '/profile', '/privacy']],
     [
       'Admin',

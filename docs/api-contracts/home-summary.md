@@ -41,7 +41,8 @@ had to look for their own work. `backend-developer` and `frontend-developer` bui
 4. `eventsAwaitingMyAnswer`: events of the caller's teams **as a player** that start in the next 7 days, are not cancelled and have no
    answer from the caller. 0 without a player card.
 5. `todayBookings`: `Pending`, `Confirmed` and `Completed` bookings of `date` that the caller may see in `GET /bookings`, by start time,
-   then court order. Always `[]` for a player.
+   then court order. For a player: the private bookings they made
+   themselves (since [player-booking](player-booking.md); before that always `[]`).
 6. `coach` is `null` unless the role is `Coach`. `teamCount`: active teams they coach. `upcomingBookings`: active bookings they may see
    that start in the next 7 days. `missingAnswers`: over their teams' events in the next 7 days, the number of roster places without
    an answer.
@@ -56,7 +57,7 @@ had to look for their own work. `backend-developer` and `frontend-developer` bui
 
 - A greeting with the first name and today's date.
 - **Player**: the next event as the main card with the going / maybe / not going buttons right there, then how many more events wait for
-  an answer (link to `/schedule`), unread messages (link to `/inbox`).
+  an answer (link to `/schedule`), unread messages (link to `/inbox`), a "book a court" button and their next bookings.
 - **Coach**: today's bookings, the next event, and tiles: bookings this week (`/bookings`), missing answers (`/teams`), teams (`/teams`).
 - **Admin**: tiles for waiting approvals (`/bookings`), open debts (`/admin/payments`), utilization today and this week
   (`/admin/utilization`), and today's bookings by court. Shortcuts to users, settings and the audit log.

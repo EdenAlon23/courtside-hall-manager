@@ -79,7 +79,10 @@ internal static class AuthExtensions
 internal static class CurrentUserExtensions
 {
     public static CurrentUser ToCurrentUser(this ClaimsPrincipal principal) =>
-        new(principal.GetUserId(), Enum.TryParse<UserRole>(principal.FindFirstValue(ClaimTypes.Role), out var role) ? role : UserRole.Player);
+        new(
+            principal.GetUserId(),
+            Enum.TryParse<UserRole>(principal.FindFirstValue(ClaimTypes.Role), out var role) ? role : UserRole.Player,
+            principal.HasClaim(DemoClaims.Type, "true"));
 }
 
 public static class Policies

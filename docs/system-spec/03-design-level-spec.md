@@ -285,9 +285,10 @@ CREATE INDEX "IX_Bookings_Team_Start"  ON "Bookings" ("TeamId","StartUtc");
 | GET/PUT | `/hall-settings` | All / Admin | שעות פעילות, מדיניות ביטול |
 | **Availability & Bookings** ||||
 | GET | `/availability?date=2026-12-08&courtId=` | All | משבצות פנויות (ללא פרטים אישיים) |
-| GET | `/bookings?from=&to=&courtId=&teamId=` | Auth | Admin רואה הכול; Coach את שלו; Player את של הקבוצות שלו |
+| GET | `/bookings?from=&to=&courtId=&teamId=` | Auth | Admin רואה הכול; Coach את שלו ואת של הקבוצות שלו; Player רק הזמנות פרטיות שלו |
 | GET | `/bookings/{id}` | Auth (owner/admin) | |
-| POST | `/bookings` | Coach, Admin | יצירה; `409` בהתנגשות |
+| POST | `/bookings` | Auth | יצירה; `409` בהתנגשות. Player מזמין רק באופן פרטי, עד 5 הזמנות עתידיות |
+| POST | `/bookings/preview` | Auth | מחיר וזמינות לפני אישור, בלי לשמור |
 | POST | `/bookings/series` | Coach, Admin | סדרה קבועה; `dryRun=true` מחזיר התנגשויות בלי לשמור |
 | PATCH | `/bookings/{id}` | owner/Admin | שינוי זמן/מגרש |
 | POST | `/bookings/{id}/cancel` | owner/Admin | ביטול לפי מדיניות |

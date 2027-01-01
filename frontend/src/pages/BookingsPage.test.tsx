@@ -84,7 +84,41 @@ const notice = async (text: RegExp) => (await screen.findByText(text)).closest('
 
 afterEach(() => vi.resetAllMocks())
 
+describe('for a player', () => {
+  it('shows everything ahead under "my bookings", with a way to book, cancel and move', async () => {
+    const far = addDays(todayInHall(), 200)
+    renderPage('Player', [onDay({ startLocal: `${far}T20:00:00`, endLocal: `${far}T22:00:00`, startUtc: `${far}T18:00:00Z`, teamId: null, teamName: null })])
+    expect(screen.getByRole('heading', { level: 1, name: 'ההזמנות שלי' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'הזמנת מגרש' })).toHaveAttribute('href', '/calendar?book=new')
+    expect(await screen.findByRole('button', { name: 'שינוי מועד' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'ביטול' })).toBeInTheDocument()
+    // The server refuses more than 62 days in one request.
+    for (const [from, to] of service.list.mock.calls) expect(Date.parse(to) - Date.parse(from)).toBeLessThanOrEqual(62 * 86_400_000)
+  })
+})
+
+describe("another person's booking in a demo account", () => {
+  it("shows the server's reason for a refusal as it is", async () => {
+    const title = 'חשבון הדמו לא יכול לשנות הזמנות של אנשים אחרים.'
+    service.cancel.mockRejectedValue(new ApiError(403, title, undefined, {}, { title }))
+    service.approve.mockRejectedValue(new ApiError(403, title, undefined, {}, { title }))
+    renderPage('Admin', [onDay({ status: 'Pending' })])
+    await userEvent.click(await screen.findByRole('button', { name: 'אישור' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(title)
+    await userEvent.click(screen.getByRole('button', { name: 'ביטול' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await userEvent.click(dialog.getByRole('button', { name: 'ביטול ההזמנה' }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent(title)
+  })
+})
+
 describe('moving a booking', () => {
+  it('offers up to 8 hours, like a new booking', async () => {
+    renderPage('Player', [onDay()])
+    const dialog = await openMove()
+    expect(within(dialog.getByLabelText('משך')).getAllByRole('option').at(-1)).toHaveValue('480')
+  })
+
   it('is offered only for an active booking that has not started and that the caller may edit', async () => {
     renderPage('Coach', [
       onDay({ id: 'started', startUtc: '2020-01-01T10:00:00Z' }),

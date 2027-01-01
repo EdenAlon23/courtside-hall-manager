@@ -3,6 +3,8 @@ import { t } from '../i18n'
 
 interface SuccessNoticeProps {
   message: string
+  /** The parent already is a live region. */
+  isInLiveRegion?: boolean
   onClose: () => void
 }
 
@@ -10,10 +12,10 @@ interface SuccessNoticeProps {
  * Confirmation banner with a "swish": the ball drops through a small hoop, then the hoop pulses green.
  * The text is in a live region, so the result is announced even when animations are off.
  */
-export function SuccessNotice({ message, onClose }: SuccessNoticeProps) {
+export function SuccessNotice({ message, isInLiveRegion = false, onClose }: SuccessNoticeProps) {
   return (
     <div
-      role="status"
+      role={isInLiveRegion ? undefined : 'status'}
       className="flex animate-pop items-center gap-3 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200"
     >
       <span aria-hidden="true" className="relative grid size-10 shrink-0 place-items-center">

@@ -48,20 +48,33 @@ export function Modal({ title, variant = 'dialog', onClose, children }: ModalPro
   const openerRef = useRef<HTMLElement | null>(null)
   const titleId = `modal-${title.replace(/\s+/g, '-')}`
 
+  /** Closing below also fires `close`, which must not reach `onClose` a second time. */
+  const isCleaningUp = useRef(false)
+
   useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    isCleaningUp.current = false
     // `document.body` is not a real opener (nothing was focused when the dialog appeared); treat it as none.
     const active = document.activeElement
     openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null
-    dialogRef.current?.showModal()
-    return () => restoreFocusOnClose(openerRef.current)
+    dialog?.showModal()
+    return () => {
+      // Until the dialog is closed the rest of the page is inert, and nothing in it can take focus.
+      isCleaningUp.current = true
+      dialog?.close()
+      restoreFocusOnClose(openerRef.current)
+    }
   }, [])
 
   return (
     <dialog
       ref={dialogRef}
-      onClose={onClose}
+      onClose={() => {
+        // `close` arrives later; by then a development re-mount may have opened the dialog again.
+        if (!isCleaningUp.current && !dialogRef.current?.open) onClose()
+      }}
       aria-labelledby={titleId}
-      className={`overflow-y-auto bg-white p-0 text-ink shadow-xl ring-1 ring-slate-200 backdrop:bg-night/70 backdrop:backdrop-blur-sm animate-pop ${VARIANTS[variant]}`}
+      className={`overflow-y-auto has-[[data-dialog-footer]]:scroll-pb-40 bg-white p-0 text-ink shadow-xl ring-1 ring-slate-200 backdrop:bg-night/70 backdrop:backdrop-blur-sm animate-pop ${VARIANTS[variant]}`}
     >
       <div className="space-y-4 p-5">
         <h2 id={titleId} className="text-lg font-bold">
@@ -70,5 +83,17 @@ export function Modal({ title, variant = 'dialog', onClose, children }: ModalPro
         {children}
       </div>
     </dialog>
+  )
+}
+
+/**
+ * The last row of a long dialog, always on the screen: in place at the end, and stuck to the bottom edge before that.
+ * The dialog's scroll padding (above) keeps a focused field from ending up behind it.
+ */
+export function DialogFooter({ children }: { children: ReactNode }) {
+  return (
+    <div data-dialog-footer className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap items-center gap-2 border-t border-slate-200 bg-white px-5 py-3">
+      {children}
+    </div>
   )
 }

@@ -1,5 +1,7 @@
+import { Link } from 'react-router'
 import type { BookingAlternative } from '../models/booking'
 import { ApiError } from '../services/apiClient'
+import { refusalMessage } from '../utils/apiErrors'
 import { getBookingAlternatives } from '../utils/bookingConflict'
 import { courtWithArea } from '../utils/bookingLabels'
 import { timeRangeOf } from '../utils/hallTime'
@@ -9,11 +11,24 @@ import { t } from '../i18n'
 
 interface BookingErrorAlertProps {
   error: unknown
+  /** Where signing in again leads back to, when the session has ended. */
+  loginFrom: string
   onPickAlternative: (alternative: BookingAlternative) => void
 }
 
 /** Why a booking or a move was refused. A taken slot comes with the server's free alternatives as one-tap buttons. */
-export function BookingErrorAlert({ error, onPickAlternative }: BookingErrorAlertProps) {
+export function BookingErrorAlert({ error, loginFrom, onPickAlternative }: BookingErrorAlertProps) {
+  if (error instanceof ApiError && error.status === 401) {
+    return (
+      <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-200">
+        {t('החיבור הסתיים והפרטים לא נשמרו.')}{' '}
+        <Link to="/login" state={{ from: loginFrom }} className="font-semibold underline">
+          {t('התחברו שוב כדי להמשיך')}
+        </Link>
+      </p>
+    )
+  }
+
   const alternatives = getBookingAlternatives(error)
   if (alternatives) {
     return (
@@ -54,5 +69,5 @@ export function BookingErrorAlert({ error, onPickAlternative }: BookingErrorAler
       </div>
     )
   }
-  return <FormAlert error={error} />
+  return <FormAlert error={error} message={refusalMessage(error)} />
 }

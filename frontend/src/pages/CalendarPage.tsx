@@ -1,33 +1,27 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 import { AiBookingBox } from '../components/AiBookingBox'
-import { BookingFormDialog, type BookingDraft } from '../components/BookingFormDialog'
-import { CourtColumn } from '../components/CourtColumn'
-import { CourtAvailabilityDialog, CourtPicker } from '../components/CourtPicker'
+import { BookCourtLink } from '../components/booking/BookCourtLink'
+import { BookingFlowDialog, BookingNotice } from '../components/booking/BookingFlowViews'
+import { CalendarDay } from '../components/booking/CalendarDay'
 import { Button } from '../components/Button'
 import { DayNavigator } from '../components/DayNavigator'
 import { FormAlert } from '../components/FormAlert'
 import { HolidayBadges } from '../components/HolidayBadges'
 import { SelectField } from '../components/SelectField'
 import { SeriesDialog } from '../components/SeriesDialog'
-import { SuccessNotice } from '../components/SuccessNotice'
 import { WeekAvailabilityTable } from '../components/WeekAvailabilityTable'
 import { WeekNavigator } from '../components/WeekNavigator'
 import { useAuth } from '../hooks/useAuth'
-import {
-  useAvailability,
-  useBookingsInRange,
-  useCreateBooking,
-  useCreateSeries,
-  useTeams,
-  useWeekAvailability,
-} from '../hooks/useBookings'
+import { useBookingFlow } from '../hooks/useBookingFlow'
+import { useBookingLink } from '../hooks/useBookingLink'
+import { useAvailability, useBookingsInRange, useCreateSeries, useTeams, useWeekAvailability } from '../hooks/useBookings'
 import { useCourts, useHallSettings } from '../hooks/useCourts'
-import type { Booking, CourtArea, IsoDate } from '../models/booking'
-import { STATUS_LABELS, courtWithArea } from '../utils/bookingLabels'
-import { formatShekels } from '../utils/currency'
-import { buildDurations, buildStartTimes, dateOf, isIsoDate, startOfWeek, timeOf, timeRangeOf, todayInHall, utcRangeAround } from '../utils/hallTime'
-import { motionSafeScrollBehavior } from '../utils/motion'
+import { useSlotSelection } from '../hooks/useSlotSelection'
+import type { IsoDate } from '../models/booking'
+import { newBookingPath } from '../utils/bookingDraft'
+import { buildDurations, buildStartTimes, dateOf, isIsoDate, startOfWeek, todayInHall, utcRangeAround } from '../utils/hallTime'
+import { isStaff } from '../utils/roles'
 import { countFreeHours } from '../utils/weekAvailability'
 import { BallLoader } from '../components/BallLoader'
 import { Icon } from '../components/Icon'
@@ -37,16 +31,14 @@ import { t } from '../i18n'
 type CalendarView = 'day' | 'week'
 
 /**
- * Hall day view. Everyone sees free/taken slots (public availability, no personal data).
- * Coaches and admins also see the bookings they are allowed to see, labeled with the team, and can book a free slot in one tap.
- * Everyone else sees the free slots as plain text.
- * Court pictures on top open each court's availability in a popup. Mobile: one court column at a time (the picked picture).
- * Desktop: all courts side by side.
+ * The hall calendar, by day or by week. Everyone sees free/taken slots (public availability, no personal data) and can choose hours;
+ * a visitor signs in before booking. People also see the bookings they are allowed to see: a player's own, a coach's and their teams',
+ * everything for an admin. Coaches and admins also get series and the AI box.
  */
 export function CalendarPage() {
   const { user } = useAuth()
-  const navigate = useNavigate()
-  const canBook = user?.role === 'Admin' || user?.role === 'Coach'
+  const location = useLocation()
+  const canBookForTeam = isStaff(user?.role)
   const [searchParams, setSearchParams] = useSearchParams()
   // Day is the default view and is not itself written to the URL; the date and an explicit "week" view are (BR: reload/back must work).
   const view: CalendarView = searchParams.get('view') === 'week' ? 'week' : 'day'
@@ -55,11 +47,7 @@ export function CalendarPage() {
   const date: IsoDate = isIsoDate(dateParam) ? dateParam : todayInHall()
   const weekStart = startOfWeek(date)
   const courtParam = searchParams.get('court')
-  /** The court whose availability popup is open (from the court pictures). */
-  const [popupCourtId, setPopupCourtId] = useState<string | null>(null)
-  const [draft, setDraft] = useState<BookingDraft | null>(null)
   const [isSeriesOpen, setSeriesOpen] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
 
   const setDate = (next: IsoDate) =>
     setSearchParams((prev) => {
@@ -86,6 +74,14 @@ export function CalendarPage() {
       params.set('date', openDate)
       return params
     })
+  /** One update for both: two `setSearchParams` calls in a row do not queue, the second would drop the date. */
+  const showCourt = (courtId: string, shownDate: IsoDate, options?: { replace: boolean }) =>
+    setSearchParams((prev) => {
+      const params = new URLSearchParams(prev)
+      params.set('date', shownDate)
+      params.set('court', courtId)
+      return params
+    }, options)
   /** Kept in the URL (`court=<id>`) for both views, so a reload or the back button keeps the picked court (BR). */
   const setCourt = (id: string) =>
     setSearchParams((prev) => {
@@ -97,13 +93,17 @@ export function CalendarPage() {
   const availability = useAvailability(date)
   const settings = useHallSettings()
   const courts = useCourts(false)
-  const teams = useTeams(canBook)
+  const teams = useTeams(canBookForTeam)
   const range = utcRangeAround(date, 1)
-  const visibleBookings = useBookingsInRange(range.fromUtc, range.toUtc, canBook)
-  const createBooking = useCreateBooking()
+  const visibleBookings = useBookingsInRange(range.fromUtc, range.toUtc, user !== null)
   const createSeries = useCreateSeries()
   // An unknown/stale `court` id (e.g. a court since deactivated) is ignored rather than erroring: fall back to the default.
   const selectedCourt = courtParam && (courts.data ?? []).some((c) => c.id === courtParam) ? courtParam : null
+
+  const flow = useBookingFlow()
+  const picker = useSlotSelection(date, availability.data, flow.isSaving)
+  useBookingLink(flow, { date, courtId: selectedCourt, isReady: !courts.isPending })
+
   const weekCourtId = selectedCourt ?? courts.data?.[0]?.id ?? null
   const weekAvailability = useWeekAvailability(weekStart, view === 'week' ? weekCourtId : null)
 
@@ -116,18 +116,6 @@ export function CalendarPage() {
     ? buildStartTimes(settings.data.openTime, settings.data.closeTime, settings.data.slotMinutes, settings.data.minBookingMinutes)
     : []
   const durations = settings.data ? buildDurations(settings.data.slotMinutes, settings.data.minBookingMinutes) : []
-
-  const openDraft = (courtId: string, startTime: string, area: CourtArea = 'Full') => {
-    createBooking.reset()
-    setDraft({ courtId, date, startTime, area })
-  }
-
-  const courtsToShow = availability.data?.courts ?? []
-  // Evenings are the busy hours, so each column opens at the first booking of the day or at 16:00, not at opening time.
-  const firstBookingTime = bookingsOfDay.map((b) => timeOf(b.startLocal)).sort()[0]
-  const scrollToTime = firstBookingTime && firstBookingTime < '16:00' ? firstBookingTime : '16:00'
-  const activeCourtId = selectedCourt ?? courtsToShow[0]?.courtId ?? null
-  const popupCourt = courtsToShow.find((c) => c.courtId === popupCourtId) ?? null
 
   return (
     <div className="space-y-3 sm:space-y-5">
@@ -144,7 +132,7 @@ export function CalendarPage() {
         }
       />
 
-      {notice ? <SuccessNotice key={notice} message={notice} onClose={() => setNotice(null)} /> : null}
+      <BookingNotice flow={flow} />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* Plain buttons, not the `tab`/`tabpanel` ARIA pattern: there is no roving-tabindex arrow-key navigation here,
@@ -167,11 +155,10 @@ export function CalendarPage() {
             {t('שבוע')}
           </button>
         </div>
-        {view === 'day' && canBook ? (
-          <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          {canBookForTeam ? (
             <Button
               variant="secondary"
-              size="sm"
               onClick={() => {
                 createSeries.reset()
                 setSeriesOpen(true)
@@ -179,28 +166,23 @@ export function CalendarPage() {
             >
               {t('הזמנה קבועה')}
             </Button>
-            <Button
-              size="sm"
-              onClick={() => openDraft(activeCourtId ?? '', startTimes.find((time) => time >= '18:00') ?? startTimes[0] ?? '')}
-            >
-              {t('הזמנה חדשה')}
+          ) : null}
+          {user ? (
+            <Button isLoading={flow.isFinding} onClick={() => void flow.openFirstFree(date, selectedCourt)}>
+              <Icon name="plus" />
+              {t('הזמנת מגרש')}
             </Button>
-          </div>
-        ) : null}
+          ) : (
+            <BookCourtLink to={newBookingPath(date, selectedCourt)} />
+          )}
+        </div>
       </div>
 
-      {view === 'day' && canBook ? (
+      {view === 'day' && canBookForTeam ? (
         <AiBookingBox
           onUseProposal={(proposed) => {
-            createBooking.reset()
-            // One update for both: two `setSearchParams` calls in a row do not queue, the second would drop the date.
-            setSearchParams((prev) => {
-              const params = new URLSearchParams(prev)
-              params.set('date', proposed.date)
-              params.set('court', proposed.courtId)
-              return params
-            })
-            setDraft(proposed)
+            showCourt(proposed.courtId, proposed.date)
+            flow.open(proposed)
           }}
         />
       ) : null}
@@ -227,9 +209,9 @@ export function CalendarPage() {
       {!user ? (
         <p className="text-sm text-slate-600">
           {t('משבצות פנויות מוצגות לכולם. כדי להזמין,')}{' '}
-          <button type="button" className="font-semibold text-brand-700 underline" onClick={() => void navigate('/login')}>
-            {t('התחברו כמאמן')}
-          </button>
+          <Link to="/login" state={{ from: location.pathname + location.search }} className="font-semibold text-brand-700 underline">
+            {t('התחברו')}
+          </Link>
           .
         </p>
       ) : null}
@@ -253,81 +235,26 @@ export function CalendarPage() {
       ) : null}
 
       {view === 'day' ? (
-        <>
-          {availability.isPending ? <BallLoader label={t('טוען זמינות…')} /> : null}
-          {availability.isError ? (
-            <p role="alert" className="text-red-700">
-              {t('לא הצלחנו לטעון את היומן. ייתכן שהשרת מתעורר, נסו שוב בעוד רגע.')}
-            </p>
-          ) : null}
-
-          {courtsToShow.length > 0 ? (
-            <>
-              <CourtPicker courts={courtsToShow} activeCourtId={activeCourtId} onOpen={setPopupCourtId} />
-
-              <div className="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
-                {courtsToShow.map((court) => (
-                  <CourtColumn
-                    key={court.courtId}
-                    court={court}
-                    bookings={bookingsOfDay.filter((b) => b.courtId === court.courtId)}
-                    hiddenOnMobile={court.courtId !== activeCourtId}
-                    scrollToTime={scrollToTime}
-                    onPick={canBook ? (startTime, area) => openDraft(court.courtId, startTime, area) : undefined}
-                  />
-                ))}
-              </div>
-            </>
-          ) : null}
-
-          {popupCourt ? (
-            <CourtAvailabilityDialog
-              court={popupCourt}
-              date={date}
-              canBook={canBook}
-              isSignedIn={user !== null}
-              onBook={(startTime, area) => {
-                setPopupCourtId(null)
-                setCourt(popupCourt.courtId)
-                openDraft(popupCourt.courtId, startTime, area)
-              }}
-              onShowInCalendar={() => {
-                setPopupCourtId(null)
-                setCourt(popupCourt.courtId)
-                // After the dialog closes, bring that court's column into view (on mobile it is the only one shown).
-                requestAnimationFrame(() =>
-                  document
-                    .getElementById(`court-${popupCourt.courtId}`)
-                    ?.scrollIntoView({ behavior: motionSafeScrollBehavior(), block: 'start' }),
-                )
-              }}
-              onClose={() => setPopupCourtId(null)}
-            />
-          ) : null}
-        </>
-      ) : null}
-
-      {draft && courts.data && settings.data ? (
-        <BookingFormDialog
-          draft={draft}
-          courts={courts.data}
-          teams={teams.data ?? []}
-          startTimes={startTimes}
-          durations={durations}
-          availability={availability.data}
-          isSaving={createBooking.isPending}
-          error={createBooking.error}
-          onSubmit={(request) =>
-            createBooking.mutate(request, {
-              onSuccess: (booking) => {
-                setDraft(null)
-                setNotice(describeCreated(booking))
-              },
-            })
-          }
-          onClose={() => setDraft(null)}
+        <CalendarDay
+          date={date}
+          availability={availability}
+          bookings={bookingsOfDay}
+          isPlayer={user?.role === 'Player'}
+          selectedCourtId={selectedCourt}
+          flow={flow}
+          picker={picker}
+          onShowCourt={showCourt}
         />
       ) : null}
+
+      <BookingFlowDialog
+        flow={flow}
+        onCreated={(booking) => {
+          picker.clear()
+          // The form may have been on another day or court: show the new booking in its place.
+          showCourt(booking.courtId, dateOf(booking.startLocal), { replace: true })
+        }}
+      />
 
       {isSeriesOpen && courts.data && settings.data ? (
         <SeriesDialog
@@ -346,7 +273,7 @@ export function CalendarPage() {
               {
                 onSuccess: (result) => {
                   setSeriesOpen(false)
-                  setNotice(t('נוצרו {count} הזמנות קבועות.', { count: result.created.length }))
+                  flow.setNotice(t('נוצרו {count} הזמנות קבועות.', { count: result.created.length }))
                 },
               },
             )
@@ -356,15 +283,4 @@ export function CalendarPage() {
       ) : null}
     </div>
   )
-}
-
-function describeCreated(booking: Booking): string {
-  const when = timeRangeOf(booking.startLocal, booking.endLocal)
-  const status = booking.status === 'Pending' ? ` (${STATUS_LABELS.Pending})` : ''
-  return t('ההזמנה נקלטה{status}: {court}, {when}, {price}.', {
-    status,
-    court: courtWithArea(booking.courtName, booking.area),
-    when,
-    price: formatShekels(booking.price),
-  })
 }

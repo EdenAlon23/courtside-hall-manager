@@ -24,7 +24,7 @@ internal sealed class PrivacyRepository(CourtsideDbContext db) : IPrivacyReposit
         var bookings = await db.Bookings.AsNoTracking()
             .Where(b => b.BookedByUserId == user.Id)
             .OrderByDescending(b => b.StartUtc)
-            .Select(b => new ExportBookingDto(b.Id, b.Court!.Name, b.Team != null ? b.Team.Name : null, b.StartUtc, b.EndUtc, b.Status, b.Price))
+            .Select(b => new ExportBookingDto(b.Id, b.Court!.Name, b.Team != null ? b.Team.Name : null, b.StartUtc, b.EndUtc, b.Status, b.Price, b.Notes, b.CancellationReason))
             .ToListAsync(ct);
 
         var sent = await db.Messages.AsNoTracking()
@@ -56,6 +56,14 @@ internal sealed class PrivacyRepository(CourtsideDbContext db) : IPrivacyReposit
         await db.RefreshTokens.Where(t => t.UserId == userId).ExecuteDeleteAsync(ct);
         await db.AiUsageLogs.Where(l => l.UserId == userId).ExecuteDeleteAsync(ct);
     }
+
+    public Task ClearPrivateBookingTextAsync(Guid userId, DateTimeOffset now, CancellationToken ct) =>
+        db.Bookings
+            .Where(b => b.BookedByUserId == userId && b.TeamId == null && (b.Notes != null || b.CancellationReason != null))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(b => b.Notes, (string?)null)
+                .SetProperty(b => b.CancellationReason, (string?)null)
+                .SetProperty(b => b.UpdatedAt, now), ct);
 
     public async Task<RetentionResult> PurgeAsync(
         DateTimeOffset tokensExpiredBefore, DateTimeOffset messagesBefore, DateTimeOffset aiLogsBefore, DateTimeOffset orphansUntouchedSince,

@@ -18,6 +18,13 @@ export function otherEventsAwaiting(home: HomeSummary, now: number): number {
   return Math.max(0, home.eventsAwaitingMyAnswer - (isNextCounted ? 1 : 0))
 }
 
+/** The next bookings that are still on, soonest first: a game under way counts until it ends. */
+export const nextBookings = (bookings: Booking[], now: number, count = 3): Booking[] =>
+  bookings
+    .filter((b) => (b.status === 'Pending' || b.status === 'Confirmed') && Date.parse(b.endUtc) > now)
+    .sort((a, b) => a.startUtc.localeCompare(b.startUtc))
+    .slice(0, count)
+
 export interface CourtBookings {
   courtId: string
   courtName: string

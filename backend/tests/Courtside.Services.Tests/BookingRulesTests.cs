@@ -1,5 +1,7 @@
 using Courtside.Core.Entities;
+using Courtside.Core.Enums;
 using Courtside.Services.Bookings;
+using Courtside.Services.Validation;
 
 namespace Courtside.Services.Tests;
 
@@ -33,6 +35,17 @@ public sealed class BookingRulesTests
         Assert.True(errors.ContainsKey(field));
     }
 
+    [Theory]
+    [InlineData(1)] // one tick
+    [InlineData(9 * TimeSpan.TicksPerMillisecond / 10)] // 0.0009 s: less than a millisecond, so Millisecond is 0
+    [InlineData(TimeSpan.TicksPerSecond)]
+    public void AStartThatIsNotAWholeMinute_IsRejected(long ticks)
+    {
+        var errors = BookingRules.ValidateWindow(new DateTime(2027, 1, 11, 20, 0, 0).AddTicks(ticks), 60, Settings(), Now, Israel);
+
+        Assert.True(errors.ContainsKey("startLocal"));
+    }
+
     [Fact]
     public void PastStart_IsRejected_UnlessPastCheckIsOff()
     {
@@ -41,6 +54,12 @@ public sealed class BookingRulesTests
         Assert.True(BookingRules.ValidateWindow(earlierToday, 60, Settings(), Now, Israel).ContainsKey("startLocal"));
         Assert.Empty(BookingRules.ValidateWindow(earlierToday, 60, Settings(), Now, Israel, checkPast: false));
     }
+
+    [Theory]
+    [InlineData(366, false)]
+    [InlineData(367, true)]
+    public void Horizon_IsAYearAhead(int daysAhead, bool expected) =>
+        Assert.Equal(expected, BookingRules.IsBeyondHorizon(Now.AddDays(daysAhead), Now));
 
     [Fact]
     public void LocalToUtc_UsesWinterAndSummerOffsets()
@@ -92,6 +111,29 @@ public sealed class BookingRulesTests
     public void LateCancellation_IsLessThanTheConfiguredHours(int hoursBeforeStart, bool expectedLate)
     {
         Assert.Equal(expectedLate, BookingRules.IsLateCancellation(Now.AddHours(hoursBeforeStart), Now, 24));
+    }
+
+    [Theory]
+    [InlineData(BookingStatus.Confirmed, 3, true)]
+    [InlineData(BookingStatus.Confirmed, 48, false)]
+    [InlineData(BookingStatus.Pending, 3, false)] // never confirmed, so never late
+    public void LateCancellation_OnlyCountsForAConfirmedBooking(BookingStatus status, int hoursBeforeStart, bool expectedLate)
+    {
+        var booking = new Booking { Status = status, StartUtc = Now.AddHours(hoursBeforeStart) };
+
+        Assert.Equal(expectedLate, BookingRules.IsLateCancellation(booking, Now, 24));
+    }
+
+    [Theory]
+    [InlineData(UserRole.Player, 4, false)]
+    [InlineData(UserRole.Player, 5, true)]
+    [InlineData(UserRole.Player, 12, true)]
+    [InlineData(UserRole.Coach, 50, false)]
+    [InlineData(UserRole.Admin, 50, false)]
+    public void UpcomingLimit_IsFive_AndOnlyForPlayers(UserRole role, int upcoming, bool expected)
+    {
+        Assert.Equal(expected, BookingRules.IsAtUpcomingLimit(role, upcoming));
+        Assert.Contains($" {BookingRules.MaxUpcomingPerPlayer} ", ServerText.TooManyUpcomingBookings, StringComparison.Ordinal);
     }
 
     [Fact]
