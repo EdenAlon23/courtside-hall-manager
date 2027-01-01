@@ -11,6 +11,7 @@ How Courtside meets the Israeli Privacy Protection Law (including Amendment 13, 
 | Right of access (section 13) | `GET /api/v1/me/data` → "Download my data (JSON)" on the profile page, including the notes written on bookings |
 | Right to correction (section 14) | `PUT /api/v1/auth/me` (name, phone); the coach edits player cards |
 | Deletion | `POST /api/v1/me/delete` (password required): account anonymized, sessions and AI logs deleted, own player card deleted or unlinked, upcoming private bookings cancelled and the free text on private bookings cleared. Removing a player from their last team hard-deletes the card and its delivery rows |
+| Public demo logins | Their passwords are public, so they never see real people's teams, rosters, contact details, messages or names on bookings ([contract](../api-contracts/demo-privacy.md)) |
 | Retention | `RetentionWorker` → `DataRetentionService`: expired refresh tokens (+ IP) after 30 days, messages after 12 months, AI usage after 90 days, orphan player cards after 30 days. Bookings/payments: 7 years, anonymized on account deletion |
 | Data minimization for AI | No phone numbers sent to Claude; prompt text never stored (`AiUsageLog` keeps counts only) |
 | Security (basic level) | Argon2id, hashed rotating refresh tokens, HTTPS + HSTS + strict CSP, role-based access (`TeamAccess.CanManage`) |

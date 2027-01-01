@@ -8,11 +8,29 @@ namespace Courtside.Core.Entities;
 /// </summary>
 public sealed class Player
 {
+    /// <summary>
+    /// The block of numbers the demo data uses, which nobody real has. On a demo team, any other number may belong to a
+    /// real person a visitor added, so the demo accounts don't see it.
+    /// </summary>
+    public const string FictionalPhonePrefix = "+972500000";
+
     public Guid Id { get; set; }
     public required string FullName { get; set; }
 
     /// <summary>E.164, e.g. +972501234567. Not unique: siblings often share a parent's phone.</summary>
     public required string PhoneE164 { get; set; }
+
+    /// <summary>
+    /// Only what the demo data gives a player: numbers from <see cref="FictionalPhonePrefix"/>, a guardian's name only next to
+    /// such a number, and no e-mail or birth date (not mapped to a column).
+    /// </summary>
+    public bool HasFictionalContact =>
+        IsFictional(PhoneE164)
+        && (GuardianPhoneE164 is null ? GuardianName is null : IsFictional(GuardianPhoneE164))
+        && Email is null
+        && BirthDate is null;
+
+    private static bool IsFictional(string phoneE164) => phoneE164.StartsWith(FictionalPhonePrefix, StringComparison.Ordinal);
 
     public string? Email { get; set; }
     public DateOnly? BirthDate { get; set; }

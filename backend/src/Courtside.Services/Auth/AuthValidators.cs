@@ -1,4 +1,5 @@
 using Courtside.Core.Dtos;
+using Courtside.Core.Entities;
 using Courtside.Services.Validation;
 
 using FluentValidation;
@@ -22,6 +23,11 @@ internal sealed class RegisterRequestValidator : AbstractValidator<RegisterReque
     {
         RuleFor(r => r.FullName).NotEmpty().MaximumLength(100);
         RuleFor(r => r.Email).NotEmpty().EmailAddress().MaximumLength(254);
+        // The domain is what makes an account a demo account, so only the seeder may create one.
+        RuleFor(r => r.Email)
+            .Must(e => !AuthService.NormalizeEmail(e).EndsWith(User.SharedDemoDomain, StringComparison.Ordinal))
+            .When(r => r.Email is not null)
+            .WithMessage(_ => ServerText.Localize(ServerText.EmailNotAllowed));
         RuleFor(r => r.Password)
             .NotEmpty()
             .MinimumLength(MinPasswordLength)

@@ -11,6 +11,7 @@ public static class ServerText
 {
     public const string DemoReadOnly = "Demo accounts are shared and cannot be changed.";
     public const string DemoOthersBooking = "The demo account can't change bookings made by other people.";
+    public const string DemoOthersPlayer = "The demo account can't change the details of players that other people added.";
 
     /// <summary>Shown to the demo accounts instead of a real person's name.</summary>
     public const string Guest = "Guest";
@@ -36,6 +37,7 @@ public static class ServerText
     public const string DateOutOfRange = "Date is out of range.";
     public const string PlayerAlreadyOnTeam = "A player with this name and phone is already on the team.";
 
+    public const string EmailNotAllowed = "This e-mail address can't be used to sign up.";
     public const string PrivacyNotAccepted = "Please confirm you have read the privacy notice.";
     public const string PlayerNoticeRequired = "Confirm the player (or a parent) was told what is stored and why.";
     public const string StillCoaching = "You still coach active teams. Ask the hall admin to assign another coach first.";
@@ -98,6 +100,7 @@ public static class ServerText
         ["Bookings cannot start in the past."] = "אי אפשר להזמין לשעה שכבר עברה.",
         [DemoReadOnly] = "חשבונות הדמו משותפים לכל המבקרים ולכן אי אפשר לשנות אותם.",
         [DemoOthersBooking] = "חשבון הדמו לא יכול לשנות הזמנות של אנשים אחרים.",
+        [DemoOthersPlayer] = "חשבון הדמו לא יכול לשנות פרטים של שחקנים שאנשים אחרים הוסיפו.",
         [Guest] = "אורח",
         [BookingTooFarAhead] = "אפשר להזמין עד שנה מראש.",
         [BirthDateInFuture] = "תאריך הלידה לא יכול להיות בעתיד.",
@@ -132,6 +135,7 @@ public static class ServerText
         ["The image must be 1 MB or smaller."] = "התמונה חייבת להיות עד 1MB.",
         [DateOutOfRange] = "התאריך מחוץ לטווח האפשרי.",
         [PlayerAlreadyOnTeam] = "שחקן עם השם והטלפון האלה כבר נמצא בקבוצה.",
+        [EmailNotAllowed] = "אי אפשר להירשם עם כתובת האימייל הזאת.",
         [PrivacyNotAccepted] = "יש לאשר שקראת את הודעת הפרטיות.",
         [PlayerNoticeRequired] = "יש לאשר שהשחקן (או ההורה) יודע אילו פרטים נשמרים ולמה.",
         [StillCoaching] = "את/ה עדיין מאמן/ת קבוצות פעילות. יש לבקש ממנהל האולם להעביר אותן למאמן אחר קודם.",

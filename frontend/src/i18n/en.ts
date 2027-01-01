@@ -859,4 +859,5 @@ export const en: Record<string, string> = {
   "החיבור הסתיים והפרטים לא נשמרו.": "Your session ended and the details were not saved.",
   "התחברו שוב כדי להמשיך": "Sign in again to continue",
   "זמן פנוי ביום הזה: {duration}": "Free time on this day: {duration}",
+  "פרטי הקשר מוסתרים בחשבון הדמו": "Contact details are hidden in the demo account",
 }

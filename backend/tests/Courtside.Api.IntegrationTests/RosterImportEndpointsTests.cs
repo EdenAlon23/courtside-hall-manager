@@ -62,7 +62,7 @@ public sealed class RosterImportEndpointsTests(CourtsideApiFactory factory)
     [Fact]
     public async Task DryRun_ChecksEverythingAndSavesNothing_ThenARealImportSaves()
     {
-        var coach = await factory.LoginAsAsync("Coach");
+        var coach = await factory.NewCoachAsync();
         var team = await CreateTeamAsync(coach);
         var csv = Csv("full name,phone,jersey number\nנועה כהן,501234567,7\nדן לוי,0541112233,\n");
 
@@ -242,7 +242,7 @@ public sealed class RosterImportEndpointsTests(CourtsideApiFactory factory)
     [Fact]
     public async Task DuplicateRow_AgainstTheExistingRoster_ErrorsOnFullName()
     {
-        var coach = await factory.LoginAsAsync("Coach");
+        var coach = await factory.NewCoachAsync();
         var team = await CreateTeamAsync(coach);
         var add = await coach.PostAsJsonAsync($"/api/v1/teams/{team.Id}/players",
             new { fullName = "Dan Levi", phone = "0501234567", role = "Player", privacyNoticeGiven = true });
@@ -335,7 +335,7 @@ public sealed class RosterImportEndpointsTests(CourtsideApiFactory factory)
     [Fact]
     public async Task DuplicatePhoneFormats_LeadingZeroOrNot_AreDetectedAsTheSamePerson()
     {
-        var coach = await factory.LoginAsAsync("Coach");
+        var coach = await factory.NewCoachAsync();
         var team = await CreateTeamAsync(coach);
         var add = await coach.PostAsJsonAsync($"/api/v1/teams/{team.Id}/players",
             new { fullName = "Dan Levi", phone = "0501234567", role = "Player", privacyNoticeGiven = true });

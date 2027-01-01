@@ -12,7 +12,7 @@ namespace Courtside.Data.Repositories;
 internal sealed class PlayerRepository(CourtsideDbContext db) : IPlayerRepository
 {
     public Task<Player?> GetByIdAsync(Guid id, CancellationToken ct) =>
-        db.Players.Include(p => p.Memberships).ThenInclude(m => m.Team).FirstOrDefaultAsync(p => p.Id == id, ct);
+        db.Players.Include(p => p.Memberships).ThenInclude(m => m.Team!.Coach).FirstOrDefaultAsync(p => p.Id == id, ct);
 
     public Task<Player?> GetByUserIdAsync(Guid userId, CancellationToken ct) =>
         db.Players.Include(p => p.Memberships).ThenInclude(m => m.Team).ThenInclude(t => t!.Coach)
@@ -35,7 +35,7 @@ internal sealed class PlayerRepository(CourtsideDbContext db) : IPlayerRepositor
     public async Task<IReadOnlyList<TeamMember>> GetRosterAsync(Guid teamId, CancellationToken ct) =>
         // Identity resolution permits the Player -> Memberships -> Team back-reference (a plain no-tracking query rejects the cycle).
         await db.TeamMembers.AsNoTrackingWithIdentityResolution()
-            .Include(m => m.Player!).ThenInclude(p => p.Memberships).ThenInclude(o => o.Team)
+            .Include(m => m.Player!).ThenInclude(p => p.Memberships).ThenInclude(o => o.Team!.Coach)
             .Where(m => m.TeamId == teamId)
             .OrderBy(m => m.JerseyNumber == null).ThenBy(m => m.JerseyNumber).ThenBy(m => m.Player!.FullName)
             .AsSplitQuery()
@@ -113,7 +113,7 @@ internal sealed class PlayerRepository(CourtsideDbContext db) : IPlayerRepositor
 internal sealed class TeamEventRepository(CourtsideDbContext db) : ITeamEventRepository
 {
     public Task<TeamEvent?> GetByIdAsync(Guid id, CancellationToken ct) =>
-        db.TeamEvents.Include(e => e.Team).Include(e => e.Rsvps).FirstOrDefaultAsync(e => e.Id == id, ct);
+        db.TeamEvents.Include(e => e.Team!.Coach).Include(e => e.Rsvps).FirstOrDefaultAsync(e => e.Id == id, ct);
 
     public async Task<IReadOnlyList<TeamEvent>> ListAsync(
         IReadOnlyCollection<Guid> teamIds, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct) =>
@@ -168,13 +168,15 @@ internal sealed class TeamEventRepository(CourtsideDbContext db) : ITeamEventRep
 
 internal sealed class MessageRepository(CourtsideDbContext db) : IMessageRepository
 {
-    public Task<Message?> GetByIdAsync(Guid id, CancellationToken ct) =>
+    public Task<Message?> GetByIdAsync(Guid id, bool demoRecipientsOnly, CancellationToken ct) =>
         db.Messages.AsNoTracking()
-            .Include(m => m.Team).Include(m => m.Sender).Include(m => m.Recipients).ThenInclude(r => r.Player)
+            .Include(m => m.Team!.Coach).Include(m => m.Sender)
+            .Include(m => m.Recipients.Where(r => !demoRecipientsOnly || r.Player!.Memberships.Any(t => EF.Functions.Like(t.Team!.Coach!.Email, "%" + User.SharedDemoDomain))))
+            .ThenInclude(r => r.Player)
             .AsSplitQuery()
             .FirstOrDefaultAsync(m => m.Id == id, ct);
 
-    public async Task<IReadOnlyList<Message>> ListAsync(Guid? teamId, Guid? visibleToCoachId, int take, CancellationToken ct)
+    public async Task<IReadOnlyList<Message>> ListAsync(Guid? teamId, Guid? visibleToCoachId, bool demoOnly, int take, CancellationToken ct)
     {
         var query = db.Messages.AsNoTracking().Include(m => m.Team).Include(m => m.Sender).Include(m => m.Recipients).AsSplitQuery();
         if (teamId is { } id)
@@ -184,6 +186,11 @@ internal sealed class MessageRepository(CourtsideDbContext db) : IMessageReposit
         if (visibleToCoachId is { } coachId)
         {
             query = query.Where(m => m.SenderUserId == coachId || (m.Team != null && m.Team.CoachUserId == coachId));
+        }
+        if (demoOnly)
+        {
+            query = query.Where(m => m.Sender!.Email.EndsWith(User.SharedDemoDomain)
+                && (m.TeamId == null || m.Team!.Coach!.Email.EndsWith(User.SharedDemoDomain)));
         }
         return await query.OrderByDescending(m => m.CreatedAt).Take(take).ToListAsync(ct);
     }

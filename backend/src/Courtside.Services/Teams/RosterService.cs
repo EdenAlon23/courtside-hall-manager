@@ -39,7 +39,7 @@ internal sealed class RosterService(
         var roster = await players.GetRosterAsync(teamId, ct);
         // Reading the roster exposes phones, birth dates and guardian details, so the access itself is logged.
         await audit.RecordNowAsync(AuditActions.RosterViewed, nameof(Team), teamId.ToString(), ct, new { players = roster.Count });
-        return [.. roster.Select(m => ToDto(m, m.Player!))];
+        return [.. roster.Select(m => ToDto(user, m, m.Player!))];
     }
 
     public async Task<RosterEntryDto> AddPlayerAsync(CurrentUser user, Guid teamId, AddPlayerToTeamRequest request, CancellationToken ct)
@@ -63,7 +63,7 @@ internal sealed class RosterService(
         {
             // C5: the same person on several teams is one record. A coach may only link players already on one of their teams.
             player = await players.GetByIdAsync(existingId, ct) ?? throw new NotFoundException(nameof(Player), existingId);
-            if (!user.IsAdmin && !player.Memberships.Any(m => m.Team?.CoachUserId == user.UserId))
+            if (!user.CanReach(player))
             {
                 throw new NotFoundException(nameof(Player), existingId);
             }
@@ -74,7 +74,7 @@ internal sealed class RosterService(
         }
         else
         {
-            await EnsureNotOnTeamAsync(teamId, request.FullName!, PhoneNumbers.NormalizeIsraeli(request.Phone)!, ct);
+            await EnsureNotOnTeamAsync(user, teamId, request.FullName!, PhoneNumbers.NormalizeIsraeli(request.Phone)!, ct);
             player = new Player
             {
                 Id = Guid.CreateVersion7(),
@@ -101,7 +101,7 @@ internal sealed class RosterService(
         };
         players.AddMembership(membership);
         audit.Record(AuditActions.PlayerAdded, nameof(Player), player.Id.ToString(), new { teamId, existing = request.PlayerId is not null });
-        return ToDto(membership, player);
+        return ToDto(user, membership, player);
     }
 
     public async Task<RosterEntryDto> UpdateMembershipAsync(
@@ -118,7 +118,7 @@ internal sealed class RosterService(
         membership.JerseyNumber = request.JerseyNumber;
         membership.Role = request.Role;
         await unitOfWork.SaveChangesAsync(ct);
-        return await ReloadEntryAsync(teamId, playerId, ct);
+        return await ReloadEntryAsync(user, teamId, playerId, ct);
     }
 
     public Task RemovePlayerAsync(CurrentUser user, Guid teamId, Guid playerId, CancellationToken ct) =>
@@ -155,6 +155,10 @@ internal sealed class RosterService(
         {
             throw new NotFoundException(nameof(Player), playerId);
         }
+        if (user.IsCardLocked(player))
+        {
+            throw new ForbiddenException(ServerText.Localize(ServerText.DemoOthersPlayer));
+        }
 
         var now = clock.UtcNow;
         player.FullName = request.FullName.Trim();
@@ -162,7 +166,7 @@ internal sealed class RosterService(
         ApplyContactDetails(player, request.Email, request.BirthDate, request.GuardianName, request.GuardianPhone, request.ConsentMessaging, request.ConsentGivenBy, user.UserId, now);
         audit.Record(AuditActions.PlayerUpdated, nameof(Player), playerId.ToString(), new { teamId, consent = request.ConsentMessaging });
         await unitOfWork.SaveChangesAsync(ct);
-        return await ReloadEntryAsync(teamId, playerId, ct);
+        return await ReloadEntryAsync(user, teamId, playerId, ct);
     }
 
     private async Task<Team> GetManagedTeamAsync(CurrentUser user, Guid teamId, CancellationToken ct)
@@ -183,21 +187,24 @@ internal sealed class RosterService(
         }
     }
 
-    /// <summary>The same rule as the file import: siblings may share a phone, but name and phone together are one person.</summary>
-    private async Task EnsureNotOnTeamAsync(Guid teamId, string fullName, string phoneE164, CancellationToken ct)
+    /// <summary>
+    /// The same rule as the file import: siblings may share a phone, but name and phone together are one person. A player
+    /// whose phone the caller can't see is skipped, since "already on the team" would confirm a guessed number.
+    /// </summary>
+    private async Task EnsureNotOnTeamAsync(CurrentUser user, Guid teamId, string fullName, string phoneE164, CancellationToken ct)
     {
         var name = RosterImportParser.NormalizeName(fullName);
         var roster = await players.GetRosterAsync(teamId, ct);
-        if (roster.Any(m => m.Player!.PhoneE164 == phoneE164 && RosterImportParser.NormalizeName(m.Player.FullName) == name))
+        if (roster.Any(m => !user.IsContactHidden(m.Player!) && m.Player!.PhoneE164 == phoneE164 && RosterImportParser.NormalizeName(m.Player.FullName) == name))
         {
             throw new ConflictException(ServerText.Localize(ServerText.PlayerAlreadyOnTeam));
         }
     }
 
-    private async Task<RosterEntryDto> ReloadEntryAsync(Guid teamId, Guid playerId, CancellationToken ct)
+    private async Task<RosterEntryDto> ReloadEntryAsync(CurrentUser user, Guid teamId, Guid playerId, CancellationToken ct)
     {
         var entry = (await players.GetRosterAsync(teamId, ct)).Single(m => m.PlayerId == playerId);
-        return ToDto(entry, entry.Player!);
+        return ToDto(user, entry, entry.Player!);
     }
 
     internal static void ApplyContactDetails(
@@ -225,21 +232,27 @@ internal sealed class RosterService(
         player.UpdatedAt = now;
     }
 
-    private static RosterEntryDto ToDto(TeamMember membership, Player p) =>
-        new(
+    private static RosterEntryDto ToDto(CurrentUser user, TeamMember membership, Player p)
+    {
+        var isHidden = user.IsContactHidden(p);
+        return new(
             p.Id,
             p.FullName,
-            p.PhoneE164,
-            p.Email,
+            isHidden ? PhoneNumbers.Mask(p.PhoneE164)! : p.PhoneE164,
+            isHidden ? null : p.Email,
             membership.JerseyNumber,
             membership.Role,
             p.ConsentMessaging,
             p.UserId.HasValue,
-            p.GuardianName,
-            p.GuardianPhoneE164,
-            p.BirthDate,
-            [.. p.Memberships.Where(m => m.TeamId != membership.TeamId && m.Team is not null).Select(m => m.Team!.Name)],
-            p.ConsentGivenBy);
+            isHidden ? null : p.GuardianName,
+            isHidden ? null : p.GuardianPhoneE164,
+            isHidden ? null : p.BirthDate,
+            [.. p.Memberships
+                .Where(m => m.TeamId != membership.TeamId && m.Team is { } other && (!user.IsSharedDemo || TeamAccess.IsDemoTeam(other)))
+                .Select(m => m.Team!.Name)],
+            p.ConsentGivenBy,
+            isHidden);
+    }
 }
 
 internal sealed class AddPlayerToTeamRequestValidator : AbstractValidator<AddPlayerToTeamRequest>

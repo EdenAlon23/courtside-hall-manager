@@ -6,6 +6,7 @@ using Courtside.Core.Entities;
 using Courtside.Core.Enums;
 using Courtside.Core.Exceptions;
 using Courtside.Services.Bookings;
+using Courtside.Services.Teams;
 using Courtside.Services.Validation;
 
 using FluentValidation;
@@ -39,8 +40,18 @@ internal sealed class PrivacyService(
         var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException(nameof(User), userId);
         var export = await privacy.BuildExportAsync(user, clock.UtcNow, ct);
         await audit.RecordNowAsync(AuditActions.DataExported, nameof(User), user.Id.ToString(), ct, userId: user.Id);
-        return export;
+        if (!user.IsSharedDemo)
+        {
+            return export;
+        }
+        var card = await players.GetByUserIdAsync(user.Id, ct);
+        var isHidden = card is null || new CurrentUser(user.Id, user.Role, IsSharedDemo: true).IsContactHidden(card);
+        return isHidden ? export with { PlayerCards = [.. export.PlayerCards.Select(WithoutContact)] } : export;
     }
+
+    /// <summary>The same as a roster entry with hidden contact details.</summary>
+    private static ExportPlayerCardDto WithoutContact(ExportPlayerCardDto card) =>
+        card with { Phone = PhoneNumbers.Mask(card.Phone)!, Email = null, BirthDate = null, GuardianName = null, GuardianPhone = null };
 
     public async Task DeleteMyAccountAsync(Guid userId, DeleteAccountRequest request, CancellationToken ct)
     {

@@ -24,7 +24,7 @@ public interface ITeamService
     Task<TeamDetailsDto> GetAsync(CurrentUser user, Guid id, CancellationToken ct);
     Task<TeamDetailsDto> CreateAsync(CurrentUser user, UpsertTeamRequest request, CancellationToken ct);
     Task<TeamDetailsDto> UpdateAsync(CurrentUser user, Guid id, UpsertTeamRequest request, CancellationToken ct);
-    Task<IReadOnlyList<CoachOptionDto>> ListCoachesAsync(CancellationToken ct);
+    Task<IReadOnlyList<CoachOptionDto>> ListCoachesAsync(CurrentUser user, CancellationToken ct);
 }
 
 internal sealed class TeamService(
@@ -41,7 +41,7 @@ internal sealed class TeamService(
             return [];
         }
 
-        var list = await teams.ListActiveAsync(user.IsAdmin ? null : user.UserId, ct);
+        var list = await teams.ListActiveAsync(user.IsAdmin ? null : user.UserId, demoOnly: user.IsSharedDemo, ct);
         return [.. list.Select(t => new TeamSummaryDto(t.Id, t.Name, t.AgeGroup, t.Color, t.CoachUserId, t.Coach?.FullName ?? string.Empty, t.ImageUpdatedAt))];
     }
 
@@ -49,9 +49,9 @@ internal sealed class TeamService(
     {
         var list = user.Role switch
         {
-            UserRole.Admin => await teams.ListAsync(includeInactive, null, null, ct),
-            UserRole.Coach => await teams.ListAsync(includeInactive, user.UserId, null, ct),
-            _ => await teams.ListAsync(false, null, user.UserId, ct),
+            UserRole.Admin => await teams.ListAsync(includeInactive, null, null, demoOnly: user.IsSharedDemo, ct),
+            UserRole.Coach => await teams.ListAsync(includeInactive, user.UserId, null, demoOnly: user.IsSharedDemo, ct),
+            _ => await teams.ListAsync(false, null, user.UserId, demoOnly: false, ct),
         };
         var counts = await teams.CountMembersAsync([.. list.Select(t => t.Id)], ct);
         return [.. list.Select(t => ToDto(t, counts.GetValueOrDefault(t.Id), user))];
@@ -140,14 +140,15 @@ internal sealed class TeamService(
         return team;
     }
 
-    public async Task<IReadOnlyList<CoachOptionDto>> ListCoachesAsync(CancellationToken ct) =>
-        [.. (await users.ListStaffAsync(ct)).Select(u => new CoachOptionDto(u.Id, u.FullName))];
+    public async Task<IReadOnlyList<CoachOptionDto>> ListCoachesAsync(CurrentUser user, CancellationToken ct) =>
+        [.. (await users.ListStaffAsync(demoOnly: user.IsSharedDemo, ct)).Select(u => new CoachOptionDto(u.Id, u.FullName))];
 
     private async Task<User> ResolveCoachAsync(CurrentUser user, Guid? requestedCoachId, CancellationToken ct)
     {
         var coachId = user.IsAdmin ? requestedCoachId ?? user.UserId : user.UserId;
         var coach = await LoadCoachForUpdateAsync(coachId, ct);
-        if (!CanCoach(coach))
+        // A demo account doesn't learn that a real coach's id exists: the same answer as for an unknown one.
+        if (!CanCoach(coach) || (user.IsSharedDemo && !coach.IsSharedDemo))
         {
             throw new RequestValidationException(new Dictionary<string, string[]> { ["coachUserId"] = ["The coach must be an active coach or admin."] });
         }

@@ -3,6 +3,7 @@ import { useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 import type { AddPlayerRequest, RosterEntry, UpdateMembershipRequest, UpdatePlayerRequest } from '../models/team'
 import { playerSchema, type PlayerForm, type PlayerFormInput } from '../schemas/teamSchemas'
+import { refusalMessage } from '../utils/apiErrors'
 import { formatPhone } from '../utils/phone'
 import { MEMBER_ROLE_LABELS } from '../utils/teamLabels'
 import { Button } from './Button'
@@ -66,7 +67,7 @@ export function PlayerFormDialog({ player, isSaving, error, onAdd, onUpdate, onC
   return (
     <Modal title={player ? t('עריכת {name}', { name: player.fullName }) : t('שחקן חדש')} onClose={onClose}>
       <form noValidate onSubmit={(e) => void handleSubmit(submit)(e)} className="space-y-4">
-        <FormAlert error={error} />
+        <FormAlert error={error} message={refusalMessage(error)} />
         <FormField label={t('שם מלא')} autoComplete="off" error={formState.errors.fullName?.message} {...register('fullName')} />
         <FormField
           label={t('טלפון נייד')}

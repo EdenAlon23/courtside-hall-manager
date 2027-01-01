@@ -65,6 +65,34 @@ describe('PlayerCard', () => {
     expect(screen.getByText('ללא הסכמה ל-SMS')).toBeInTheDocument()
     expect(screen.getByText('גם ב: מכבי')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'עריכה' })).not.toBeInTheDocument()
+    expect(screen.queryByText('פרטי הקשר מוסתרים בחשבון הדמו')).not.toBeInTheDocument()
+  })
+
+  it.each([undefined, false])('keeps the edit button when contactHidden is %s', (contactHidden) => {
+    const entry = contactHidden === undefined ? player : { ...player, contactHidden }
+    render(
+      <ul>
+        <PlayerCard player={entry} canManage onEdit={vi.fn()} onRemove={vi.fn()} />
+      </ul>,
+    )
+    expect(screen.getByRole('button', { name: 'עריכה' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link')).toHaveLength(2)
+  })
+
+  it('shows a hidden number as plain text with a note, and can still remove the player', async () => {
+    const hidden = { ...player, phoneE164: '+97250***4567', contactHidden: true }
+    const onRemove = vi.fn()
+    render(
+      <ul>
+        <PlayerCard player={hidden} canManage onEdit={vi.fn()} onRemove={onRemove} />
+      </ul>,
+    )
+    expect(screen.getByText('+97250***4567')).toBeInTheDocument()
+    expect(screen.getByText('פרטי הקשר מוסתרים בחשבון הדמו')).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'עריכה' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'הסרה' }))
+    expect(onRemove).toHaveBeenCalledWith(hidden)
   })
 })
 

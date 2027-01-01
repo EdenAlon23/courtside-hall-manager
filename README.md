@@ -74,7 +74,7 @@ Built by **Eden Alon** · [eden-alon.com](https://eden-alon.com/) ([עברית](
 
 | Check | Result |
 |---|---|
-| Tests | Backend: 227 unit + 327 integration (real PostgreSQL); frontend: 390 (Vitest + Testing Library). All in CI on every PR. |
+| Tests | Backend: 244 unit + 347 integration (real PostgreSQL); frontend: 398 (Vitest + Testing Library). All in CI on every PR. |
 | Lighthouse (mobile, production build) | Performance 91–99 · Accessibility 100 · Best Practices 100 · SEO 100 (home, calendar day and week, hall map, login; 2026-12-30) |
 | CodeQL (C#, TypeScript, Actions) | Every push/PR + weekly |
 | Trivy | API container image on every backend change + weekly; fails on Critical, all findings go to the Security tab |
@@ -141,7 +141,7 @@ A feature that touches both sides is split between two subagents that work **in 
 
 The main session first writes an **API contract** ([`docs/api-contracts`](docs/api-contracts)), so the frontend can be built before the API exists. Afterwards it joins the halves, runs all tests and tries the feature in a browser. [`CLAUDE.md`](CLAUDE.md) makes this the rule for every such feature.
 
-Eight features were built this way: five on 2026-12-22, two on 2026-12-30 and one on 2027-01-01. The code before them was not.
+Nine features were built this way: five on 2026-12-22, two on 2026-12-30 and two on 2027-01-01. The code before them was not.
 
 | Feature | Contract | Backend commit | Frontend commit |
 |---|---|---|---|
@@ -151,6 +151,7 @@ Eight features were built this way: five on 2026-12-22, two on 2026-12-30 and on
 | Week view of the calendar, and user administration | [week](docs/api-contracts/week-availability.md), [users](docs/api-contracts/user-administration.md) | [`d12cd9b`](https://github.com/EdenAlon23/courtside-hall-manager/commit/d12cd9b73dd029c96def94abf526bc79fcd035cd) | [`18f3cb6`](https://github.com/EdenAlon23/courtside-hall-manager/commit/18f3cb650c6a5efa2bcdd62751b4c0d71e86d54a) |
 | Personal home, and moving a booking | [home](docs/api-contracts/home-summary.md), [move](docs/api-contracts/move-booking.md) | [`d105295`](https://github.com/EdenAlon23/courtside-hall-manager/commit/d10529569418f1084483e9b36f9e9b10f1d3f638) | [`1ad5bfb`](https://github.com/EdenAlon23/courtside-hall-manager/commit/1ad5bfb928f1738beb645425dc3c5acdc129a939) |
 | Players book a court: an hour, a range, or from a court | [contract](docs/api-contracts/player-booking.md) | [`cc950a9`](https://github.com/EdenAlon23/courtside-hall-manager/commit/cc950a9942ae358f1bb6bed4bd7991b2ea59772c) | [`726c4ee`](https://github.com/EdenAlon23/courtside-hall-manager/commit/726c4eeea3997178366682c834790e865c15351f) |
+| Demo accounts never see real people's details | [contract](docs/api-contracts/demo-privacy.md) | [`13b2b6a`](https://github.com/EdenAlon23/courtside-hall-manager/commit/13b2b6a359ccc03c55c7a5d1cbfb5c959c29300a) | [`3e132be`](https://github.com/EdenAlon23/courtside-hall-manager/commit/3e132befcb3d00378c37d85e21a5df25ee595532) |
 
 Who built what, what the reviews found and what did not work the first time is in the [development log](docs/subagent-development.md) (Hebrew).
 
@@ -169,7 +170,7 @@ A reviewer that did not write the code judges it more critically. These four can
 | [`test-engineer`](.claude/agents/test-engineer.md) | Business rules that no test would catch if they broke | 5 | 7 | 5 | 8 | 6 |
 | [`accessibility-reviewer`](.claude/agents/accessibility-reviewer.md) | WCAG 2.2 AA, keyboard, screen readers, Hebrew and English direction | 5 | 3 | 5 | 8 | 8 |
 
-Of these 98 findings, 90 led to a change. The most important: 12 parallel requests all passed an AI quota of 2, because the count was checked before the usage was saved. A new test reproduced it before the fix. The full lists, including what was not fixed and why, are in the [first review](docs/qa/2026-12-22-subagent-review.md) and the [development log](docs/subagent-development.md).
+Of these 98 findings, 90 led to a change. The demo privacy work had a security review only: 6 findings, all fixed. The most important: 12 parallel requests all passed an AI quota of 2, because the count was checked before the usage was saved. A new test reproduced it before the fix. The full lists, including what was not fixed and why, are in the [first review](docs/qa/2026-12-22-subagent-review.md) and the [development log](docs/subagent-development.md).
 
 **Run them again:** open the repository in Claude Code and ask, for example, "Build the password reset with the backend-developer and frontend-developer subagents". Claude Code loads the definitions when the session starts.
 

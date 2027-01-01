@@ -12,6 +12,7 @@ internal sealed class PrivacyRepository(CourtsideDbContext db) : IPrivacyReposit
 {
     public async Task<MyDataExportDto> BuildExportAsync(User user, DateTimeOffset generatedAt, CancellationToken ct)
     {
+        var isDemo = user.IsSharedDemo;
         var cards = await db.Players.AsNoTracking()
             .Where(p => p.UserId == user.Id)
             .Select(p => new ExportPlayerCardDto(
@@ -24,11 +25,14 @@ internal sealed class PrivacyRepository(CourtsideDbContext db) : IPrivacyReposit
         var bookings = await db.Bookings.AsNoTracking()
             .Where(b => b.BookedByUserId == user.Id)
             .OrderByDescending(b => b.StartUtc)
-            .Select(b => new ExportBookingDto(b.Id, b.Court!.Name, b.Team != null ? b.Team.Name : null, b.StartUtc, b.EndUtc, b.Status, b.Price, b.Notes, b.CancellationReason))
+            .Select(b => new ExportBookingDto(b.Id, b.Court!.Name, b.Team != null ? b.Team.Name : null, b.StartUtc, b.EndUtc, b.Status, b.Price,
+                !isDemo || b.TeamId == null || b.Team!.Coach!.Email.EndsWith(User.SharedDemoDomain) ? b.Notes : null,
+                !isDemo || b.TeamId == null || b.Team!.Coach!.Email.EndsWith(User.SharedDemoDomain) ? b.CancellationReason : null))
             .ToListAsync(ct);
 
         var sent = await db.Messages.AsNoTracking()
             .Where(m => m.SenderUserId == user.Id)
+            .Where(m => !isDemo || m.TeamId == null || m.Team!.Coach!.Email.EndsWith(User.SharedDemoDomain))
             .OrderByDescending(m => m.CreatedAt)
             .Select(m => new ExportMessageDto(m.CreatedAt, m.Team != null ? m.Team.Name : null, m.Subject, m.Body))
             .ToListAsync(ct);

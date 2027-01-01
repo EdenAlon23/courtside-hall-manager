@@ -37,8 +37,8 @@ public interface IUserRepository
     Task<bool> EmailExistsAsync(string normalizedEmail, CancellationToken ct);
     Task<(IReadOnlyList<User> Items, int Total)> SearchAsync(string? search, int page, int pageSize, CancellationToken ct);
 
-    /// <summary>Active users who can coach a team (Coach or Admin).</summary>
-    Task<IReadOnlyList<User>> ListStaffAsync(CancellationToken ct);
+    /// <summary>Active users who can coach a team (Coach or Admin); <paramref name="demoOnly"/> leaves only the public demo accounts.</summary>
+    Task<IReadOnlyList<User>> ListStaffAsync(bool demoOnly, CancellationToken ct);
 
     /// <summary>Read-only role and active flag, checked on every authenticated request (null when the user is gone).</summary>
     Task<(bool IsActive, Enums.UserRole Role)?> GetAuthStateAsync(Guid id, CancellationToken ct);
@@ -165,11 +165,12 @@ public interface ITeamRepository
     /// <summary>Whether an active team would be left without a coach if this account stopped coaching.</summary>
     Task<bool> AnyActiveForCoachAsync(Guid coachUserId, CancellationToken ct);
 
-    Task<IReadOnlyList<Team>> ListActiveAsync(Guid? coachUserId, CancellationToken ct);
+    /// <summary>Active teams with their coach; <paramref name="demoOnly"/> leaves only those a demo account coaches.</summary>
+    Task<IReadOnlyList<Team>> ListActiveAsync(Guid? coachUserId, bool demoOnly, CancellationToken ct);
     Task<int> CountActiveForCoachAsync(Guid coachUserId, CancellationToken ct);
 
-    /// <summary>Teams with their coach. Filters combine: coach's teams, or teams where the user is a rostered player.</summary>
-    Task<IReadOnlyList<Team>> ListAsync(bool includeInactive, Guid? coachUserId, Guid? memberUserId, CancellationToken ct);
+    /// <summary>Teams with their coach. Filters combine: coach's teams, teams where the user is a rostered player, or teams a demo account coaches.</summary>
+    Task<IReadOnlyList<Team>> ListAsync(bool includeInactive, Guid? coachUserId, Guid? memberUserId, bool demoOnly, CancellationToken ct);
 
     Task<Dictionary<Guid, int>> CountMembersAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken ct);
     Task<bool> NameExistsAsync(string name, Guid? excludeId, CancellationToken ct);
@@ -226,6 +227,7 @@ public interface IPlayerRepository
 /// <summary>Queries behind the privacy features: the personal-data export, account deletion checks and retention purges.</summary>
 public interface IPrivacyRepository
 {
+    /// <summary>For a demo account, without what it wrote to or about a team that isn't a demo team. The player card is not masked here.</summary>
     Task<MyDataExportDto> BuildExportAsync(User user, DateTimeOffset generatedAt, CancellationToken ct);
 
     /// <summary>Deletes the user's refresh tokens (with their IP addresses) and AI usage rows. Runs immediately.</summary>
@@ -293,10 +295,12 @@ public interface ITeamEventRepository
 
 public interface IMessageRepository
 {
-    Task<Message?> GetByIdAsync(Guid id, CancellationToken ct);
+    /// <summary>With its recipients; <paramref name="demoRecipientsOnly"/> leaves only those who are on a demo account's team now.</summary>
+    Task<Message?> GetByIdAsync(Guid id, bool demoRecipientsOnly, CancellationToken ct);
 
-    /// <summary>Latest messages. Optional filters: team, and "visible to coach" (sent by them or to a team they coach).</summary>
-    Task<IReadOnlyList<Message>> ListAsync(Guid? teamId, Guid? visibleToCoachId, int take, CancellationToken ct);
+    /// <summary>Latest messages. Optional filters: team, and "visible to coach" (sent by them or to a team they coach),
+    /// and "demo only" (sent by a demo account, to a demo team or to no team).</summary>
+    Task<IReadOnlyList<Message>> ListAsync(Guid? teamId, Guid? visibleToCoachId, bool demoOnly, int take, CancellationToken ct);
 
     /// <summary>Delivered in-app rows for the given player records (the logged-in player's inbox).</summary>
     /// <summary>True when the sender already sent this exact body since <paramref name="sinceUtc"/> (double-submit guard).</summary>
