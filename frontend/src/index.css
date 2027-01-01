@@ -388,7 +388,7 @@ h3 {
   }
 }
 .live-dot {
-  animation: live-pulse 1.4s ease-out infinite;
+  animation: live-pulse 1.4s ease-out 3;
 }
 
 /* Motion is decoration only: people who ask the OS for less motion get none of it. */

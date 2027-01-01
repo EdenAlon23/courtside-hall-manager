@@ -59,7 +59,8 @@ A taken slot is `200` with `isAvailable: false` and `alternatives`, not `409`. T
   made by other people." (Hebrew by `Accept-Language`).
 
 **The shared demo player.** All visitors share `player@courtside.demo` and its 5 bookings. The demo schedule refresh cancels its
-private bookings that were made more than 2 hours ago and have not started, so that the next visitor can try booking.
+private bookings that were made more than 2 hours ago and have not started, so that the next visitor can try booking. The refresh runs
+after every start of the server and every 6 hours. These cancellations are never marked late.
 
 **Whole minutes.** `startLocal` must be a whole minute exactly; any fraction of a second is `400`, as a fraction would block the next
 slot.

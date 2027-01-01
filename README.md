@@ -74,12 +74,12 @@ Built by **Eden Alon** · [eden-alon.com](https://eden-alon.com/) ([עברית](
 
 | Check | Result |
 |---|---|
-| Tests | Backend: 214 unit + 294 integration (real PostgreSQL); frontend: 311 (Vitest + Testing Library). All in CI on every PR. |
+| Tests | Backend: 227 unit + 327 integration (real PostgreSQL); frontend: 390 (Vitest + Testing Library). All in CI on every PR. |
 | Lighthouse (mobile, production build) | Performance 91–99 · Accessibility 100 · Best Practices 100 · SEO 100 (home, calendar day and week, hall map, login; 2026-12-30) |
 | CodeQL (C#, TypeScript, Actions) | Every push/PR + weekly |
 | Trivy | API container image on every backend change + weekly; fails on Critical, all findings go to the Security tab |
 | OWASP ZAP baseline | Passive DAST of the live demo, weekly + on demand; findings are filed as a GitHub issue |
-| QA edge-case audit | Weekly run of [tools/qa](tools/qa) (240 API probes and 552 page loads on 2026-12-30) on a local stack; reports in [docs/qa](docs/qa), each fixed finding gets an xUnit gate |
+| QA edge-case audit | Weekly run of [tools/qa](tools/qa) (~300 API probes and 552 page loads) on a local stack; reports in [docs/qa](docs/qa), each fixed finding gets an xUnit gate |
 | Dependabot, dependency review, secret scanning | Weekly updates, PRs blocked on High-severity dependencies |
 
 Security design (JWT with rotating HttpOnly `SameSite=Strict` refresh cookie, Argon2id, strict CSP and headers, rate limiting, server-side validation, IDOR checks returning 404, Postgres exclusion constraint against double booking) is described in [spec §5](docs/system-spec/03-design-level-spec.md). Report vulnerabilities via [SECURITY.md](SECURITY.md).
