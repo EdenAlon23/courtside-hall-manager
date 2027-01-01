@@ -26,6 +26,7 @@ public interface IRosterService
 internal sealed class RosterService(
     ITeamRepository teams,
     IPlayerRepository players,
+    ITeamEventRepository events,
     IUnitOfWork unitOfWork,
     IClock clock,
     IAuditTrail audit,
@@ -120,11 +121,18 @@ internal sealed class RosterService(
         return await ReloadEntryAsync(teamId, playerId, ct);
     }
 
-    public async Task RemovePlayerAsync(CurrentUser user, Guid teamId, Guid playerId, CancellationToken ct)
+    public Task RemovePlayerAsync(CurrentUser user, Guid teamId, Guid playerId, CancellationToken ct) =>
+        unitOfWork.ExecuteSeriallyAsync(opCt => RemovePlayerUnderLockAsync(user, teamId, playerId, opCt), ct);
+
+    /// <summary>Under the team's lock a second click gets a clean 404. Answering takes the same event locks, so no answer slips in.</summary>
+    private async Task RemovePlayerUnderLockAsync(CurrentUser user, Guid teamId, Guid playerId, CancellationToken ct)
     {
+        await teams.LockAsync(teamId, ct);
         await GetManagedTeamAsync(user, teamId, ct);
         var membership = await players.GetMembershipAsync(teamId, playerId, ct) ?? throw new NotFoundException(nameof(Player), playerId);
         players.RemoveMembership(membership);
+        // Otherwise the coach keeps counting someone who won't come to the next practice.
+        await events.RemoveUpcomingAnswersAsync(teamId, playerId, clock.UtcNow, ct);
 
         // Off their last team and without an app account, nobody needs the card anymore: the phone, birth date and
         // guardian details are deleted for good, with the delivery history that copied the phone (data minimization).
@@ -136,7 +144,6 @@ internal sealed class RosterService(
             await players.RemoveWithHistoryAsync(player, ct);
             audit.Record(AuditActions.PlayerDeleted, nameof(Player), playerId.ToString(), new { reason = "removed-from-last-team" });
         }
-        await unitOfWork.SaveChangesAsync(ct);
     }
 
     public async Task<RosterEntryDto> UpdatePlayerAsync(CurrentUser user, Guid teamId, Guid playerId, UpdatePlayerRequest request, CancellationToken ct)

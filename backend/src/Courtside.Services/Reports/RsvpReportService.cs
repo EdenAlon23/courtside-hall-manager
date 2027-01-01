@@ -7,6 +7,7 @@ using Courtside.Core.Exceptions;
 using Courtside.Services.Bookings;
 using Courtside.Services.Teams;
 using Courtside.Services.Time;
+using Courtside.Services.Validation;
 
 namespace Courtside.Services.Reports;
 
@@ -37,7 +38,7 @@ internal sealed class RsvpReportService(
         {
             throw new RequestValidationException(new Dictionary<string, string[]>
             {
-                ["to"] = [$"'to' can't be before 'from', and the range can cover at most {MaxRangeDays} days."],
+                ["to"] = [ServerText.Localize(ServerText.ReportRange, MaxRangeDays)],
             });
         }
 
